@@ -138,7 +138,7 @@ export function DataTable({ cols, rows, empty = 'No records.', footer, onRow }: 
 }
 
 export type Field = {
-  key: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'email';
+  key: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'email' | 'password';
   options?: { value: string; label: string }[] | string[]; required?: boolean; placeholder?: string; hint?: string; span?: 1 | 2;
   readOnly?: boolean; show?: (v: any) => boolean;
 };
@@ -178,7 +178,7 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitLab
                 ) : f.type === 'checkbox' ? (
                   <span className="mt-2 flex items-center gap-2 font-normal"><input type="checkbox" checked={!!v[f.key]} onChange={(e) => set(f.key, e.target.checked)} /> {f.hint}</span>
                 ) : (
-                  <input type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} className={`${inputCls} mt-1`} value={v[f.key] ?? ''} placeholder={f.placeholder} readOnly={f.readOnly}
+                  <input type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} className={`${inputCls} mt-1`} value={v[f.key] ?? ''} placeholder={f.placeholder} readOnly={f.readOnly} autoComplete={f.type === 'password' ? 'new-password' : undefined}
                     onChange={(e) => set(f.key, f.type === 'number' ? e.target.value : e.target.value)} />
                 )}
                 {f.hint && f.type !== 'checkbox' && <span className="block text-[10px] font-normal text-slate-500 mt-0.5">{f.hint}</span>}

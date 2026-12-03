@@ -3,7 +3,7 @@
 /** Free GST helpers: e-invoice file, e-way bill file, GSTIN / PAN check and the integration (API) settings. */
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileJson, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileJson, PlugZap, QrCode, ShieldCheck, Truck, XCircle, Zap } from 'lucide-react';
 import { toast } from '../../context/ToastContext';
 import {
   DataTable, ErrorBox, FormModal, Loading, Stat, act, api, btn, btnPrimary, card, downloadJson, errText, fmtDate, inputCls, inr, today, useLoad,
@@ -16,9 +16,56 @@ const PORTAL = {
   pan: 'https://eportal.incometax.gov.in/iec/foservices/#/pre-login/verifyYourPAN',
 };
 
-const Mode = ({ mode }: { mode: string }) => (
-  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${mode === 'api' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>{mode === 'api' ? 'API (paid provider)' : 'Manual - free, no API charge'}</span>
+const Mode = ({ mode, sandbox }: { mode: string; sandbox?: boolean }) => (
+  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${mode === 'api' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>{mode === 'api' ? `API${sandbox ? ' - SANDBOX (test)' : ' - LIVE'}` : 'Manual - free, no API charge'}</span>
 );
+
+const CANCEL_REASONS = [{ value: '1', label: 'Duplicate' }, { value: '2', label: 'Data entry mistake' }, { value: '3', label: 'Order cancelled' }, { value: '4', label: 'Other' }];
+
+const TRANSPORT_FIELDS = [
+  { key: 'vehicleNo', label: 'Vehicle number', placeholder: 'GJ06AX4471', hint: 'Vehicle number or Transporter ID is needed.' },
+  { key: 'distanceKm', label: 'Distance (km)', type: 'number' as const, hint: '0 = the portal works it out from the pincodes.' },
+  { key: 'transporterId', label: 'Transporter ID (GSTIN)' }, { key: 'transporterName', label: 'Transporter name' },
+  { key: 'docNo', label: 'LR / transport doc no.' }, { key: 'docDate', label: 'LR date', type: 'date' as const },
+];
+
+const ddmmyyyy = (d?: string) => (d ? d.split('-').reverse().join('/') : '');
+
+/** Sends one invoice's e-way bill request (API mode, invoice must have an IRN). */
+export async function generateEway(invoiceNo: string, t: any) {
+  return act(() => api.post('/gst-tools/eway/generate/', { invoice_number: invoiceNo, transport: { mode: '1', vehicle_no: t.vehicleNo, distance_km: t.distanceKm ?? 0, transporter_id: t.transporterId, transporter_name: t.transporterName, doc_no: t.docNo, doc_date: ddmmyyyy(t.docDate) } }),
+    (x: any) => `E-way bill ${x.ewayBillNo} generated`);
+}
+
+/** IRN, Ack No and the signed QR of one invoice, ready to print. */
+function EInvoiceDetail({ invoiceNo, onClose }: { invoiceNo: string; onClose: () => void }) {
+  const { data, loading, error, reload } = useLoad(() => api.get(`/gst-tools/einvoice/${encodeURIComponent(invoiceNo)}/detail/`), [invoiceNo]);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`E-invoice ${invoiceNo}`} onClick={onClose}>
+      <div className={`${card} bg-white w-full max-w-lg p-5 space-y-3 text-xs`} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between"><h2 className="font-extrabold text-sm">E-invoice - {invoiceNo}</h2><button className={btn} onClick={onClose}>Close</button></div>
+        {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={reload} /> : (
+          <>
+            <div className="grid grid-cols-[90px_1fr] gap-y-1.5">
+              <span className="text-slate-500">IRN</span><b className="font-mono break-all">{data.irn}</b>
+              <span className="text-slate-500">Ack No.</span><b>{data.ackNo || '—'}</b>
+              <span className="text-slate-500">Ack date</span><b>{data.ackDate ? new Date(data.ackDate).toLocaleString('en-IN') : '—'}</b>
+              <span className="text-slate-500">Status</span><b className={data.status === 'Cancelled' ? 'text-rose-700' : 'text-emerald-700'}>{data.status}</b>
+              {data.ewayBillNo && (<><span className="text-slate-500">E-way bill</span><b className="font-mono">{data.ewayBillNo}</b></>)}
+            </div>
+            {data.qrCodeImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`data:image/png;base64,${data.qrCodeImage}`} alt={`E-invoice QR code of ${invoiceNo}`} className="w-44 h-44 mx-auto border rounded-lg" />
+            ) : data.signedQrCode ? (
+              <p className="text-slate-500">The signed QR text is saved; the QR picture was not sent by the provider. Press Refresh to ask the portal again.</p>
+            ) : <p className="text-slate-500">No QR saved (IRN was recorded by hand).</p>}
+            <button className={btn} onClick={async () => { if (await act(() => api.get(`/gst-tools/einvoice/${encodeURIComponent(invoiceNo)}/detail/?refresh=1`), 'Refreshed from the portal')) reload(); }}>Refresh from portal</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export async function fetchFile(path: string, name: string, method: 'GET' | 'POST' = 'GET', body?: any) {
   try {
@@ -41,30 +88,45 @@ export function EInvoiceTab({ period }: { period: string }) {
   const { data, loading, error, reload } = useLoad(() => api.get(`/gst-tools/einvoice/?period=${period}`), [period]);
   const [rec, setRec] = useState<any>(null);
   const [open, setOpen] = useState<string>('');
+  const [busy, setBusy] = useState('');
+  const [detail, setDetail] = useState('');
+  const [cancel, setCancel] = useState<any>(null);
+  const [eway, setEway] = useState<any>(null);
   if (loading) return <Loading />;
   if (error) return <ErrorBox msg={error} retry={reload} />;
   const s = data.settings;
   const rows = data.rows as any[];
+  const api_ = s.einvoiceMode === 'api';
+  const generate = async (r: any) => {
+    setBusy(r.invoiceNo);
+    const x = await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/generate/`, {}), (y: any) => `IRN generated for ${r.invoiceNo}${y.duplicate ? ' (already registered - fetched)' : ''}`);
+    setBusy('');
+    if (x) reload();
+  };
   return (
     <div className="space-y-3">
       <div className={`${card} p-4 text-xs space-y-1`}>
-        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-invoice (IRN)</b><Mode mode={s.einvoiceMode} /></div>
+        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-invoice (IRN)</b><Mode mode={s.einvoiceMode} sandbox={s.sandbox} /></div>
+        {api_ && <p><b>API mode:</b> press <b>Generate IRN</b> on an invoice - the IRN, Ack No and QR are saved on it at once.{s.sandbox && <b className="text-amber-700"> Sandbox is on: nothing is registered with the government.</b>}</p>}
         {!s.einvoiceRequired && <p className="text-amber-800">Turnover is set to ₹{s.einvoiceTurnoverCr} Cr (₹5 Cr or less): e-invoice is not mandatory. Change it in API Settings if that is not right.</p>}
-        <p><b>How (free):</b> download the file below → e-invoice portal ({' '}<a className="underline text-blue-700" href={PORTAL.einvoice} target="_blank" rel="noreferrer">einvoice1.gst.gov.in</a>) → Bulk Generation → upload → download the result → click <b>Record IRN</b> on the invoice. The IRN and Ack No are then saved on the invoice.</p>
+        <p className={api_ ? 'text-slate-500' : ''}><b>{api_ ? 'Without API' : 'How (free)'}:</b> download the file below → e-invoice portal ({' '}<a className="underline text-blue-700" href={PORTAL.einvoice} target="_blank" rel="noreferrer">einvoice1.gst.gov.in</a>) → Bulk Generation → upload → download the result → click <b>Record IRN</b> on the invoice. The IRN and Ack No are then saved on the invoice.</p>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3"><Stat label="B2B invoices without IRN" value={data.pending} tone={data.pending ? 'warn' : 'good'} /><Stat label="Ready to upload" value={data.ready} tone="good" />
         <Stat label="Need correction first" value={data.withProblems} tone={data.withProblems ? 'bad' : 'good'} /><Stat label="Invoices this month" value={rows.length} /></div>
       <div className="flex justify-end"><button className={btnPrimary} disabled={!data.ready} onClick={() => fetchFile(`/gst-tools/einvoice-bulk/?period=${period}`, `einvoice-${period}.json`)}><Download className="w-3.5 h-3.5" /> Download file for all ready invoices ({data.ready})</button></div>
       <DataTable rows={rows.map((r) => ({ id: r.invoiceNo, ...r }))} empty="No invoices this month."
         cols={[{ key: 'invoiceNo', label: 'Invoice' }, { key: 'date', label: 'Date', render: (r) => fmtDate(r.date) }, { key: 'customer', label: 'Customer' }, { key: 'gstin', label: 'GSTIN' }, { key: 'value', label: 'Value', money: true },
-          { key: 'status', label: 'E-invoice', render: (r) => (r.irn ? <span className="text-emerald-700 font-bold inline-flex items-center gap-1" title={r.irn}><CheckCircle2 className="w-3 h-3" /> {r.irn.slice(0, 10)}…</span>
+          { key: 'status', label: 'E-invoice', render: (r) => (r.status === 'Cancelled' ? <span className="text-rose-700 font-bold inline-flex items-center gap-1"><XCircle className="w-3 h-3" /> Cancelled</span> : r.irn ? <span className="text-emerald-700 font-bold inline-flex items-center gap-1" title={r.irn}><CheckCircle2 className="w-3 h-3" /> {r.irn.slice(0, 10)}…</span>
             : r.problems.length ? <button className="text-rose-700 font-bold inline-flex items-center gap-1 cursor-pointer" onClick={() => setOpen(open === r.invoiceNo ? '' : r.invoiceNo)}><AlertTriangle className="w-3 h-3" /> {r.problems.length} to fix</button>
             : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
           { key: 'act', label: '', render: (r) => (!r.required ? null : (
             <span className="inline-flex gap-1">
+              {!r.irn && api_ && <button className={btnPrimary} disabled={!!r.problems.length || !!busy} onClick={() => generate(r)}><Zap className="w-3 h-3" /> {busy === r.invoiceNo ? 'Generating…' : 'Generate IRN'}</button>}
               {!r.irn && <button className={btn} disabled={!!r.problems.length} onClick={() => fetchFile(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/json/`, `einvoice-${r.invoiceNo}.json`)}><FileJson className="w-3 h-3" /> JSON</button>}
-              {!r.irn && <button className={btnPrimary} onClick={() => setRec(r)}>Record IRN</button>}
-              {r.irn && <button className={btn} onClick={async () => { if (window.confirm('Mark this e-invoice as cancelled (after cancelling it on the portal)?') && await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/record/`, { cancel: true }), 'Marked cancelled')) reload(); }}>Cancelled</button>}
+              {!r.irn && !api_ && <button className={btnPrimary} onClick={() => setRec(r)}>Record IRN</button>}
+              {r.irn && <button className={btn} onClick={() => setDetail(r.invoiceNo)}><QrCode className="w-3 h-3" /> IRN / QR</button>}
+              {r.irn && r.status !== 'Cancelled' && api_ && s.ewayMode === 'api' && !r.ewayBillNo && <button className={btn} onClick={() => setEway(r)}><Truck className="w-3 h-3" /> E-way bill</button>}
+              {r.irn && r.status !== 'Cancelled' && <button className={btn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
             </span>)) }]} />
       {open && (
         <div className={`${card} p-3 text-xs bg-rose-50 border-rose-200`}><b>{open} - fix these first:</b>
@@ -73,6 +135,13 @@ export function EInvoiceTab({ period }: { period: string }) {
       {rec && <FormModal title={`Record IRN - ${rec.invoiceNo}`} initial={{ ackDate: today() }} submitLabel="Save IRN" onClose={() => setRec(null)}
         fields={[{ key: 'irn', label: 'IRN (64 characters)', required: true, span: 2, hint: 'Copy it from the portal result / e-invoice PDF.' }, { key: 'ackNo', label: 'Ack No.' }, { key: 'ackDate', label: 'Ack date', type: 'date' }]}
         onSubmit={async (v) => { if (await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(rec.invoiceNo)}/record/`, { irn: v.irn, ack_no: v.ackNo, ack_date: v.ackDate }), 'IRN saved on the invoice')) { setRec(null); reload(); } }} />}
+      {detail && <EInvoiceDetail invoiceNo={detail} onClose={() => setDetail('')} />}
+      {cancel && <FormModal title={`Cancel e-invoice - ${cancel.invoiceNo}`} initial={{ reason: '2', remark: '' }} submitLabel={api_ ? 'Cancel IRN on the portal' : 'Mark cancelled'} onClose={() => setCancel(null)}
+        fields={[{ key: 'reason', label: 'Reason', type: 'select', options: CANCEL_REASONS, required: true }, { key: 'remark', label: 'Remark', required: true, span: 2,
+          hint: api_ ? 'The portal allows cancelling only within 24 hours of the IRN. An active e-way bill must be cancelled first.' : 'Cancel it on the e-invoice portal first; this only marks it here.' }]}
+        onSubmit={async (v) => { if (await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(cancel.invoiceNo)}/cancel/`, v), 'E-invoice cancelled')) { setCancel(null); reload(); } }} />}
+      {eway && <FormModal title={`E-way bill - ${eway.invoiceNo}`} initial={{ distanceKm: '', docDate: today() }} submitLabel="Generate e-way bill" onClose={() => setEway(null)} fields={TRANSPORT_FIELDS}
+        onSubmit={async (v) => { if (await generateEway(eway.invoiceNo, v)) { setEway(null); reload(); } }} />}
     </div>
   );
 }
@@ -90,7 +159,8 @@ export function EwayTab({ period }: { period: string }) {
   return (
     <div className="space-y-3">
       <div className={`${card} p-4 text-xs space-y-1`}>
-        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-way bill</b><Mode mode="manual" /></div>
+        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-way bill</b><Mode mode={data.mode} /></div>
+        {data.mode === 'api' && <p><b>API mode:</b> fill the vehicle details below and press <b>Generate</b> on an invoice that has an IRN. Invoices without an IRN still use the file.</p>}
         <p>Needed when the goods on the vehicle are worth more than <b>₹{inr(data.threshold)}</b>. {data.note}</p>
         <p><b>How (free):</b> tick the invoices on one vehicle, fill the vehicle details, download the file → e-way bill portal ({' '}<a className="underline text-blue-700" href={PORTAL.eway} target="_blank" rel="noreferrer">ewaybillgst.gov.in</a>) → Bulk Generation → upload → note the 12-digit numbers → click <b>Record</b>.</p>
       </div>
@@ -107,7 +177,11 @@ export function EwayTab({ period }: { period: string }) {
         cols={[{ key: 'sel', label: '', render: (r) => (r.required && !r.ewayBillNo ? <input type="checkbox" aria-label={`Select ${r.invoiceNo}`} checked={sel.includes(r.invoiceNo)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.invoiceNo] : p.filter((x) => x !== r.invoiceNo)))} /> : null) },
           { key: 'invoiceNo', label: 'Invoice' }, { key: 'date', label: 'Date', render: (r) => fmtDate(r.date) }, { key: 'customer', label: 'Customer' }, { key: 'value', label: 'Value', money: true },
           { key: 'status', label: 'E-way bill', render: (r) => (r.ewayBillNo ? <b className="text-emerald-700 font-mono">{r.ewayBillNo}</b> : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
-          { key: 'act', label: '', render: (r) => (r.required && !r.ewayBillNo ? <button className={btn} onClick={() => setRec(r)}>Record</button> : null) }]} />
+          { key: 'act', label: '', render: (r) => (r.required && !r.ewayBillNo ? (
+            <span className="inline-flex gap-1">
+              {data.mode === 'api' && r.irn && <button className={btnPrimary} onClick={async () => { if (await generateEway(r.invoiceNo, t)) reload(); }}><Truck className="w-3 h-3" /> Generate</button>}
+              <button className={btn} onClick={() => setRec(r)}>Record</button>
+            </span>) : null) }]} />
       {rec && <FormModal title={`Record e-way bill - ${rec.invoiceNo}`} initial={{ vehicleNo: t.vehicleNo, distanceKm: t.distanceKm, transporterName: t.transporterName, transporterId: t.transporterId }} submitLabel="Save" onClose={() => setRec(null)}
         fields={[{ key: 'ewayBillNo', label: 'E-way bill number (12 digits)', required: true, span: 2 }, { key: 'validUpto', label: 'Valid up to', type: 'date' }, { key: 'vehicleNo', label: 'Vehicle number' },
           { key: 'distanceKm', label: 'Distance (km)', type: 'number' }, { key: 'transporterName', label: 'Transporter' }, { key: 'transporterId', label: 'Transporter ID' }]}
@@ -155,36 +229,59 @@ export function VerifyTab() {
 }
 
 // ======================================================================================= settings
+const PROVIDERS = [{ value: 'none', label: 'None (manual)' }, { value: 'taxpro', label: 'TaxPro GSP (Chartered Information Systems)' }, { value: 'gstinapi', label: 'gstinapi.in' }, { value: 'gstzen', label: 'GSTZen' }, { value: 'other', label: 'Other' }];
+
 export function ApiSettingsTab() {
   const { data, loading, error, reload } = useLoad(() => api.get('/gst-tools/settings/'), []);
   const [edit, setEdit] = useState(false);
+  const [testing, setTesting] = useState(false);
   if (loading) return <Loading />;
   if (error) return <ErrorBox msg={error} retry={reload} />;
   const s = data;
   const gv = s.company.gstin;
+  const taxpro = s.provider === 'taxpro';
+  const test = async () => {
+    setTesting(true);
+    await act(() => api.post('/gst-tools/connection-test/', {}), (x: any) => `Connected to TaxPro ${x.sandbox ? 'sandbox' : 'LIVE'} as GSTIN ${x.gstin}`);
+    setTesting(false);
+    reload();
+  };
   return (
     <div className="space-y-3 max-w-4xl">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="E-invoice" value={s.einvoiceMode === 'api' ? 'API' : 'Manual'} sub={s.einvoiceRequired ? 'Mandatory (turnover above ₹5 Cr)' : 'Not mandatory'} tone={s.einvoiceRequired ? 'warn' : 'default'} />
-        <Stat label="E-way bill" value={s.ewayMode === 'api' ? 'API' : 'Manual'} sub={`Limit ₹${inr(s.ewayThreshold)}`} /><Stat label="Provider" value={s.provider === 'none' ? 'None' : s.provider} sub={s.connected ? 'Connected' : 'No paid API in use'} />
-        <Stat label="API charges so far" value="₹ 0" tone="good" sub="Nothing is called in Manual mode" /></div>
+        <Stat label="E-way bill" value={s.ewayMode === 'api' ? 'API' : 'Manual'} sub={`Limit ₹${inr(s.ewayThreshold)}`} />
+        <Stat label="Provider" value={s.provider === 'none' ? 'None' : taxpro ? 'TaxPro GSP' : s.provider} sub={s.connected ? (s.sandbox ? 'Sandbox (test)' : 'LIVE') : 'No API in use'} tone={s.connected && !s.sandbox ? 'good' : 'default'} />
+        <Stat label="Session" value={s.sessionValidTill ? 'Logged in' : '—'} sub={s.sessionValidTill ? `till ${new Date(s.sessionValidTill).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'Logs in on the first call'} /></div>
       <div className={`${card} p-4 text-xs space-y-1`}>
         <h3 className="text-sm font-extrabold">Seller details used in every file</h3>
         <p>{s.company.name} · GSTIN <b className={gv ? '' : 'text-rose-700'}>{gv || 'not set'}</b> · PAN {s.company.pan || '—'} · {s.company.address}, {s.company.city} {s.company.pincode}</p>
         <p className="text-slate-500">Set the real GSTIN in Audit &amp; Closing → Approval Limits &amp; Policy, and the address in the Company profile. A wrong GSTIN is caught by the e-invoice readiness check.</p>
       </div>
-      <div className={`${card} p-4 text-xs space-y-1`}>
-        <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">Switch to a paid provider later</h3><button className={btn} onClick={() => setEdit(true)}>Edit settings</button></div>
-        <p>Everything works free in <b>Manual</b> mode. When you buy an e-invoice / e-way bill API, enter its details here and share its API document: the same files are then sent by the ERP automatically. The adapter for the chosen provider is a small addition - until it is installed the ERP says so and never calls (or charges) anything.</p>
+      <div className={`${card} p-4 text-xs space-y-2`}>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-extrabold flex items-center gap-2"><PlugZap className="w-4 h-4" /> API provider</h3>
+          <span className="inline-flex gap-2">{s.provider !== 'none' && <button className={btn} disabled={testing} onClick={test}>{testing ? 'Testing…' : 'Test connection'}</button>}<button className={btnPrimary} onClick={() => setEdit(true)}>Edit settings</button></span></div>
+        {taxpro ? (
+          <div className="space-y-1">
+            <p>Provider <b>TaxPro GSP</b> · ASP ID <b>{s.clientId || 'not set'}</b> · API user <b>{s.gstUsername || 'not set'}</b> · ASP password {s.hasSecret ? '✓ saved' : <b className="text-rose-700">missing</b>} · API password {s.hasGstPassword ? '✓ saved' : <b className="text-rose-700">missing</b>} · GSTIN <b>{s.apiGstin || (s.sandbox ? '34AACCC1596Q002 (sandbox)' : gv)}</b></p>
+            <ol className="list-decimal pl-5 space-y-0.5 text-slate-600">
+              <li>Get the <b>ASP ID</b> and <b>ASP password</b> from TaxPro (crm.gstefiling.co.in / their mail).</li>
+              <li>Sandbox first: tick Sandbox, API username <b>TaxProEnvPON</b>, API password from TaxPro&apos;s mail, GSTIN <b>34AACCC1596Q002</b> → Save → Test connection.</li>
+              <li>Live: on einvoice1.gst.gov.in → API Registration → User Credentials → Create API User → Through GSP → <b>Chartered Information Systems</b>. Enter that username / password here, untick Sandbox, leave GSTIN empty (the company GSTIN is used).</li>
+            </ol>
+          </div>
+        ) : <p>Everything works free in <b>Manual</b> mode. To generate IRN and e-way bills from the ERP, choose <b>TaxPro GSP</b> and enter its keys.</p>}
       </div>
-      {edit && <FormModal title="Integration settings" initial={{ einvoiceMode: s.einvoiceMode, ewayMode: s.ewayMode, provider: s.provider, baseUrl: s.baseUrl, clientId: s.clientId, clientSecret: '', gstUsername: s.gstUsername, sandbox: s.sandbox, ewayThreshold: s.ewayThreshold, einvoiceTurnoverCr: s.einvoiceTurnoverCr }}
+      {edit && <FormModal title="Integration settings" initial={{ einvoiceMode: s.einvoiceMode, ewayMode: s.ewayMode, provider: s.provider, baseUrl: s.baseUrl, clientId: s.clientId, clientSecret: '', gstUsername: s.gstUsername, gstPassword: '', apiGstin: s.apiGstin, sandbox: s.sandbox, ewayThreshold: s.ewayThreshold, einvoiceTurnoverCr: s.einvoiceTurnoverCr }}
         onClose={() => setEdit(false)} submitLabel="Save"
         fields={[{ key: 'einvoiceTurnoverCr', label: 'Aggregate turnover (₹ crore)', type: 'number', hint: 'All GSTINs under one PAN. Above 5 = e-invoice mandatory.' }, { key: 'ewayThreshold', label: 'E-way bill limit (₹)', type: 'number' },
-          { key: 'einvoiceMode', label: 'E-invoice', type: 'select', options: [{ value: 'manual', label: 'Manual (free)' }, { value: 'api', label: 'API (paid provider)' }] }, { key: 'ewayMode', label: 'E-way bill', type: 'select', options: [{ value: 'manual', label: 'Manual (free)' }, { value: 'api', label: 'API (paid provider)' }] },
-          { key: 'provider', label: 'Provider', type: 'select', options: [{ value: 'none', label: 'None' }, { value: 'gstinapi', label: 'gstinapi.in' }, { value: 'gstzen', label: 'GSTZen' }, { value: 'other', label: 'Other' }] }, { key: 'baseUrl', label: 'API base URL' },
-          { key: 'clientId', label: 'Client ID / API key' }, { key: 'clientSecret', label: 'Client secret', hint: s.hasSecret ? 'A secret is saved. Leave empty to keep it.' : '' }, { key: 'gstUsername', label: 'GST portal API username' },
-          { key: 'sandbox', label: 'Sandbox (test) account', type: 'checkbox', hint: 'Use the provider test environment' }]}
-        onSubmit={async (v) => { if (await act(() => api.post('/gst-tools/settings/', { einvoice_mode: v.einvoiceMode, eway_mode: v.ewayMode, provider: v.provider, base_url: v.baseUrl, client_id: v.clientId, client_secret: v.clientSecret, gst_username: v.gstUsername, sandbox: v.sandbox, eway_threshold: v.ewayThreshold, einvoice_turnover_cr: v.einvoiceTurnoverCr }), 'Saved')) { setEdit(false); reload(); } }} />}
+          { key: 'einvoiceMode', label: 'E-invoice', type: 'select', options: [{ value: 'manual', label: 'Manual (free)' }, { value: 'api', label: 'API (provider)' }] }, { key: 'ewayMode', label: 'E-way bill', type: 'select', options: [{ value: 'manual', label: 'Manual (free)' }, { value: 'api', label: 'API (provider)' }] },
+          { key: 'provider', label: 'Provider', type: 'select', options: PROVIDERS, span: 2 },
+          { key: 'clientId', label: 'ASP ID / Client ID', show: (v) => v.provider !== 'none' }, { key: 'clientSecret', label: 'ASP password / Client secret', type: 'password', show: (v) => v.provider !== 'none', hint: s.hasSecret ? 'Saved. Leave empty to keep it.' : '' },
+          { key: 'gstUsername', label: 'API username (e-invoice portal)', show: (v) => v.provider !== 'none' }, { key: 'gstPassword', label: 'API password', type: 'password', show: (v) => v.provider !== 'none', hint: s.hasGstPassword ? 'Saved. Leave empty to keep it.' : '' },
+          { key: 'apiGstin', label: 'GSTIN of the API user', show: (v) => v.provider !== 'none', hint: 'Empty = sandbox 34AACCC1596Q002 / live company GSTIN.' }, { key: 'baseUrl', label: 'Server URL (optional)', show: (v) => v.provider !== 'none', hint: 'Leave empty: the provider default (with backups) is used.' },
+          { key: 'sandbox', label: 'Sandbox (test) account', type: 'checkbox', show: (v) => v.provider !== 'none', hint: 'Test environment - nothing is registered with the government' }]}
+        onSubmit={async (v) => { if (await act(() => api.post('/gst-tools/settings/', { einvoice_mode: v.einvoiceMode, eway_mode: v.ewayMode, provider: v.provider, base_url: v.baseUrl, client_id: v.clientId, client_secret: v.clientSecret, gst_username: v.gstUsername, gst_password: v.gstPassword, api_gstin: v.apiGstin, sandbox: v.sandbox, eway_threshold: v.ewayThreshold, einvoice_turnover_cr: v.einvoiceTurnoverCr }), 'Saved')) { setEdit(false); reload(); } }} />}
     </div>
   );
 }
