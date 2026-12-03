@@ -1,0 +1,519 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronsUpDown,
+  Columns3,
+  Download,
+  Filter,
+  FilterX,
+  LayoutGrid,
+  Loader2,
+  Plus,
+  Printer,
+  Search,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { printContent } from '@/lib/printUtils';
+import { nodeText, SplitView, ViewToggle, useListView, type SplitColumn } from '../glass/SplitView';
+
+export interface ListColumn<T> {
+  key: string;
+  header: string;
+  /** Raw field on the row, used for sorting and export when it is a plain value. */
+  field?: keyof T;
+  render: (row: T, index: number) => React.ReactNode;
+  exportValue?: (row: T) => string | number;
+  className?: string;
+  hidden?: boolean;
+  isActions?: boolean;
+}
+
+export interface ListFrameProps<T extends Record<string, any>> {
+  title: string;
+  columns: ListColumn<T>[];
+  data: T[];
+  getKey: (row: T, index: number) => string | number;
+  searchPlaceholder?: string;
+  onRowClick?: (row: T) => void;
+  isLoading?: boolean;
+  /** Summary numbers shown above the table when "Cards" is switched on. */
+  summary?: React.ReactNode;
+  /** Page filters, shown in the panel opened by the Filter button. */
+  filters?: React.ReactNode;
+  /** Extra page buttons that stay visible in the toolbar. */
+  extra?: React.ReactNode;
+  addLabel?: string;
+  addHref?: string;
+  onAdd?: () => void;
+  onExport?: () => void;
+  printable?: boolean;
+  defaultPageSize?: number;
+  pageSizeOptions?: number[];
+  /** Extra props for the list + details view. */
+  split?: {
+    columns: SplitColumn<T>[];
+    onEdit?: (row: T) => void;
+    onDelete?: (row: T) => void;
+    onView?: (row: T) => void;
+    onRowClick?: (row: T) => void;
+  };
+}
+
+const CARDS_KEY = 'uma-list-cards';
+
+const toolBtn = (active?: boolean) =>
+  cn(
+    'h-9 min-w-9 px-2.5 flex items-center justify-center gap-1.5 rounded-[10px] border text-[13px] font-semibold transition-colors cursor-pointer flex-shrink-0',
+    active
+      ? 'bg-crm-brand-50 border-crm-brand-300 text-crm-brand-800'
+      : 'bg-[color:var(--panel)] border-[color:var(--line)] text-[color:var(--ink)] hover:bg-crm-brand-50'
+  );
+
+export function ListFrame<T extends Record<string, any>>({
+  title,
+  columns,
+  data,
+  getKey,
+  searchPlaceholder = 'Search…',
+  onRowClick,
+  isLoading,
+  summary,
+  filters,
+  extra,
+  addLabel = 'Add new',
+  addHref,
+  onAdd,
+  onExport,
+  printable,
+  defaultPageSize = 50,
+  pageSizeOptions = [10, 25, 50, 100],
+  split,
+}: ListFrameProps<T>) {
+  const [view, setView] = useListView();
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageInput, setPageInput] = useState('1');
+  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [hiddenCols, setHiddenCols] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(columns.filter((c) => c.hidden || c.header.trim() === '#').map((c) => [c.key, true]))
+  );
+  const [showColumns, setShowColumns] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showCards, setShowCards] = useState(false);
+  const [pageHas, setPageHas] = useState({ cards: false, bars: false });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const columnsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      setShowCards(localStorage.getItem(CARDS_KEY) === '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleCards = () => {
+    const next = !showCards;
+    setShowCards(next);
+    try {
+      localStorage.setItem(CARDS_KEY, next ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // Many pages draw their own summary cards / filter bars above the list.
+  // Find them and put them under the same Cards and Filter buttons.
+  const placeOuterBlocks = () => {
+    const el = rootRef.current;
+    const main = el?.closest('main');
+    if (!el || !main) return;
+    let cards = false;
+    let bars = false;
+    let node: HTMLElement | null = el;
+    while (node && node !== main) {
+      let sib = node.previousElementSibling as HTMLElement | null;
+      while (sib) {
+        if (!sib.classList.contains('fixed') && !sib.querySelector('table, textarea, h1, h2')) {
+          const isCards = sib.matches('[class*="grid-cols"], .erp-summary') && !sib.querySelector('input, select, [data-custom-select]');
+          const isBar = !isCards && !!sib.querySelector('select, input[type="text"], input[type="search"], [data-custom-select]');
+          if (isCards) {
+            cards = true;
+            sib.toggleAttribute('data-list-hidden', !showCards);
+          } else if (isBar) {
+            bars = true;
+            sib.toggleAttribute('data-list-hidden', !showFilters);
+          }
+        }
+        sib = sib.previousElementSibling as HTMLElement | null;
+      }
+      node = node.parentElement;
+    }
+    setPageHas((p) => (p.cards === cards && p.bars === bars ? p : { cards, bars }));
+  };
+
+  const fitHeight = () => {
+    const el = rootRef.current;
+    const main = el?.closest('main');
+    if (!el || !main) return;
+    if (window.innerWidth < 768) {
+      el.style.height = '';
+      return;
+    }
+    const offset = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
+    const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
+    el.style.height = `${Math.max(340, Math.floor(main.clientHeight - offset - pad - 2))}px`;
+  };
+
+  useEffect(() => {
+    placeOuterBlocks();
+    fitHeight();
+  });
+  useEffect(() => {
+    window.addEventListener('resize', fitHeight);
+    return () => window.removeEventListener('resize', fitHeight);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      placeOuterBlocks(); // cards that appear after data arrives
+      fitHeight();
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCards, showFilters]);
+
+  const hasFilters = !!filters || pageHas.bars;
+  const hasCards = !!summary || pageHas.cards;
+
+  // keyboard: F opens / closes the filters
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (hasFilters) {
+        e.preventDefault();
+        setShowFilters((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hasFilters]);
+
+  useEffect(() => {
+    if (!showColumns) return;
+    const onDown = (e: MouseEvent) => {
+      if (columnsRef.current && !columnsRef.current.contains(e.target as Node)) setShowColumns(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [showColumns]);
+
+  const visible = columns.filter((c) => !hiddenCols[c.key]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return data;
+    return data.filter((row) => Object.values(row).some((v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q)));
+  }, [data, search]);
+
+  const rawValue = (c: ListColumn<T>, row: T, i: number): string | number => {
+    const v = c.field ? row[c.field] : (row as any)[c.key];
+    if (typeof v === 'number' || (typeof v === 'string' && v !== '')) return v;
+    if (c.exportValue) return c.exportValue(row);
+    return nodeText(c.render(row, i));
+  };
+
+  const sorted = (() => {
+    if (!sort) return filtered;
+    const col = columns.find((c) => c.key === sort.key);
+    if (!col) return filtered;
+    return filtered
+      .map((row, i) => ({ row, v: rawValue(col, row, i) }))
+      .sort((a, b) =>
+        typeof a.v === 'number' && typeof b.v === 'number'
+          ? (a.v - b.v) * sort.dir
+          : String(a.v).localeCompare(String(b.v), undefined, { numeric: true, sensitivity: 'base' }) * sort.dir
+      )
+      .map((x) => x.row);
+  })();
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(page, totalPages);
+  const start = (current - 1) * pageSize;
+  const rows = sorted.slice(start, start + pageSize);
+  const end = start + rows.length;
+
+  useEffect(() => setPageInput(String(current)), [current]);
+
+  const goTo = (p: number) => setPage(Math.min(totalPages, Math.max(1, p || 1)));
+
+  const cycleSort = (key: string) => {
+    setSort((s) => (!s || s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : null));
+    setPage(1);
+  };
+
+  const resetAll = () => {
+    setSearch('');
+    setSort(null);
+    setPage(1);
+  };
+
+  const exportCsv = () => {
+    if (onExport) return onExport();
+    const cols = visible.filter((c) => !c.isActions);
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const body = sorted.map((row, i) => cols.map((c) => esc(c.exportValue ? c.exportValue(row) : rawValue(c, row, i))).join(','));
+    const url = URL.createObjectURL(new Blob([[cols.map((c) => esc(c.header)).join(','), ...body].join('\n')], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/\s+/g, '_') || 'export'}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const label = addLabel.replace(/^\s*\+\s*/, '');
+  const addCls =
+    'h-9 min-w-9 px-3 flex items-center justify-center gap-1.5 rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[13px] font-semibold transition-colors cursor-pointer flex-shrink-0';
+
+  return (
+    <div ref={rootRef} className="erp-listframe">
+      {/* ───── header bar: title on the left, every list tool on the right ───── */}
+      <div className="erp-panel relative z-30 px-3 py-2 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
+        <div className="min-w-[96px] mr-auto flex-1 basis-24">
+          <h1 title={title} className="text-[15.5px] leading-tight font-bold text-[color:var(--ink)] tracking-tight truncate">{title}</h1>
+          <p className="text-xs text-[color:var(--muted)] erp-num">
+            {isLoading && data.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'record' : 'records'}${search ? ' found' : ''}`}
+          </p>
+        </div>
+
+        <div className="relative w-full sm:w-44 xl:w-40 xl:min-w-[96px] 2xl:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="w-full h-9 pl-9 pr-3 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] text-[13px] text-[color:var(--ink)]"
+          />
+        </div>
+
+        {hasFilters && (
+          <button type="button" className={toolBtn(showFilters)} aria-pressed={showFilters} onClick={() => setShowFilters((v) => !v)} title="Show / hide filters (F)">
+            <Filter className="w-4 h-4" />
+            <span className="hidden 2xl:inline">Filter</span>
+            <kbd className="hidden 2xl:inline px-1.5 rounded border border-[color:var(--line)] text-[10.5px] text-[color:var(--muted)]">F</kbd>
+          </button>
+        )}
+        {hasCards && (
+          <button type="button" className={toolBtn(showCards)} aria-pressed={showCards} onClick={toggleCards} title="Show / hide summary cards">
+            <LayoutGrid className="w-4 h-4" />
+            <span className="hidden 2xl:inline">Cards</span>
+          </button>
+        )}
+
+        <ViewToggle view={view} onChange={setView} />
+
+        <div ref={columnsRef} className="relative">
+          <button type="button" className={toolBtn(showColumns)} aria-expanded={showColumns} onClick={() => setShowColumns((v) => !v)} title="Show / hide columns" aria-label="Columns">
+            <Columns3 className="w-4 h-4" />
+          </button>
+          {showColumns && (
+            <div className="erp-popover absolute right-0 top-full mt-2 w-60 p-2 z-40">
+              <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Columns</div>
+              <div className="max-h-72 overflow-y-auto">
+                {columns
+                  .filter((c) => !c.isActions)
+                  .map((c) => (
+                    <label key={c.key} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg cursor-pointer text-[13px] hover:bg-crm-brand-50">
+                      <span>{c.header || c.key}</span>
+                      <input type="checkbox" checked={!hiddenCols[c.key]} onChange={() => setHiddenCols((h) => ({ ...h, [c.key]: !h[c.key] }))} className="w-4 h-4" />
+                    </label>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <button type="button" className={toolBtn()} onClick={resetAll} disabled={!search && !sort} title="Clear search and sorting" aria-label="Clear search and sorting">
+          <FilterX className={cn('w-4 h-4', !search && !sort && 'opacity-40')} />
+        </button>
+        <button type="button" className={toolBtn()} onClick={exportCsv} title="Download CSV" aria-label="Download CSV">
+          <Download className="w-4 h-4" />
+        </button>
+        {printable && (
+          <button
+            type="button"
+            className={toolBtn()}
+            onClick={() => (tableRef.current ? printContent(tableRef.current, { title: `${title.replace(/\s+/g, '_')}_Report` }) : window.print())}
+            title="Print"
+            aria-label="Print"
+          >
+            <Printer className="w-4 h-4" />
+          </button>
+        )}
+        {extra}
+        {addHref ? (
+          <Link href={addHref} className={addCls} title={label}>
+            <Plus className="w-4 h-4" />
+            <span className="hidden md:inline">{label}</span>
+          </Link>
+        ) : onAdd ? (
+          <button type="button" onClick={onAdd} className={addCls} title={label}>
+            <Plus className="w-4 h-4" />
+            <span className="hidden md:inline">{label}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {showFilters && filters && <div className="erp-panel relative z-20 px-3 py-2 flex flex-wrap items-center gap-2">{filters}</div>}
+      {showCards && summary && <div>{summary}</div>}
+
+      {/* ───── data ───── */}
+      {view === 'split' && split ? (
+        <div className="flex-1 min-h-0 overflow-auto">
+          <SplitView<T>
+            rows={rows}
+            columns={split.columns}
+            getKey={(r, i) => getKey(r, start + i)}
+            isLoading={isLoading}
+            emptyHint={search ? 'Nothing matches your search.' : 'Nothing here yet.'}
+            onEdit={split.onEdit}
+            onDelete={split.onDelete}
+            onView={split.onView}
+            onRowClick={split.onRowClick}
+            page={{ current, total: totalPages, start, end, totalRecords: total, set: setPage }}
+          />
+        </div>
+      ) : (
+        <div className="erp-panel flex-1 min-h-[260px] flex flex-col overflow-hidden">
+          <div ref={tableRef} className="erp-grid-scroll flex-1 min-h-0 overflow-auto">
+            <table className="erp-grid w-full text-left text-[13px] whitespace-nowrap">
+              <thead>
+                <tr>
+                  {visible.map((c) => (
+                    <th key={c.key} className={cn(c.className, c.isActions && 'text-right')} aria-sort={sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
+                      {c.isActions ? (
+                        'Actions'
+                      ) : (
+                        <button type="button" onClick={() => cycleSort(c.key)} className="w-full flex items-center justify-between gap-3 uppercase cursor-pointer" title="Sort">
+                          <span>{c.header}</span>
+                          {sort?.key === c.key ? (
+                            sort.dir === 1 ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-45" />
+                          )}
+                        </button>
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {isLoading && rows.length === 0 ? (
+                  Array.from({ length: 8 }).map((_, r) => (
+                    <tr key={r}>
+                      {visible.map((c, i) => (
+                        <td key={c.key}>
+                          <div className="erp-skeleton h-3.5" style={{ width: `${40 + ((r * 19 + i * 31) % 55)}%`, minWidth: 40 }} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                ) : rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={visible.length || 1} className="!text-center !py-14 whitespace-normal">
+                      <p className="font-semibold text-sm">No records found</p>
+                      <p className="text-xs mt-1 text-[color:var(--muted)]">{search ? 'Nothing matches your search.' : 'Nothing here yet.'}</p>
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row, i) => (
+                    <tr
+                      key={getKey(row, start + i)}
+                      className={cn(onRowClick && 'cursor-pointer')}
+                      onClick={
+                        onRowClick
+                          ? (ev) => {
+                              // buttons, links and form controls inside the row keep their own action
+                              if ((ev.target as HTMLElement).closest('a,button,input,select,textarea,label,[data-no-row-click]')) return;
+                              if (window.getSelection()?.toString()) return;
+                              onRowClick(row);
+                            }
+                          : undefined
+                      }
+                    >
+                      {visible.map((c) => (
+                        <td key={c.key} className={cn(c.className, c.isActions && 'text-right')}>
+                          {c.render(row, start + i)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ───── pagination ───── */}
+          <div className="erp-pager flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[12.5px]">
+            <span className="text-[color:var(--muted)] erp-num flex items-center gap-2">
+              {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {total ? start + 1 : 0}–{end} of {total}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-[color:var(--muted)]">
+                Page size
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="h-8 rounded-lg border border-[color:var(--line)] bg-[color:var(--panel)] px-2 text-[color:var(--ink)] font-semibold"
+                >
+                  {Array.from(new Set([...pageSizeOptions, defaultPageSize]))
+                    .sort((a, b) => a - b)
+                    .map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                </select>
+              </label>
+              <button type="button" className="erp-page-btn" onClick={() => goTo(1)} disabled={current === 1}>First</button>
+              <button type="button" className="erp-page-btn" onClick={() => goTo(current - 1)} disabled={current === 1}>Prev</button>
+              <label className="flex items-center gap-2 text-[color:var(--muted)]">
+                Page
+                <input
+                  inputMode="numeric"
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ''))}
+                  onBlur={() => goTo(Number(pageInput))}
+                  onKeyDown={(e) => e.key === 'Enter' && goTo(Number(pageInput))}
+                  aria-label="Page number"
+                  className="h-8 w-12 text-center rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] text-[color:var(--ink)] font-semibold"
+                />
+                <span className="erp-num">of {totalPages}</span>
+              </label>
+              <button type="button" className="erp-page-btn" onClick={() => goTo(current + 1)} disabled={current === totalPages}>Next</button>
+              <button type="button" className="erp-page-btn" onClick={() => goTo(totalPages)} disabled={current === totalPages}>Last</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

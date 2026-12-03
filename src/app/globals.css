@@ -1,0 +1,1591 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --crm-font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+
+  /* Brand — teal */
+  --crm-brand-50: #f0fdfa;
+  --crm-brand-100: #ccfbf1;
+  --crm-brand-200: #99f6e4;
+  --crm-brand-300: #5eead4;
+  --crm-brand-400: #2dd4bf;
+  --crm-brand-500: #14b8a6;
+  --crm-brand-600: #0d9488;
+  --crm-brand-700: #0f766e;
+  --crm-brand-800: #115e59;
+  --crm-brand-900: #134e4a;
+
+  --crm-bg-app: #f4f6fa;
+  --crm-bg-sidebar: #0b1b33;
+  --crm-bg-card: #ffffff;
+  --crm-surface-card: #ffffff;
+  --crm-surface-subtle: #eef2f7;
+  --crm-text-primary: #0f172a;
+  --crm-text-secondary: #475467;
+  --crm-text-tertiary: #7a8699;
+  --crm-text-inverse: #ffffff;
+  --crm-border-default: #e2e7ef;
+  --crm-border-strong: #cbd3e0;
+
+  --crm-status-info: #0369a1;
+  --crm-status-info-soft: #e0f2fe;
+  --crm-status-success: #047857;
+  --crm-status-success-soft: #d1fae5;
+  --crm-status-warning: #b45309;
+  --crm-status-warning-soft: #fef3c7;
+  --crm-status-danger: #dc2626;
+  --crm-status-danger-soft: #fee2e2;
+  --crm-status-inspection: #6d28d9;
+  --crm-status-inspection-soft: #ede9fe;
+
+  /* Sidebar (always deep navy — independent of light content themes) */
+  --erp-sb-bg: #0b1b33;
+  --erp-sb-bg-soft: #102544;
+  --erp-sb-text: #b4c2da;
+  --erp-sb-text-strong: #ffffff;
+  --erp-sb-muted: #7587a6;
+  --erp-sb-border: rgba(255, 255, 255, 0.08);
+  --erp-sb-hover: rgba(255, 255, 255, 0.07);
+  --erp-sb-active: rgba(45, 212, 191, 0.16);
+  --erp-sb-accent: #2dd4bf;
+
+  --crm-space-1: 4px;
+  --crm-space-2: 8px;
+  --crm-space-3: 12px;
+  --crm-space-4: 16px;
+  --crm-space-5: 20px;
+  --crm-space-6: 24px;
+  --crm-space-8: 32px;
+
+  --crm-radius-sm: 6px;
+  --crm-radius-md: 8px;
+  --crm-radius-lg: 12px;
+  --crm-radius-xl: 16px;
+  --crm-radius-pill: 999px;
+
+  --crm-shadow-subtle: 0 1px 2px rgb(15 23 42 / 5%);
+  --crm-shadow-card: 0 1px 3px rgb(15 23 42 / 6%), 0 8px 24px -12px rgb(15 23 42 / 10%);
+
+  /* Backward Compatibility Variables */
+  --color-primary: var(--crm-brand-700);
+  --color-primary-hover: var(--crm-brand-800);
+  --color-primary-light: var(--crm-brand-100);
+  --color-primary-contrast: var(--crm-text-inverse);
+  --color-accent: #d97706;
+  --color-accent-bg: #fef3c7;
+  --color-info: var(--crm-status-info);
+  --color-info-bg: var(--crm-status-info-soft);
+  --color-info-text: var(--crm-status-info);
+  --color-success: var(--crm-status-success);
+  --color-success-bg: var(--crm-status-success-soft);
+  --color-success-text: var(--crm-status-success);
+  --color-danger: var(--crm-status-danger);
+  --color-danger-bg: var(--crm-status-danger-soft);
+  --color-danger-text: var(--crm-status-danger);
+  --color-purple: var(--crm-status-inspection);
+  --color-purple-bg: var(--crm-status-inspection-soft);
+  --color-purple-text: var(--crm-status-inspection);
+  --color-bg-app: var(--crm-bg-app);
+  --color-bg-surface: var(--crm-surface-card);
+  --color-bg-sidebar: var(--crm-bg-sidebar);
+  --color-border: var(--crm-border-default);
+  --color-text-primary: var(--crm-text-primary);
+  --color-text-secondary: var(--crm-text-secondary);
+  --color-text-muted: var(--crm-text-tertiary);
+  --gradient-progress: linear-gradient(90deg, #0d9488, #14b8a6);
+}
+
+/* Client overrides should replace primitives only; semantic usage stays stable. */
+[data-crm-theme="client"] {
+  --crm-brand-500: var(--client-brand-accent, #14B8A6);
+  --crm-brand-700: var(--client-brand-primary, #0F766E);
+  --crm-brand-800: var(--client-brand-hover, #115E59);
+}
+
+body, .crm-app {
+  color: var(--crm-text-primary);
+  background: var(--crm-bg-app);
+  font-family: var(--crm-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.crm-card {
+  background: var(--crm-surface-card);
+  border: 1px solid var(--crm-border-default);
+  border-radius: var(--crm-radius-lg);
+  box-shadow: var(--crm-shadow-subtle);
+}
+
+.crm-primary-button,
+.crm-nav-item[aria-current="page"] {
+  color: var(--crm-text-inverse);
+  background: var(--crm-brand-700);
+}
+
+.crm-primary-button:hover {
+  background: var(--crm-brand-800);
+}
+
+.crm-focusable:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--crm-brand-500), transparent 60%);
+  outline-offset: 2px;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(141, 130, 122, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(112, 102, 95, 0.6);
+}
+
+
+/* ========================================================
+   GLOBAL MODERN SELECT & DROPDOWN STYLING
+   ======================================================== */
+select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 0.85rem !important;
+  padding-right: 2.25rem !important;
+  border-radius: 0.75rem !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease-in-out !important;
+}
+
+select:hover {
+  border-color: var(--crm-brand-500, #14B8A6) !important;
+}
+
+select:focus {
+  outline: none !important;
+  border-color: var(--crm-brand-700, #0F766E) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-brand-700, #0F766E), transparent 80%) !important;
+}
+
+/* Styled option elements */
+select option {
+  background-color: var(--crm-surface-card, #ffffff);
+  color: var(--crm-text-primary, #0f172a);
+  padding: 8px 12px;
+  font-weight: 500;
+}
+
+/* ========================================================
+   OBSIDIAN NIGHT / DARK MODE COMPREHENSIVE OVERRIDES
+   ======================================================== */
+
+html.dark,
+[data-theme="obsidianDark"] {
+  color-scheme: dark;
+}
+
+/* 1. Body & Overall Canvas */
+html.dark body,
+html.dark .crm-app,
+[data-theme="obsidianDark"] body,
+[data-theme="obsidianDark"] .crm-app {
+  background-color: #0b0f19 !important;
+  color: #f8fafc !important;
+}
+
+/* Outer Canvas Frame */
+html.dark div[class*="bg-[#F4EFEA]"],
+[data-theme="obsidianDark"] div[class*="bg-[#F4EFEA]"] {
+  background-color: #080c14 !important;
+}
+
+html.dark div[class*="border-[#D2D8E7]"],
+[data-theme="obsidianDark"] div[class*="border-[#D2D8E7]"] {
+  border-color: #1e293b !important;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* 2. Primary Card Surfaces (Turn White Cards into Deep Midnight Slate) */
+html.dark .bg-white,
+html.dark .bg-\[\#ffffff\],
+[data-theme="obsidianDark"] .bg-white,
+[data-theme="obsidianDark"] .bg-\[\#ffffff\] {
+  background-color: #131b2e !important;
+  color: #f8fafc !important;
+}
+
+/* 3. Subtle / Cream / Warm Stone Backgrounds (Headers, Inner panels, Table heads) */
+html.dark .bg-\[\#F4F6FA\],
+html.dark .bg-\[\#FCFAF7\],
+html.dark .bg-\[\#F4F6FA\],
+html.dark .bg-\[\#EEF1F7\],
+html.dark .bg-\[\#EEF1F7\],
+html.dark .bg-\[\#E6E9F1\],
+html.dark .bg-\[\#F1F4FA\],
+html.dark .bg-\[\#EBEEF5\],
+html.dark .bg-\[\#FCF5ED\],
+html.dark .bg-\[\#E3E7F0\],
+html.dark .bg-\[\#F1F3F7\],
+html.dark .bg-\[\#F4EFEA\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+[data-theme="obsidianDark"] .bg-\[\#F4F6FA\],
+[data-theme="obsidianDark"] .bg-\[\#FCFAF7\],
+[data-theme="obsidianDark"] .bg-\[\#F4F6FA\],
+[data-theme="obsidianDark"] .bg-\[\#EEF1F7\],
+[data-theme="obsidianDark"] .bg-\[\#EEF1F7\],
+[data-theme="obsidianDark"] .bg-\[\#E6E9F1\],
+[data-theme="obsidianDark"] .bg-\[\#F1F4FA\],
+[data-theme="obsidianDark"] .bg-\[\#EBEEF5\],
+[data-theme="obsidianDark"] .bg-\[\#FCF5ED\],
+[data-theme="obsidianDark"] .bg-\[\#E3E7F0\],
+[data-theme="obsidianDark"] .bg-\[\#F1F3F7\],
+[data-theme="obsidianDark"] .bg-\[\#F4EFEA\],
+[data-theme="obsidianDark"] .bg-slate-50,
+[data-theme="obsidianDark"] .bg-slate-100 {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+
+/* Transparent overlays */
+html.dark [class*="bg-[#F4F6FA]/"],
+[data-theme="obsidianDark"] [class*="bg-[#F4F6FA]/"] {
+  background-color: rgba(11, 17, 32, 0.7) !important;
+}
+
+/* 4. Borders */
+html.dark .border-\[\#DDE1EC\],
+html.dark .border-\[\#E2E7EF\],
+html.dark .border-\[\#D0D6E5\],
+html.dark .border-\[\#E2E7EF\],
+html.dark .border-\[\#CBD3E0\],
+html.dark .border-\[\#D2D8E7\],
+html.dark .border-\[\#E2E7EF\],
+html.dark .border-\[\#BAC2D3\],
+html.dark .border-\[\#E5E9F1\],
+html.dark .border-\[\#D4DAE8\],
+html.dark .border-\[\#CDD2DF\],
+html.dark .border-\[\#D8DDEA\],
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .divide-\[\#DDE1EC\] > * + *,
+html.dark .divide-\[\#E5E9F1\] > * + *,
+[data-theme="obsidianDark"] .border-\[\#DDE1EC\],
+[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
+[data-theme="obsidianDark"] .border-\[\#D0D6E5\],
+[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
+[data-theme="obsidianDark"] .border-\[\#CBD3E0\],
+[data-theme="obsidianDark"] .border-\[\#D2D8E7\],
+[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
+[data-theme="obsidianDark"] .border-\[\#BAC2D3\],
+[data-theme="obsidianDark"] .border-\[\#E5E9F1\],
+[data-theme="obsidianDark"] .border-\[\#D4DAE8\],
+[data-theme="obsidianDark"] .border-\[\#CDD2DF\],
+[data-theme="obsidianDark"] .border-\[\#D8DDEA\],
+[data-theme="obsidianDark"] .border-slate-100,
+[data-theme="obsidianDark"] .border-slate-200,
+[data-theme="obsidianDark"] .divide-\[\#DDE1EC\] > * + *,
+[data-theme="obsidianDark"] .divide-\[\#E5E9F1\] > * + * {
+  border-color: #1e293b !important;
+}
+
+/* 5. Typography: Dark brown/black text becomes bright white */
+html.dark .text-\[\#0F172A\],
+html.dark .text-\[\#0F172A\],
+[data-theme="obsidianDark"] .text-\[\#0F172A\],
+[data-theme="obsidianDark"] .text-\[\#0F172A\] {
+  color: #f8fafc !important;
+}
+
+/* Secondary muted text */
+html.dark .text-\[\#3C465D\],
+html.dark .text-\[\#30394C\],
+html.dark .text-\[\#4B5876\],
+html.dark .text-\[\#475467\],
+html.dark .text-\[\#63739A\],
+html.dark .text-\[\#7A8699\],
+html.dark .text-\[\#63749B\],
+html.dark .text-\[\#627299\],
+html.dark .text-\[\#7886A8\],
+html.dark .text-\[\#4D5A78\],
+[data-theme="obsidianDark"] .text-\[\#3C465D\],
+[data-theme="obsidianDark"] .text-\[\#30394C\],
+[data-theme="obsidianDark"] .text-\[\#4B5876\],
+[data-theme="obsidianDark"] .text-\[\#475467\],
+[data-theme="obsidianDark"] .text-\[\#63739A\],
+[data-theme="obsidianDark"] .text-\[\#7A8699\],
+[data-theme="obsidianDark"] .text-\[\#63749B\],
+[data-theme="obsidianDark"] .text-\[\#627299\],
+[data-theme="obsidianDark"] .text-\[\#7886A8\],
+[data-theme="obsidianDark"] .text-\[\#4D5A78\] {
+  color: #94a3b8 !important;
+}
+
+/* Accent copper titles become neon cyan/sky in dark mode */
+html.dark .text-\[\#0D9488\],
+[data-theme="obsidianDark"] .text-\[\#0D9488\] {
+  color: #38bdf8 !important;
+}
+
+/* 6. Dashboard Hero Banner (Turn beige gradient into cosmic midnight) */
+html.dark [class*="from-[#F0FDFA]"],
+[data-theme="obsidianDark"] [class*="from-[#F0FDFA]"] {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0b1120 100%) !important;
+  border-color: #1e293b !important;
+}
+
+/* 7. Hover States */
+html.dark .hover\:bg-\[\#F4F6FA\]:hover,
+html.dark .hover\:bg-\[\#E6E9F1\]:hover,
+html.dark .hover\:bg-\[\#EEF1F7\]:hover,
+html.dark .hover\:bg-white:hover,
+[data-theme="obsidianDark"] .hover\:bg-\[\#F4F6FA\]:hover,
+[data-theme="obsidianDark"] .hover\:bg-\[\#E6E9F1\]:hover,
+[data-theme="obsidianDark"] .hover\:bg-\[\#EEF1F7\]:hover,
+[data-theme="obsidianDark"] .hover\:bg-white:hover {
+  background-color: #1a253a !important;
+}
+
+/* 8. Inputs, Selects & Search Boxes */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea,
+[data-theme="obsidianDark"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="obsidianDark"] select,
+[data-theme="obsidianDark"] textarea {
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder,
+[data-theme="obsidianDark"] input::placeholder,
+[data-theme="obsidianDark"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Topbar Global Search Button */
+html.dark button[class*="bg-[#F4F6FA]"],
+[data-theme="obsidianDark"] button[class*="bg-[#F4F6FA]"] {
+  background-color: #0b1120 !important;
+  border-color: #1e293b !important;
+  color: #94a3b8 !important;
+}
+
+html.dark kbd,
+[data-theme="obsidianDark"] kbd {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #38bdf8 !important;
+}
+
+/* 9. Metric Badges (Avoid muddy light brown circles in dark cards) */
+html.dark .bg-\[\#E8EDF8\],
+html.dark .bg-\[\#DFE4EE\],
+[data-theme="obsidianDark"] .bg-\[\#E8EDF8\],
+[data-theme="obsidianDark"] .bg-\[\#DFE4EE\] {
+  background-color: #1e293b !important;
+  color: #38bdf8 !important;
+}
+
+html.dark .bg-crm-brand-50,
+[data-theme="obsidianDark"] .bg-crm-brand-50 {
+  background-color: #1e293b !important;
+  color: #38bdf8 !important;
+}
+
+/* 10. Tables & Grids */
+html.dark thead,
+html.dark th,
+[data-theme="obsidianDark"] thead,
+[data-theme="obsidianDark"] th {
+  background-color: #0b1120 !important;
+  color: #94a3b8 !important;
+  border-color: #1e293b !important;
+}
+
+html.dark tbody tr,
+html.dark td,
+[data-theme="obsidianDark"] tbody tr,
+[data-theme="obsidianDark"] td {
+  border-color: #1e293b !important;
+}
+
+html.dark tbody tr:hover,
+[data-theme="obsidianDark"] tbody tr:hover {
+  background-color: #172338 !important;
+}
+
+/* 11. Shadows */
+html.dark .shadow-xs,
+html.dark .shadow-sm,
+html.dark .shadow-2xs,
+[data-theme="obsidianDark"] .shadow-xs,
+[data-theme="obsidianDark"] .shadow-sm,
+[data-theme="obsidianDark"] .shadow-2xs {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Scrollbars in Dark Mode */
+html.dark ::-webkit-scrollbar-thumb,
+[data-theme="obsidianDark"] ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover,
+[data-theme="obsidianDark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+
+/* Modern Dark Mode Select */
+html.dark select,
+[data-theme="obsidianDark"] select {
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
+  background-color: #0b1120 !important;
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+html.dark select option,
+[data-theme="obsidianDark"] select option {
+  background-color: #131b2e !important;
+  color: #f8fafc !important;
+}
+
+
+/* Smooth Page Navigation Route Progress Bar Animation */
+@keyframes routeProgress {
+  0% {
+    width: 0%;
+    margin-left: 0%;
+  }
+  50% {
+    width: 75%;
+    margin-left: 10%;
+  }
+  100% {
+    width: 100%;
+    margin-left: 0%;
+  }
+}
+
+.animate-route-progress {
+  animation: routeProgress 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+
+@keyframes pageEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ========================================================================= */
+/* ENTERPRISE UNIVERSAL MODAL SYSTEM & VIEWPORT CENTERING ENGINE            */
+/* ========================================================================= */
+
+/* Prevent background document scrolling when any modal or dialog is open */
+body.erp-modal-open,
+body:has(.erp-modal-backdrop),
+body:has([data-erp-modal]) {
+  overflow: hidden !important;
+}
+
+/* Universal Full-Viewport Modal Backdrop Overlay */
+.erp-modal-backdrop,
+[data-erp-modal],
+.fixed.inset-0:has(> [class*="bg-white"]),
+.fixed.inset-0:has(> [class*="bg-stone"]),
+.fixed.inset-0:has(> [class*="bg-slate"]),
+.fixed.inset-0:has(> [class*="bg-[#"]),
+.fixed.inset-0:has(> [role="dialog"]),
+.fixed.inset-0:has(> form) {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  z-index: 9999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 1rem !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  pointer-events: auto !important;
+}
+
+/* Universal Center-Anchored Modal Dialog Card */
+.erp-modal-backdrop > div:not([class*="fixed"]),
+.erp-modal-dialog,
+[data-erp-modal] > div:not([class*="fixed"]),
+.fixed.inset-0:has(> [class*="bg-white"]) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> [class*="bg-stone"]) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> [class*="bg-slate"]) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> [class*="bg-[#"]) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> [role="dialog"]) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> form) > div:not([class*="fixed"]),
+.fixed.inset-0:has(> form) > form {
+  margin: auto !important;
+  position: relative !important;
+  z-index: 10000 !important;
+  max-height: calc(100dvh - 2rem) !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ========================================================================= */
+/* PAGE MODE — forms, tables & detail views open as FULL PAGES, not popups   */
+/* ------------------------------------------------------------------------- */
+/* Any modal rendered by a page (inside <main>) fills the content area; the   */
+/* sidebar and top bar stay visible. The area box comes from AppShell via     */
+/* --page-top/left/right/bottom. Only tiny confirm/alert dialogs (no inputs,  */
+/* no tables, max-w-sm/md card) remain small popups. Everything rendered      */
+/* outside <main> (global search, Job 360, toasts) is untouched.              */
+/* ========================================================================= */
+main .fixed.inset-0:has(> div:not([class*="fixed"]), > form):not(.lg\:hidden):not(.erp-keep-popup):not(:not(:has(input, select, textarea, table)):has(> [class*="max-w-sm"], > [class*="max-w-md"])) {
+  top: var(--page-top, 0px) !important;
+  left: var(--page-left, 0px) !important;
+  right: var(--page-right, 0px) !important;
+  bottom: var(--page-bottom, 0px) !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: 40 !important;
+  align-items: flex-start !important;
+  justify-content: stretch !important;
+  padding: 0.75rem !important;
+  background: var(--base, #eaf0fa) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+@media (min-width: 640px) {
+  main .fixed.inset-0:has(> div:not([class*="fixed"]), > form):not(.lg\:hidden):not(.erp-keep-popup):not(:not(:has(input, select, textarea, table)):has(> [class*="max-w-sm"], > [class*="max-w-md"])) {
+    padding: 1.25rem !important;
+  }
+}
+@media (min-width: 768px) {
+  main .fixed.inset-0:has(> div:not([class*="fixed"]), > form):not(.lg\:hidden):not(.erp-keep-popup):not(:not(:has(input, select, textarea, table)):has(> [class*="max-w-sm"], > [class*="max-w-md"])) {
+    padding: 1.5rem !important;
+  }
+}
+main .fixed.inset-0:has(> div:not([class*="fixed"]), > form):not(.lg\:hidden):not(.erp-keep-popup):not(:not(:has(input, select, textarea, table)):has(> [class*="max-w-sm"], > [class*="max-w-md"])) > div:not([class*="fixed"]),
+main .fixed.inset-0:has(> div:not([class*="fixed"]), > form):not(.lg\:hidden):not(.erp-keep-popup):not(:not(:has(input, select, textarea, table)):has(> [class*="max-w-sm"], > [class*="max-w-md"])) > form {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border-radius: 1rem !important;
+  border: 1px solid var(--crm-border-default, #e2e7ef) !important;
+  box-shadow: var(--crm-shadow-card, 0 4px 16px rgb(15 23 42 / 7%)) !important;
+  z-index: auto !important;
+}
+
+/* ========================================================================= */
+/* GLOBAL ERP TABLE NO-WRAP & RESPONSIVE HORIZONTAL SCROLL ENGINE            */
+/* ========================================================================= */
+
+/* Ensure all table headers and data cells strictly keep single-line text */
+table th,
+table td,
+table th > *,
+table td > * {
+  white-space: nowrap;
+}
+
+table th,
+table td {
+  white-space: nowrap !important;
+}
+
+/* Ensure badges, chips, status pills, tags, buttons, and text-background containers never wrap */
+.rounded-full,
+.badge,
+.badge-pill,
+.status-pill,
+.status-badge,
+[data-badge],
+span[class*="bg-"],
+span[class*="rounded-full"],
+div[class*="rounded-full"],
+div[class*="bg-"][class*="px-"],
+table .rounded-full,
+table .rounded-lg,
+table .rounded-md,
+table .rounded,
+table [class*="bg-"],
+table span,
+table button,
+table a,
+table .badge {
+  white-space: nowrap !important;
+  flex-shrink: 0;
+}
+
+/* Allow explicit wrapping only if specifically designated or when printing */
+table .allow-wrap,
+table .whitespace-normal,
+table th.allow-wrap,
+table td.allow-wrap,
+table th.whitespace-normal,
+table td.whitespace-normal,
+table .whitespace-normal *,
+table .allow-wrap * {
+  white-space: normal !important;
+}
+
+/* Guarantee all table wrappers support smooth horizontal scrolling */
+.overflow-x-auto,
+.table-responsive {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Ensure tables fill at least 100% of their container so they don't look artificially collapsed */
+table {
+  min-width: 100%;
+}
+
+@media print {
+  table th,
+  table td,
+  table span,
+  table div {
+    white-space: normal !important;
+  }
+}
+
+/* ========================================================================= */
+/* GLOBAL ERP MODERN CALENDAR & DATE PICKER DESIGN SYSTEM                   */
+/* ========================================================================= */
+
+/* Native Date Input Global Polish */
+input[type="date"] {
+  font-family: var(--crm-font-mono, monospace), sans-serif;
+  letter-spacing: -0.01em;
+  accent-color: var(--crm-brand-700, #0F766E);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  filter: invert(0.35) sepia(0.3) saturate(2) hue-rotate(350deg);
+  transition: all 0.15s ease-in-out;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: rgba(15, 118, 110, 0.1);
+  filter: invert(0.2) sepia(0.5) saturate(3) hue-rotate(350deg);
+  transform: scale(1.1);
+}
+
+/* Custom Calendar Animations */
+@keyframes calendarPopoverEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.calendar-popover-enter {
+  animation: calendarPopoverEnter 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Calendar Event Chips */
+.calendar-event-pill {
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.calendar-event-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+
+/* ========================================================================= */
+/* GLOBAL ERP MODERN SELECT & DROPDOWN DESIGN SYSTEM                        */
+/* ========================================================================= */
+
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 14px;
+  padding-right: 2.25rem !important;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+}
+
+select:not([multiple]):hover {
+  border-color: var(--crm-brand-400, #2DD4BF);
+}
+
+select:not([multiple]):focus {
+  outline: none;
+  border-color: var(--crm-brand-700, #0F766E) !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+select option {
+  background-color: #ffffff;
+  color: #0f172a;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+select option:checked {
+  background-color: var(--crm-brand-50, #F0FDFA);
+  color: var(--crm-brand-700, #0F766E);
+  font-weight: 600;
+}
+
+select:disabled {
+  background-color: #eef1f7 !important;
+  color: #7a8699 !important;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Dropdown popover entrance animation */
+@keyframes dropdownPopoverEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-popover-enter {
+  animation: dropdownPopoverEnter 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ==========================================================================
+   ENTERPRISE PRINT STYLESHEET (@media print)
+   ========================================================================== */
+
+@page {
+  size: A4 portrait;
+  margin: 10mm 8mm 10mm 8mm;
+}
+
+body.erp-print-landscape {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+}
+
+@media print {
+  /* 1. Global Reset: Remove fixed viewport heights and scroll locks */
+  html,
+  body,
+  .crm-app,
+  #__next {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 11pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 2. Hide all ERP navigation chrome, sidebars, headers, floating menus, dialog overlays */
+  aside,
+  header,
+  nav,
+  #sidebar,
+  #topbar,
+  .print\:hidden,
+  .no-print,
+  [data-print-hide],
+  .toast-container,
+  #toast-root,
+  .fixed.inset-0.z-50:not(:has(.erp-print-target)) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* 3. When an isolated print target is active (body.erp-printing-active) */
+  body.erp-printing-active {
+    background: #ffffff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  body.erp-printing-active * {
+    visibility: hidden !important;
+  }
+
+  body.erp-printing-active .erp-print-target,
+  body.erp-printing-active .erp-print-target * {
+    visibility: visible !important;
+  }
+
+  /* Unclip all ancestor containers so printed document is never cut off */
+  body.erp-printing-active .fixed,
+  body.erp-printing-active [class*="overflow-"],
+  body.erp-printing-active [class*="max-h-"],
+  body.erp-printing-active [class*="animate-in"] {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    transform: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+
+  body.erp-printing-active .erp-print-target {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    display: block !important;
+    z-index: auto !important;
+  }
+
+  /* Hide interactive elements inside target (buttons, icons, uploaders, dropdown carets) */
+  body.erp-printing-active .erp-print-target .print\:hidden,
+  body.erp-printing-active .erp-print-target .no-print,
+  body.erp-printing-active .erp-print-target button:not(.print\:block):not([data-print-keep]),
+  body.erp-printing-active .erp-print-target input[type="file"],
+  body.erp-printing-active .erp-print-target a[class*="bg-"]:not(.print\:block):not([data-print-keep]) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* 4. Default Page/Report Print (when not in isolated target mode) */
+  body:not(.erp-printing-active) .crm-app > div,
+  body:not(.erp-printing-active) main {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    display: block !important;
+  }
+
+  /* If a modal is open during standard print, isolate modal and hide main page behind it */
+  body:not(.erp-printing-active):has(.fixed.inset-0.z-50) main {
+    display: none !important;
+  }
+
+  body:not(.erp-printing-active) .fixed.inset-0.z-50 {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body:not(.erp-printing-active) .fixed.inset-0.z-50 > div {
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* 5. Typography & Table Page-Break Protection */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  tr, td, th {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  .print-avoid-break,
+  .erp-print-avoid-break,
+  .signature-box,
+  .signature-section {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-page-break {
+    page-break-before: always !important;
+    break-before: always !important;
+  }
+
+  /* Remove box shadows and rounded card borders that look murky on paper */
+  .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl, .shadow-xs, .shadow-2xs {
+    box-shadow: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* UMA ERP GLOBAL THEME, TYPOGRAPHY, CARD & FORM DESIGN STUDIO CASCADE       */
+/* ========================================================================= */
+
+/* 1. Typography: the chosen font is set once on the root and inherited */
+html, body, button, input, select, textarea { font-family: var(--crm-font-sans); }
+
+/* Custom Heading & Text Colors */
+[data-has-custom-heading="true"] h1,
+[data-has-custom-heading="true"] h2,
+[data-has-custom-heading="true"] h3,
+[data-has-custom-heading="true"] h4 {
+  color: var(--erp-heading-color) !important;
+}
+
+[data-has-custom-text="true"] body,
+[data-has-custom-text="true"] .crm-app {
+  color: var(--erp-text-color) !important;
+}
+
+/* Custom Card Background & Border Override Engine */
+[data-has-custom-card-bg="true"] .crm-card,
+[data-has-custom-card-bg="true"] .bg-white:not(button):not(input):not(select):not(span):not(.badge):not(.tag),
+[data-has-custom-card-bg="true"] .bg-\[\#ffffff\]:not(button):not(input):not(select) {
+  background-color: var(--erp-card-bg) !important;
+}
+
+[data-has-custom-card-border="true"] .crm-card,
+[data-has-custom-card-border="true"] .border:not(table *):not(button *):not([class*="border-b-"]):not([class*="border-t-"]):not([class*="border-l-"]):not([class*="border-r-"]) {
+  border-color: var(--erp-card-border) !important;
+}
+
+/* Header Gradient Engine */
+[data-header-gradient="true"] header.bg-white,
+[data-header-gradient="true"] header.bg-\[\#ffffff\],
+[data-header-gradient="true"] header[class*="bg-crm-surface-card"] {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent)) !important;
+}
+[data-header-gradient="true"] header h1,
+[data-header-gradient="true"] header h2,
+[data-header-gradient="true"] header h3,
+[data-header-gradient="true"] header p {
+  color: #ffffff !important;
+}
+
+/* 2. Global Card Radius Cascading Engine */
+[data-card-radius="sharp"] .rounded-xl,
+[data-card-radius="sharp"] .rounded-2xl {
+  border-radius: 6px !important;
+}
+[data-card-radius="rounded"] .rounded-xl,
+[data-card-radius="rounded"] .rounded-2xl {
+  border-radius: 12px !important;
+}
+[data-card-radius="smooth"] .rounded-xl,
+[data-card-radius="smooth"] .rounded-2xl {
+  border-radius: 18px !important;
+}
+[data-card-radius="pill"] .rounded-xl,
+[data-card-radius="pill"] .rounded-2xl {
+  border-radius: 26px !important;
+}
+
+/* 3. Global Card Border Width Cascading Engine */
+[data-card-border="0"] .border:not(table *):not(button *):not([class*="border-b-"]):not([class*="border-t-"]):not([class*="border-l-"]):not([class*="border-r-"]) {
+  border-width: 0px !important;
+}
+[data-card-border="1"] .border:not(table *):not([class*="border-b-"]):not([class*="border-t-"]):not([class*="border-l-"]):not([class*="border-r-"]) {
+  border-width: 1px !important;
+}
+[data-card-border="2"] .border:not(table *):not([class*="border-b-"]):not([class*="border-t-"]):not([class*="border-l-"]):not([class*="border-r-"]) {
+  border-width: 2px !important;
+}
+[data-card-border="3"] .border:not(table *):not([class*="border-b-"]):not([class*="border-t-"]):not([class*="border-l-"]):not([class*="border-r-"]) {
+  border-width: 3px !important;
+}
+
+/* 4. Global Card Shadow Cascading Engine */
+[data-card-shadow="flat"] .shadow-xs,
+[data-card-shadow="flat"] .shadow-sm,
+[data-card-shadow="flat"] .shadow-md,
+[data-card-shadow="flat"] .shadow-lg,
+[data-card-shadow="flat"] .shadow-2xs {
+  box-shadow: none !important;
+}
+[data-card-shadow="soft"] .shadow-xs,
+[data-card-shadow="soft"] .shadow-sm {
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.06), 0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
+}
+[data-card-shadow="depth"] .shadow-xs,
+[data-card-shadow="depth"] .shadow-sm {
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.12), 0 4px 10px -2px rgba(0, 0, 0, 0.06) !important;
+}
+[data-card-shadow="glow"] .shadow-xs,
+[data-card-shadow="glow"] .shadow-sm {
+  box-shadow: 0 0 18px -1px var(--color-primary-light, rgba(169, 107, 52, 0.35)) !important;
+}
+
+/* 5. Global Form Input Styling Engine */
+[data-input-style="pill"] input:not([type="checkbox"]):not([type="radio"]),
+[data-input-style="pill"] select {
+  border-radius: 9999px !important;
+  padding-left: 1.15rem !important;
+  padding-right: 1.15rem !important;
+}
+[data-input-style="box"] input:not([type="checkbox"]):not([type="radio"]),
+[data-input-style="box"] select {
+  border-radius: 6px !important;
+}
+[data-input-style="rounded"] input:not([type="checkbox"]):not([type="radio"]),
+[data-input-style="rounded"] select {
+  border-radius: 12px !important;
+}
+[data-input-style="underline"] input:not([type="checkbox"]):not([type="radio"]),
+[data-input-style="underline"] select {
+  border-radius: 0px !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom-width: 2px !important;
+  background-color: transparent !important;
+}
+
+/* 6. Global Card Surface Texture Engine */
+[data-card-surface="glass"] .bg-white:not(button):not(input):not(select),
+[data-card-surface="glass"] .bg-\[\#ffffff\] {
+  backdrop-filter: blur(12px) !important;
+  background-color: rgba(255, 255, 255, 0.88) !important;
+}
+[data-card-surface="subtle"] .bg-white:not(button):not(input):not(select) {
+  background-color: var(--crm-surface-subtle, #FCFAF7) !important;
+}
+
+
+
+
+/* ------------------------------------------------------------------
+   Readability pass (applies app-wide)
+   - numbers/IDs use the normal UI font with tabular figures instead of monospace
+   - tiny 9-10px labels are raised to a comfortable minimum
+   - very wide letter-spacing on uppercase labels is toned down
+   ------------------------------------------------------------------ */
+.font-mono {
+  font-family: var(--crm-font-sans), "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+code,
+pre,
+kbd,
+samp {
+  font-family: ui-monospace, "JetBrains Mono", "Consolas", monospace;
+}
+.text-\[9px\],
+.text-\[10px\],
+.text-\[10\.5px\],
+.text-\[11px\] {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.text-\[12px\] {
+  font-size: 13px;
+}
+.tracking-widest {
+  letter-spacing: 0.06em;
+}
+.tracking-wider {
+  letter-spacing: 0.035em;
+}
+
+
+/* ------------------------------------------------------------------
+   Icon style: one consistent, lighter stroke across the whole app
+   ------------------------------------------------------------------ */
+svg.lucide {
+  stroke-width: 1.75;
+}
+
+/* ------------------------------------------------------------------
+   Typography scale: slightly larger base, lighter heavy weights
+   ------------------------------------------------------------------ */
+html {
+  font-size: 103%; /* ~16.5px root */
+}
+body {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.font-black {
+  font-weight: 800;
+}
+.font-extrabold {
+  font-weight: 700;
+}
+h1, h2, h3, h4 {
+  letter-spacing: -0.01em;
+}
+
+
+/* ==========================================================================
+   UMA INDUSTRIAL DESIGN SYSTEM v3 — shared look for every page
+   All selectors use :where() (zero specificity) so a page's own classes win.
+   ========================================================================== */
+
+:where(html) { font-size: 100%; scroll-behavior: auto; }
+:where(body) { background: var(--crm-bg-app); color: var(--crm-text-primary); }
+
+/* Scrollbars */
+::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); }
+::-webkit-scrollbar-thumb:hover { background: rgba(71, 85, 105, 0.6); }
+
+/* Keyboard focus */
+:where(a, button, [role="button"], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--crm-brand-500);
+  outline-offset: 2px;
+}
+
+/* Form controls */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+  outline: none;
+  border-color: var(--crm-brand-600);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.18);
+}
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--crm-brand-700); }
+:where(::placeholder) { color: #94a3b8; }
+
+/* Data tables — quiet header, clear rows, teal hover */
+:where(table) { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+:where(thead th) {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--crm-border-default);
+}
+:where(tbody tr) { transition: background-color 0.1s ease; }
+:where(tbody tr:hover) { background-color: rgba(20, 184, 166, 0.055); }
+:where(tbody td) { border-bottom: 1px solid #eef1f6; }
+:where(tbody tr:last-child td) { border-bottom: 0; }
+
+/* Skeleton shimmer used by the new loading states */
+@keyframes erpShimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.erp-skeleton {
+  background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 37%, #eef2f7 63%);
+  background-size: 800px 100%;
+  animation: erpShimmer 1.3s linear infinite;
+  border-radius: 8px;
+}
+
+/* Thin top progress bar while a module's data is syncing in the background */
+@keyframes erpSync { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.erp-sync-bar { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; z-index: 30; background: rgba(20,184,166,0.15); }
+.erp-sync-bar > span { display: block; height: 100%; width: 30%; background: var(--crm-brand-500); animation: erpSync 1.1s ease-in-out infinite; }
+
+/* Reusable surface + layout helpers used by the new shared components */
+.erp-card { background: var(--crm-surface-card); border: 1px solid var(--crm-border-default); border-radius: 14px; box-shadow: var(--crm-shadow-subtle); }
+.erp-card-hover { transition: box-shadow 0.15s ease, border-color 0.15s ease, transform 0.15s ease; }
+.erp-card-hover:hover { box-shadow: var(--crm-shadow-card); border-color: var(--crm-border-strong); }
+.erp-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--crm-text-tertiary); }
+.erp-num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+
+/* ==========================================================================
+   GLASS THEME (UMA ERP – Glass spec v1.1)
+   Tokens → surfaces → shell (app bar + sidebar) → components.
+   Mode  : html.dark (set by GlassThemeProvider; also follows the system setting)
+   Accent: --acc on <html>; the whole brand scale (--crm-brand-*) is derived from it
+   ========================================================================== */
+:root {
+  --ink: #14202b;
+  --muted: #44536a;
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass2: rgba(255, 255, 255, 0.72);
+  --edge: rgba(255, 255, 255, 0.75);
+  --line: rgba(20, 32, 43, 0.1);
+  --hover: rgba(255, 255, 255, 0.55);
+  --acc: #0b67c9;
+  --shadow: 0 10px 40px rgba(40, 60, 110, 0.18);
+  --base: #eaf0fa;
+  --b1: #9cc8ff;
+  --b2: #d3b8ff;
+  --b3: #ffc9b0;
+  --b4: #a6ebd8;
+  --ok: #14663a;
+  --ok-bg: rgba(30, 160, 90, 0.16);
+  --wait: #7a4605;
+  --wait-bg: rgba(230, 150, 20, 0.18);
+  --info: #0a4f9c;
+  --info-bg: rgba(11, 103, 201, 0.14);
+  --neutral: #3f4b5c;
+  --neutral-bg: rgba(90, 105, 125, 0.16);
+  --sat: 1.6;
+}
+html.dark {
+  --ink: #eef3fa;
+  --muted: #a9b7ca;
+  --glass: rgba(28, 36, 54, 0.55);
+  --glass2: rgba(38, 48, 70, 0.66);
+  --edge: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.08);
+  --shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  --base: #0c111c;
+  --b1: #27457f;
+  --b2: #4b2f7f;
+  --b3: #7a3f44;
+  --b4: #1f6b63;
+  --ok: #8fe3b2;
+  --ok-bg: rgba(60, 200, 120, 0.2);
+  --wait: #f5c679;
+  --wait-bg: rgba(240, 170, 50, 0.2);
+  --info: #a9cdff;
+  --info-bg: rgba(90, 160, 255, 0.2);
+  --neutral: #c3cddb;
+  --neutral-bg: rgba(160, 175, 195, 0.18);
+}
+
+/* The whole existing brand scale follows the chosen accent (beats the inline vars of the old theme engine) */
+html {
+  --crm-brand-900: color-mix(in srgb, var(--acc) 62%, black) !important;
+  --crm-brand-800: color-mix(in srgb, var(--acc) 80%, black) !important;
+  --crm-brand-700: var(--acc) !important;
+  --crm-brand-600: color-mix(in srgb, var(--acc) 90%, white) !important;
+  --crm-brand-500: color-mix(in srgb, var(--acc) 78%, white) !important;
+  --crm-brand-400: color-mix(in srgb, var(--acc) 62%, white) !important;
+  --crm-brand-300: color-mix(in srgb, var(--acc) 45%, white) !important;
+  --crm-brand-200: color-mix(in srgb, var(--acc) 28%, white) !important;
+  --crm-brand-100: color-mix(in srgb, var(--acc) 16%, white) !important;
+  --crm-brand-50: color-mix(in srgb, var(--acc) 8%, white) !important;
+  --crm-text-primary: var(--ink) !important;
+  --crm-text-secondary: var(--muted) !important;
+  --crm-bg-app: transparent !important;
+  --crm-border-default: var(--line) !important;
+}
+html.dark {
+  --crm-brand-100: color-mix(in srgb, var(--acc) 28%, transparent) !important;
+  --crm-brand-50: color-mix(in srgb, var(--acc) 16%, transparent) !important;
+  --crm-brand-700: color-mix(in srgb, var(--acc) 82%, white) !important;
+}
+
+/* Page background: four soft radial gradients over --base, fixed to the viewport */
+html, body { background-color: var(--base) !important; }
+body {
+  background-image:
+    radial-gradient(40vw 40vw at 0% 0%, var(--b1), transparent 70%),
+    radial-gradient(40vw 40vw at 100% 0%, var(--b2), transparent 70%),
+    radial-gradient(40vw 40vw at 100% 100%, var(--b3), transparent 70%),
+    radial-gradient(40vw 40vw at 0% 100%, var(--b4), transparent 70%) !important;
+  background-attachment: fixed !important;
+  color: var(--ink);
+}
+
+/* Glass surface — every floating panel */
+.glass {
+  background: var(--glass2);
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(28px) saturate(var(--sat));
+    backdrop-filter: blur(28px) saturate(var(--sat));
+  }
+}
+
+/* Sidebar = floating glass panel (nav markup keeps using the --crm-* variables) */
+aside.erp-sidebar {
+  --crm-text-primary: var(--ink);
+  --crm-text-secondary: var(--muted);
+  --crm-text-tertiary: var(--muted);
+  --crm-surface-subtle: var(--hover);
+  --crm-border-default: var(--line);
+  color: var(--ink);
+}
+aside.erp-sidebar a:hover, aside.erp-sidebar button:hover { background-color: var(--hover); }
+aside.erp-sidebar a[class*="bg-crm-brand-700"] { color: #fff !important; background-color: var(--acc) !important; }
+aside.erp-sidebar a[class*="bg-crm-brand-700"] svg,
+aside.erp-sidebar a[class*="bg-crm-brand-700"] span:not([class*="font-mono"]) { color: #fff !important; }
+aside.erp-sidebar a[class*="bg-crm-brand-700"] span[class*="font-mono"] { background: rgba(255,255,255,.25) !important; color: #fff !important; border-color: transparent !important; }
+aside.erp-sidebar [class*="text-[#4B5876]"] { color: var(--muted) !important; }
+aside.erp-sidebar [class*="bg-[#EEF1F7]"] { background-color: var(--hover) !important; }
+aside.erp-sidebar [class*="bg-[#E8EBF3]"] { background-color: var(--hover) !important; border-color: var(--line) !important; }
+
+/* Content pane for ordinary pages: translucent cards on the glass pane */
+.glass-content :where(.bg-white) { background-color: var(--glass2); }
+.glass-content :where(.erp-card) { background: var(--glass2); border-color: var(--edge); }
+.glass-content :where(thead th) { background: transparent; color: var(--muted); }
+.glass-content :where(tbody td) { border-bottom-color: var(--line); }
+html.dark .glass-content :where(.bg-white) { background-color: var(--glass2) !important; }
+
+/* Glass components */
+.g-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.g-pill.ok { color: var(--ok); background: var(--ok-bg); }
+.g-pill.wait { color: var(--wait); background: var(--wait-bg); }
+.g-pill.info { color: var(--info); background: var(--info-bg); }
+.g-pill.neutral { color: var(--neutral); background: var(--neutral-bg); }
+.g-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter .12s ease, background-color .12s ease; }
+.g-btn.primary { background: var(--acc); color: #fff; border: 1px solid transparent; }
+.g-btn.primary:hover { filter: brightness(1.08); }
+.g-btn.secondary { background: var(--glass2); color: var(--ink); border: 1px solid var(--edge); }
+.g-btn.secondary:hover { background: var(--hover); }
+.g-input { min-height: 44px; width: 100%; background: var(--hover); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px 0 40px; color: var(--ink); font-size: 14px; }
+.g-input:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); border-color: var(--acc); }
+.g-row { display: block; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer; transition: background-color .12s ease; color: var(--ink); }
+.g-row:hover { background: var(--hover); }
+.g-row[aria-current="true"] { background: var(--acc); color: #fff; }
+.g-row[aria-current="true"] .g-sub { color: rgba(255,255,255,.85); }
+.g-row[aria-current="true"] .g-pill { background: rgba(255,255,255,.22); color: #fff; }
+.g-sub { color: var(--muted); font-size: 13px; }
+.g-card { background: var(--glass2); border: 1px solid var(--edge); border-radius: 16px; padding: 14px 16px; }
+.g-label { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.g-step { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); white-space: nowrap; }
+.g-step.done { color: var(--ink); background: var(--hover); }
+.g-step.current { background: var(--acc); color: #fff; border-color: transparent; }
+:where(a, button, input, select, textarea, [role="menuitem"]):focus-visible { outline: 3px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
+
+:root { --signout: #b42318; }
+html.dark { --signout: #ff9a8f; }
+@media (max-width: 1023px) { aside.erp-sidebar { border-radius: 0 22px 22px 0 !important; } }
+
+/* sidebar text: left aligned, one line, ellipsis (long module names no longer wrap or centre) */
+aside.erp-sidebar button, aside.erp-sidebar a { text-align: left; }
+aside.erp-sidebar button span, aside.erp-sidebar a > span, aside.erp-sidebar a div > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+aside.erp-sidebar button > div { min-width: 0; flex: 1 1 auto; }
+
+/* Dark mode: map the common light-only utility colours used by older pages onto the theme tokens */
+html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700,
+html.dark .text-gray-900, html.dark .text-gray-800, html.dark .text-gray-700 { color: var(--ink) !important; }
+html.dark .text-slate-600, html.dark .text-slate-500, html.dark .text-gray-600, html.dark .text-gray-500 { color: var(--muted) !important; }
+html.dark .bg-slate-50, html.dark .bg-slate-100, html.dark .bg-gray-50, html.dark .bg-gray-100 { background-color: var(--hover) !important; }
+html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-gray-200, html.dark .border-gray-300 { border-color: var(--line) !important; }
+html.dark .divide-slate-100 > * + *, html.dark .divide-slate-200 > * + * { border-color: var(--line) !important; }
+html.dark input, html.dark select, html.dark textarea { color: var(--ink); }
+html.dark thead th { background: transparent !important; color: var(--muted) !important; }
+html.dark main :where(.text-teal-700, .text-teal-800) { color: var(--crm-brand-300) !important; }
+
+/* inner panes (list / detail) used inside the glass content pane — no second blur */
+.glass-inner { background: var(--glass2); border: 1px solid var(--edge); border-radius: 18px; }
+
+/* content pane: translucent like glass but without backdrop-filter, so scrolling and full-page forms behave */
+.glass-flat { background: var(--glass2); border: 1px solid var(--edge); border-radius: 22px; box-shadow: var(--shadow); }
+/* drop-down menus must stay solid */
+.glass-content .absolute.bg-white { background-color: #fff !important; }
+html.dark .glass-content .absolute.bg-white { background-color: #1b2334 !important; }
+
+
+/* ==========================================================================
+   FLAT SURFACES + LIST PAGES (v4)
+   No background gradients: one calm page colour, solid white panels.
+   ========================================================================== */
+:root {
+  --base: #f3f5fa;
+  --glass: #ffffff;
+  --glass2: #ffffff;
+  --panel: #ffffff;
+  --edge: #e3e8f2;
+  --line: #e3e8f2;
+  --hover: #f1f4f9;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px -12px rgba(15, 23, 42, 0.14);
+  --head: color-mix(in srgb, var(--acc) 11%, #ffffff);
+  --stick: color-mix(in srgb, var(--acc) 5%, #ffffff);
+  --rowhover: color-mix(in srgb, var(--acc) 9%, #ffffff);
+}
+html.dark {
+  --base: #0e1320;
+  --glass: #171f31;
+  --glass2: #171f31;
+  --panel: #1b2437;
+  --edge: #28334a;
+  --line: #28334a;
+  --hover: #222d44;
+  --shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.6);
+  --head: color-mix(in srgb, var(--acc) 24%, #171f31);
+  --stick: color-mix(in srgb, var(--acc) 11%, #171f31);
+  --rowhover: color-mix(in srgb, var(--acc) 18%, #171f31);
+}
+body { background-image: none !important; }
+.glass, .glass-flat { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* tinted gradient banners inside pages become flat colour */
+.glass-content [class*="bg-gradient-"] { background-image: none !important; background-color: var(--tw-gradient-from); }
+
+/* anything a list page toggles away */
+[data-list-hidden] { display: none !important; }
+
+.erp-panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; }
+.erp-popover { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.3); color: var(--ink); }
+
+/* the list fills the visible page; only the table scrolls */
+.erp-listframe { display: flex; flex-direction: column; gap: 8px; min-height: 340px; height: calc(100dvh - var(--page-top, 110px) - var(--page-bottom, 16px) - 42px); }
+.glass-content :has(> .erp-listframe) { padding-bottom: 0 !important; }
+
+/* grid: column lines, tinted sticky header, comfortable rows */
+table.erp-grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+table.erp-grid th, table.erp-grid td { padding: 6px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--ink); }
+table.erp-grid thead th { position: sticky; top: 0; z-index: 3; height: 34px; background: var(--head) !important; color: var(--muted) !important; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+table.erp-grid thead th button { font: inherit; letter-spacing: inherit; color: inherit; }
+table.erp-grid tbody tr td { background: var(--panel); }
+table.erp-grid tbody tr:hover td { background: var(--rowhover) !important; }
+
+/* first and last column stay in place while a wide table scrolls sideways (every list in the ERP) */
+.glass-content :is(.erp-grid-scroll, .overflow-x-auto) table tr > :is(th, td):first-child:not([colspan]) { position: sticky; left: 0; z-index: 2; background: var(--stick) !important; box-shadow: 6px 0 8px -8px rgba(15, 23, 42, 0.35); }
+.glass-content :is(.erp-grid-scroll, .overflow-x-auto) table tr > :is(th, td):last-child:not([colspan]):not(:first-child) { position: sticky; right: 0; z-index: 2; background: var(--stick) !important; box-shadow: -6px 0 8px -8px rgba(15, 23, 42, 0.35); }
+.glass-content :is(.erp-grid-scroll, .overflow-x-auto) table thead tr > :is(th, td):is(:first-child, :last-child):not([colspan]) { background: var(--head) !important; }
+.glass-content table.erp-grid thead tr > th:is(:first-child, :last-child) { top: 0; z-index: 4 !important; }
+.glass-content table.erp-grid tbody tr:hover > td:is(:first-child, :last-child) { background: var(--rowhover) !important; }
+
+.erp-pager { background: var(--head); border-top: 1px solid var(--line); }
+.erp-page-btn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 600; cursor: pointer; }
+.erp-page-btn:hover:not(:disabled) { border-color: var(--crm-brand-400); }
+.erp-page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 767px) {
+  .erp-listframe { height: auto; min-height: 0; }
+  .erp-grid-scroll { max-height: 65dvh; }
+}
+@media print {
+  .glass-content table tr > :is(th, td) { position: static !important; box-shadow: none !important; }
+  .erp-listframe { height: auto; }
+}
+
+
+/* ==========================================================================
+   COMPACT DENSITY — small boxes, more information per screen (all pages)
+   ========================================================================== */
+.erp-appbar .g-btn { min-height: 40px; }
+.erp-card { border-radius: 12px; }
+.erp-summary { padding-top: 4px; padding-bottom: 4px; }
+
+/* large padded cards used across older pages */
+.glass-content :is(.p-5, .p-6, .sm\:p-5, .sm\:p-6)[class*="rounded-"] { padding: 0.75rem !important; }
+.glass-content [class*="grid-cols"] > :is(.p-4, .p-3\.5)[class*="rounded-"],
+.glass-content [class*="grid-cols"] > * > :is(.p-4, .p-3\.5)[class*="rounded-"] { padding: 0.6rem 0.75rem !important; }
+.glass-content [class*="grid-cols"] :is(.text-3xl, .text-4xl) { font-size: 1.3rem !important; line-height: 1.3 !important; }
+.glass-content [class*="grid-cols"] .text-2xl { font-size: 1.2rem !important; line-height: 1.3 !important; }
+.glass-content [class*="grid-cols"][class*="gap-"]:is(.gap-4, .gap-5, .gap-6, .sm\:gap-4, .sm\:gap-5) { gap: 0.625rem !important; }
+.glass-content :is(.space-y-5, .space-y-6, .md\:space-y-6) > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem !important; }
+/* icon tiles inside those cards */
+.glass-content [class*="grid-cols"] [class*="rounded-"]:is(.w-12.h-12, .w-14.h-14, .w-11.h-11) { width: 2.25rem; height: 2.25rem; }
+
+/* module dashboards: smaller number boxes and page titles */
+.glass-content [class*="grid-cols"] > [class*="rounded-2xl"][class*="p-"] { padding: 0.5rem 0.75rem !important; }
+.glass-content [class*="grid-cols"] > [class*="rounded-2xl"] > .mb-2 { margin-bottom: 0.15rem; }
+.glass-content [class*="grid-cols"] > [class*="rounded-2xl"] > .mt-1 { margin-top: 0.05rem; }
+.glass-content h1:is(.text-2xl, .text-3xl, .sm\:text-2xl, .sm\:text-3xl, .md\:text-2xl) { font-size: 1.15rem !important; line-height: 1.3 !important; }
+.glass-content :is(.p-6, .sm\:p-6):not([class*="rounded-"]):not(.fixed *) { padding: 0.25rem !important; }
+
+/* ==========================================================================
+   COMPACT STAT BOXES — every number box in the ERP (tagged by CompactStats)
+   line 1: label (+ small icon)   line 2: number + note
+   ========================================================================== */
+main [data-stat][data-stat][data-stat][data-stat][data-stat] { padding: 5px 10px !important; min-height: 0 !important; height: auto !important; border-radius: 10px !important; }
+main [data-stat="stack"][data-stat-body] { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: baseline !important; align-content: center; justify-content: flex-start !important; column-gap: 8px; row-gap: 0; }
+main [data-stat="side"] { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px; }
+main [data-stat="side"] > [data-stat-body] { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; flex: 1 1 auto; }
+main [data-stat] [data-stat-flat] { display: contents !important; }
+main [data-stat-body] > *:not([data-stat-flat]),
+main [data-stat] [data-stat-flat] > *:not([data-stat-flat]) { margin: 0 !important; padding: 0 !important; border: 0 !important; line-height: 1.35 !important; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+/* first line = the label row, full width */
+main [data-stat-body] > :first-child:not([data-stat-flat]),
+main [data-stat-body] > [data-stat-flat]:first-child > :first-child { flex: 0 0 100%; }
+main [data-stat] [data-stat-value][data-stat-value] { font-size: 16px !important; line-height: 1.3 !important; flex: 0 0 auto !important; }
+/* icons become small */
+main [data-stat] svg { width: 14px !important; height: 14px !important; }
+main [data-stat] :is(.w-8, .w-9, .w-10, .w-11, .w-12, .w-14):is(.h-8, .h-9, .h-10, .h-11, .h-12, .h-14) { width: 26px !important; height: 26px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+main [data-stat-body] :is(div, span):has(> svg:only-child) { padding: 2px !important; }
+main [class*="grid-cols"]:has(> [data-stat], > * > [data-stat]) { gap: 8px !important; }
+
+/* ==========================================================================
+   SLIM FILTERS — every filter area in the ERP (tagged by CompactStats)
+   ========================================================================== */
+main [data-chiprow][data-chiprow][data-chiprow] { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; gap: 4px !important; max-width: 100%; min-width: 0; padding-bottom: 2px; scrollbar-width: thin; }
+main [data-chiprow] > * { flex-shrink: 0 !important; white-space: nowrap !important; }
+main [data-chiprow][data-chiprow] > :is(button, a) { padding-top: 3px !important; padding-bottom: 3px !important; padding-left: 9px !important; padding-right: 9px !important; min-height: 28px !important; height: auto !important; font-size: 12px !important; flex-direction: row !important; gap: 5px !important; }
+main [data-chiprow] > :is(button, a) * { white-space: nowrap !important; }
+main [data-filterbar][data-filterbar][data-filterbar][data-filterbar][data-filterbar] { padding: 6px 10px !important; min-height: 0 !important; border-radius: 10px !important; }
+main [data-filterbar] > :not([hidden]) ~ :not([hidden]) { margin-top: 6px !important; }
+main [data-filterbar] [class*="border-t"] { padding-top: 6px !important; }
+main [data-filterbar] > * { min-width: 0; }
+main [data-filterbar] :is(select, input[type="text"], input[type="search"], input[type="date"]) { min-height: 32px; height: 32px; padding-top: 2px !important; padding-bottom: 2px !important; }
+
+/* ==========================================================================
+   NO PAGE INTROS — module badges, repeated titles and descriptions are hidden
+   ========================================================================== */
+main [data-page-intro] { display: none !important; }
+main [data-page-actions][data-page-actions][data-page-actions][data-page-actions][data-page-actions] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-end !important; gap: 8px; padding: 0 !important; min-height: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+
+/* filter labels sit beside their field, so a filter bar is one line */
+main [data-filterbar] label:has(> select, > input:not([type="checkbox"]):not([type="radio"])) { display: flex !important; flex-direction: row !important; align-items: center; gap: 5px; white-space: nowrap; margin: 0 !important; }
+main [data-filterbar] label > :is(select, input:not([type="checkbox"]):not([type="radio"])) { width: auto !important; margin: 0 !important; max-width: 145px; }
+main [data-filterbar]:has(label > select) { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; }
+main [data-filterbar]:has(label > select) > :not([hidden]) ~ :not([hidden]) { margin-top: 0 !important; }
+main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top: 3px !important; padding-bottom: 3px !important; }
