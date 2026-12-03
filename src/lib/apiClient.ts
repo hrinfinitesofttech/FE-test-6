@@ -724,6 +724,12 @@ const inflightRequests = new Map<string, Promise<any>>();
 const FRESH_TTL_MS = 30 * 1000;
 const STALE_TTL_MS = 5 * 60 * 1000;
 
+let apiFailureCount = 0;
+/** Number of requests so far that failed because the server could not be reached or answered with a 5xx. */
+export function getApiFailureCount() {
+  return apiFailureCount;
+}
+
 export function invalidateApiCache(endpointPrefix?: string) {
   if (!endpointPrefix) {
     memoryCache.clear();
@@ -963,6 +969,7 @@ async function fetchNetworkRequest<T>(
       headers,
     });
   } catch (netErr: any) {
+    apiFailureCount++;
     // Network failure (Django backend offline, connection refused, CORS, network down)
     console.warn(`[apiClient] Network request failed for ${url}:`, netErr?.message || netErr);
 
@@ -994,6 +1001,8 @@ async function fetchNetworkRequest<T>(
       netErr
     );
   }
+
+  if (response.status >= 500) apiFailureCount++;
 
   // If 401, attempt token refresh/re-login once and retry
   if (response.status === 401 && typeof window !== 'undefined') {

@@ -23,7 +23,7 @@ import {
   MOCK_ITEM_360_LIST,
   MOCK_EMPLOYEE_360_LIST,
 } from '../data/mockIntegrationData';
-import { api, invalidateApiCache, request } from '../lib/apiClient';
+import { api, invalidateApiCache, getApiFailureCount, request } from '../lib/apiClient';
 import { computeQuotationTotals, itemAmount } from '../lib/quotationMath';
 import {
   CompanySetting,
@@ -447,6 +447,10 @@ interface ERPContextType {
   isRouteDataLoading: boolean;
   /** Modules (crm, store, purchase …) whose data has finished its first load in this session. Lets pages show skeletons instead of blocking. */
   loadedModules: string[];
+  /** One-time download of every module's data after sign-in / page refresh. */
+  dataPreload: { ready: boolean; done: string[]; total: number; failed: boolean };
+  retryDataPreload: () => void;
+  skipDataPreload: () => void;
   isAuthReady: boolean;
   login: (username: string, pass: string) => boolean;
   loginWithBackend: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
@@ -1145,6 +1149,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const [routeModuleLoading, setRouteModuleLoading] = useState(false);
   const [bootstrapSynced, setBootstrapSynced] = useState(false);
   const [loadedModuleKeys, setLoadedModuleKeys] = useState<string[]>([]);
+  const [dataPreload, setDataPreload] = useState<{ ready: boolean; done: string[]; total: number; failed: boolean }>({ ready: false, done: [], total: 11, failed: false });
+  const [preloadAttempt, setPreloadAttempt] = useState(0);
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
 
   // Master state initialized with deep relational seed
@@ -3266,31 +3272,34 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
-      // Live Notifications sync from API
-      try {
-        const rawNotifs: any = await api.get('/notifications/');
-        if (Array.isArray(rawNotifs)) {
-          setNotifications(rawNotifs);
-          rawNotifs.forEach((n: any) => {
-            if (n && n.id) knownNotificationIdsRef.current.add(String(n.id));
-          });
-          initialNotifLoadedRef.current = true;
-          if (typeof window !== 'undefined') {
-            try { localStorage.setItem('UMA_ERP_notifications', JSON.stringify(rawNotifs)); } catch (_) {}
+      // Notifications and audit log are not needed to open a page: fetch them without making the loader wait
+      void (async () => {
+        // Live Notifications sync from API
+        try {
+          const rawNotifs: any = await api.get('/notifications/');
+          if (Array.isArray(rawNotifs)) {
+            setNotifications(rawNotifs);
+            rawNotifs.forEach((n: any) => {
+              if (n && n.id) knownNotificationIdsRef.current.add(String(n.id));
+            });
+            initialNotifLoadedRef.current = true;
+            if (typeof window !== 'undefined') {
+              try { localStorage.setItem('UMA_ERP_notifications', JSON.stringify(rawNotifs)); } catch (_) {}
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
 
-      // Live Audit Logs sync from database
-      try {
-        const rawAuditLogs: any = await api.auditLogs.list();
-        if (Array.isArray(rawAuditLogs) && rawAuditLogs.length > 0) {
-          setAuditLogs(rawAuditLogs);
-          if (typeof window !== 'undefined') {
-            try { localStorage.setItem('UMA_ERP_auditLogs', JSON.stringify(rawAuditLogs)); } catch (_) {}
+        // Live Audit Logs sync from database
+        try {
+          const rawAuditLogs: any = await api.auditLogs.list();
+          if (Array.isArray(rawAuditLogs) && rawAuditLogs.length > 0) {
+            setAuditLogs(rawAuditLogs);
+            if (typeof window !== 'undefined') {
+              try { localStorage.setItem('UMA_ERP_auditLogs', JSON.stringify(rawAuditLogs)); } catch (_) {}
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      })();
 
       lastSyncTimes.current['bootstrap'] = Date.now();
     } catch (err) {
@@ -5000,6 +5009,73 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   }, [syncCRM, syncProjects, syncDesigner, syncPurchase, syncStore, syncProduction, syncMaintenance, syncHR, syncAccounting, syncIntegration]);
 
+  // ---------------------------------------------------------------------------
+  // PRELOAD: right after sign-in (and after a browser refresh) fetch every module in parallel,
+  // so that whichever page is opened next already has its data.
+  // ---------------------------------------------------------------------------
+  const preloadRunners = useRef<Record<string, () => Promise<any>>>({});
+  preloadRunners.current = {
+    company: () => syncBootstrap(),
+    crm: () => syncCRM(false),
+    projects: () => syncProjects(false),
+    designer: () => syncDesigner(false),
+    purchase: () => syncPurchase(false),
+    store: () => syncStore(false),
+    production: () => syncProduction(false),
+    maintenance: () => syncMaintenance(false),
+    hr: () => syncHR(false),
+    accounting: () => syncAccounting(false),
+    integration: () => syncIntegration(false),
+  };
+
+  useEffect(() => {
+    if (!isAuthReady) return;
+    if (!isAuthenticated) {
+      setDataPreload((p) => (p.ready || p.done.length || p.failed ? { ready: false, done: [], total: p.total, failed: false } : p));
+      return;
+    }
+    let cancelled = false;
+    const names = Object.keys(preloadRunners.current);
+    const failuresBefore = getApiFailureCount();
+    setDataPreload({ ready: false, done: [], total: names.length, failed: false });
+    if (preloadAttempt > 0) {
+      lastSyncTimes.current = {};
+      invalidateApiCache();
+    }
+
+    const jobs = names.map((name) =>
+      Promise.resolve(preloadRunners.current[name]())
+        .catch(() => {})
+        .then(() => {
+          if (name !== 'company' && !loadedModulesRef.current.has(name)) {
+            loadedModulesRef.current.add(name);
+            if (!cancelled) setLoadedModuleKeys(Array.from(loadedModulesRef.current));
+          }
+          if (!cancelled) setDataPreload((p) => (p.done.includes(name) ? p : { ...p, done: [...p.done, name] }));
+        })
+    );
+
+    // never keep the user waiting for ever: after 15 s open the ERP and let the rest arrive in the background
+    const cap = setTimeout(() => {
+      if (!cancelled) setDataPreload((p) => (p.failed ? p : { ...p, ready: true }));
+    }, 15000);
+
+    Promise.allSettled(jobs).then(() => {
+      if (cancelled) return;
+      clearTimeout(cap);
+      const failed = getApiFailureCount() - failuresBefore >= 5;
+      setDataPreload((p) => ({ ...p, ready: p.ready || !failed, failed: failed && !p.ready }));
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(cap);
+    };
+  }, [isAuthReady, isAuthenticated, preloadAttempt]);
+
+  const retryDataPreload = useCallback(() => setPreloadAttempt((n) => n + 1), []);
+  const skipDataPreload = useCallback(() => setDataPreload((p) => ({ ...p, ready: true, failed: false })), []);
+
   // Initial Mount: FAST BOOTSTRAP ONLY (Only core session and masters)
   useEffect(() => {
     syncBootstrap().catch(() => {});
@@ -5467,6 +5543,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
         // Wipe old device-specific caches and trigger immediate fresh sync from shared backend
         invalidateApiCache();
+        lastSyncTimes.current = {};
         loadedModulesRef.current.clear();
         setLoadedModuleKeys([]);
         setBootstrapSynced(false);
@@ -15289,6 +15366,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         isInitialLoading,
         isRouteDataLoading: routeModuleLoading || (isAuthenticated && !bootstrapSynced),
         loadedModules: loadedModuleKeys,
+        dataPreload,
+        retryDataPreload,
+        skipDataPreload,
         isAuthReady,
         login,
         loginWithBackend,

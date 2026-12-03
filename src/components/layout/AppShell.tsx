@@ -8,6 +8,7 @@ import { JobTraceabilityModal } from '../traceability/JobTraceabilityModal';
 import { GlobalSearchModal } from '../search/GlobalSearchModal';
 import { PageTransition } from './PageTransition';
 import { PageLoader } from './PageLoader';
+import { DataPreloader } from './DataPreloader';
 import { CompactStats } from './CompactStats';
 import { useERP } from '../../context/ERPContext';
 import { canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath } from '@/lib/pageRegistry';
@@ -172,7 +173,7 @@ function getPrimaryHref(currentUser: any): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { currentUser, isAuthenticated, isAuthReady, sidebarMobileOpen, setSidebarMobileOpen, isRouteDataLoading, sidebarCollapsed, setSidebarCollapsed } = useERP();
+  const { currentUser, isAuthenticated, isAuthReady, sidebarMobileOpen, setSidebarMobileOpen, isRouteDataLoading, sidebarCollapsed, setSidebarCollapsed, dataPreload, retryDataPreload, skipDataPreload } = useERP();
   const { saveSidebarCollapsed } = useGlassTheme();
   const collapseInit = useRef(false);
   const [isMounted, setIsMounted] = useState(false);
@@ -256,6 +257,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     );
+  }
+
+  if (!dataPreload.ready) {
+    return <DataPreloader done={dataPreload.done} total={dataPreload.total} failed={dataPreload.failed} onRetry={retryDataPreload} onSkip={skipDataPreload} />;
   }
 
   const allowed = isRouteAllowed(pathname, currentUser);
