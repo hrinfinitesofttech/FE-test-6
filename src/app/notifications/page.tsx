@@ -242,7 +242,7 @@ export default function NotificationsPage() {
       <div className="bg-white dark:bg-white p-6 rounded-2xl border border-slate-200 dark:border-[color:var(--crm-border-default)] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0D9488]/10 flex items-center justify-center text-[color:var(--crm-brand-600)]">
+            <div className="w-9 h-9 rounded-xl bg-crm-brand-600/10 flex items-center justify-center text-[color:var(--crm-brand-600)]">
               <Bell className="w-5 h-5" />
             </div>
             <div>
@@ -300,7 +300,7 @@ export default function NotificationsPage() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-[#0F766E] font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
+            className="px-3.5 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-crm-brand-700 font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Create Alert</span>
@@ -515,15 +515,15 @@ export default function NotificationsPage() {
                   }}
                   className={`p-4 rounded-xl border transition cursor-pointer ${
                     selectedYear === stat.year && selectedMonth === stat.month
-                      ? 'border-[color:var(--crm-brand-600)] bg-[#0D9488]/5 ring-1 ring-[color:var(--crm-brand-600)]'
-                      : 'border-slate-200 hover:border-[#0D9488]/50 hover:bg-[color:var(--crm-bg-app)]'
+                      ? 'border-[color:var(--crm-brand-600)] bg-crm-brand-600/5 ring-1 ring-[color:var(--crm-brand-600)]'
+                      : 'border-slate-200 hover:border-crm-brand-600/50 hover:bg-[color:var(--crm-bg-app)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 text-xs">
                       {stat.monthName} {stat.year}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#0D9488]/10 text-[color:var(--crm-brand-600)] font-mono text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-crm-brand-600/10 text-[color:var(--crm-brand-600)] font-mono text-[10px] font-bold">
                       {stat.total} Alerts
                     </span>
                   </div>
@@ -602,7 +602,7 @@ export default function NotificationsPage() {
                     <div
                       key={notif.id}
                       className={`p-4.5 hover:bg-slate-50/80 dark:hover:bg-[#F4F6FA]/60 transition flex flex-col sm:flex-row items-start justify-between gap-4 ${
-                        !notif.isRead ? 'bg-[#0D9488]/[0.03]' : ''
+                        !notif.isRead ? 'bg-crm-brand-600/[0.03]' : ''
                       }`}
                     >
                       {(() => {
@@ -846,7 +846,7 @@ export default function NotificationsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-[#0F766E] font-bold text-xs shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-crm-brand-700 font-bold text-xs shadow-sm"
                 >
                   Publish & Save Alert
                 </button>

@@ -619,7 +619,7 @@ export default function LeadDetailPage() {
                     </div>
                     <Link
                       href={`/crm/quotations/new?leadId=${lead.id}&customerId=${lead.convertedCustomerId}`}
-                      className="px-3 py-1.5 bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer whitespace-nowrap"
+                      className="px-3 py-1.5 bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer whitespace-nowrap"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
                       <span>Send Quotation</span>
@@ -828,7 +828,7 @@ export default function LeadDetailPage() {
                     value={editFormData.companyName || ''}
                     onChange={(e) => handleEditChange('companyName', e.target.value)}
                     placeholder="e.g. Industrial Enterprises Ltd."
-                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 focus:border-[color:var(--crm-brand-700)]"
+                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                   />
                 </div>
 
@@ -843,7 +843,7 @@ export default function LeadDetailPage() {
                       value={editFormData.contactPerson || ''}
                       onChange={(e) => handleEditChange('contactPerson', e.target.value)}
                       placeholder="e.g. Harish Trivedi"
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 focus:border-[color:var(--crm-brand-700)]"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                     />
                   </div>
 
@@ -859,7 +859,7 @@ export default function LeadDetailPage() {
                         value={editFormData.mobile || ''}
                         onChange={(e) => handleEditChange('mobile', e.target.value)}
                         placeholder="9825012345"
-                        className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 focus:border-[color:var(--crm-brand-700)]"
+                        className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                       />
                       <AddContactButton
                         count={(editFormData.additionalContacts || []).length}
@@ -884,7 +884,7 @@ export default function LeadDetailPage() {
                     value={editFormData.email || ''}
                     onChange={(e) => handleEditChange('email', e.target.value)}
                     placeholder="name@company.com"
-                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 focus:border-[color:var(--crm-brand-700)]"
+                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                   />
                 </div>
 
@@ -898,7 +898,7 @@ export default function LeadDetailPage() {
                     value={editFormData.address || ''}
                     onChange={(e) => handleEditChange('address', e.target.value)}
                     placeholder="e.g. Plot No. 42, GIDC Industrial Estate..."
-                    className="w-full px-3.5 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 focus:border-[color:var(--crm-brand-700)]"
+                    className="w-full px-3.5 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                   />
                 </div>
 
@@ -1066,7 +1066,7 @@ export default function LeadDetailPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-xl font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-2.5 bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-xl font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>Update & Save Changes</span>

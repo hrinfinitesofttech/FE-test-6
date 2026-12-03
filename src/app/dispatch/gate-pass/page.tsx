@@ -114,7 +114,7 @@ export default function GatePassListPage() {
         onCodeClick: (item) => setSelectedPass(item),
         cell: (item) => (
           <div className="space-y-0.5">
-            <span className="font-mono font-bold text-xs text-[#0F766E] hover:underline cursor-pointer">
+            <span className="font-mono font-bold text-xs text-crm-brand-700 hover:underline cursor-pointer">
               {item.gatePassNo}
             </span>
             <div className="text-[10px] text-slate-500 font-mono">Challan: {item.challanNo}</div>
@@ -272,7 +272,7 @@ export default function GatePassListPage() {
               {/* Header Box */}
               <div className="border border-[color:var(--crm-border-default)] rounded-2xl p-4 bg-[#FCFAF7] space-y-2">
                 <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-2">
-                  <span className="font-extrabold text-sm text-[#0F766E]">UMA TECHNO FAB</span>
+                  <span className="font-extrabold text-sm text-crm-brand-700">UMA TECHNO FAB</span>
                   <span className="font-mono text-xs font-bold text-[color:var(--crm-brand-700)] bg-[color:var(--crm-brand-50)] px-2.5 py-0.5 rounded border border-[color:var(--crm-border-default)]">
                     {selectedPass.gatePassNo}
                   </span>

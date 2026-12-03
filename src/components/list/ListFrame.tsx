@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { printContent } from '@/lib/printUtils';
+import { Breadcrumbs } from '../layout/Breadcrumbs';
 import { nodeText, SplitView, ViewToggle, useListView, type SplitColumn } from '../glass/SplitView';
 
 export interface ListColumn<T> {
@@ -284,20 +285,21 @@ export function ListFrame<T extends Record<string, any>>({
 
   const label = addLabel.replace(/^\s*\+\s*/, '');
   const addCls =
-    'h-9 min-w-9 px-3 flex items-center justify-center gap-1.5 rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[13px] font-semibold transition-colors cursor-pointer flex-shrink-0';
+    'w-9 h-9 flex items-center justify-center rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white transition-colors cursor-pointer flex-shrink-0';
 
   return (
     <div ref={rootRef} className="erp-listframe">
       {/* ───── header bar: title on the left, every list tool on the right ───── */}
       <div className="erp-panel relative z-30 px-3 py-2 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
-        <div className="min-w-[96px] mr-auto flex-1 basis-24">
-          <h1 title={title} className="text-[15.5px] leading-tight font-bold text-[color:var(--ink)] tracking-tight truncate">{title}</h1>
-          <p className="text-xs text-[color:var(--muted)] erp-num">
+        <div className="min-w-[190px] mr-auto flex-1 basis-48">
+          <h1 className="sr-only">{title}</h1>
+          <Breadcrumbs />
+          <p className="text-[11.5px] text-[color:var(--muted)] erp-num truncate">
             {isLoading && data.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'record' : 'records'}${search ? ' found' : ''}`}
           </p>
         </div>
 
-        <div className="relative w-full sm:w-44 xl:w-40 xl:min-w-[96px] 2xl:w-72">
+        <div className="relative w-full sm:w-44 xl:w-32 xl:min-w-[96px] 2xl:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
           <input
             type="text"
@@ -368,14 +370,12 @@ export function ListFrame<T extends Record<string, any>>({
         )}
         {extra}
         {addHref ? (
-          <Link href={addHref} className={addCls} title={label}>
-            <Plus className="w-4 h-4" />
-            <span className="hidden md:inline">{label}</span>
+          <Link href={addHref} className={addCls} title={label} aria-label={label}>
+            <Plus className="w-5 h-5" />
           </Link>
         ) : onAdd ? (
-          <button type="button" onClick={onAdd} className={addCls} title={label}>
-            <Plus className="w-4 h-4" />
-            <span className="hidden md:inline">{label}</span>
+          <button type="button" onClick={onAdd} className={addCls} title={label} aria-label={label}>
+            <Plus className="w-5 h-5" />
           </button>
         ) : null}
       </div>

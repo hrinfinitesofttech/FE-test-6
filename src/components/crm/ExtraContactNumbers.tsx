@@ -90,7 +90,7 @@ export function ExtraContactRows({
                 autoFocus={i === value.length - 1 && !num}
                 onChange={(e) => update(i, e.target.value)}
                 placeholder={`Additional contact ${i + 1}`}
-                className={`w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-r-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                className={`w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-r-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                   bad || dup ? 'border-rose-400 bg-rose-50/20' : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'
                 }`}
               />

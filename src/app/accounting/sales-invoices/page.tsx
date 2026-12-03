@@ -717,7 +717,7 @@ function SalesInvoicesContent() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-12 h-12 object-contain shrink-0 mt-0.5" />
                   <div>
-                    <h1 className="text-xl font-black text-[#0F766E] uppercase tracking-tight">UMA TECHNO FAB PVT. LTD.</h1>
+                    <h1 className="text-xl font-black text-crm-brand-700 uppercase tracking-tight">UMA TECHNO FAB PVT. LTD.</h1>
                     <p className="text-[11px] text-[color:var(--crm-text-secondary)] font-medium leading-relaxed">
                       Plot No. 42-45, GIDC Industrial Estate, Manjusar, Savli, Vadodara - 391775, Gujarat, India<br />
                       GSTIN: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">24AAACU1234F1Z5</span> • PAN: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">AAACU1234F</span> • State Code: 24<br />

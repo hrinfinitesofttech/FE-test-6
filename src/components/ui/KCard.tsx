@@ -47,9 +47,9 @@ const colorStyles = {
     activeBorder: 'border-rose-600 ring-1 ring-rose-600 bg-rose-50/20',
   },
   teal: {
-    iconBg: 'bg-teal-50 text-[#0F766E]',
-    valueColor: 'text-[#0F766E]',
-    activeBorder: 'border-[#0F766E] ring-1 ring-[#0F766E] bg-teal-50/20',
+    iconBg: 'bg-teal-50 text-crm-brand-700',
+    valueColor: 'text-crm-brand-700',
+    activeBorder: 'border-crm-brand-700 ring-1 ring-crm-brand-700 bg-teal-50/20',
   },
 };
 

@@ -616,7 +616,7 @@ export default function ProjectPlanningPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F766E] shadow-2xs cursor-pointer"
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-crm-brand-700 shadow-2xs cursor-pointer"
                 title="Filter by Status"
               >
                 <option value="all">All Statuses ({totalPlannedProjects})</option>

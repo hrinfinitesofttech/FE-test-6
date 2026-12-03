@@ -88,25 +88,12 @@ export function Panel({
   );
 }
 
-/** Small coloured status pill (dot + label). */
+/** Status: coloured dot and text, no background. */
 export function StatusPill({ label, tone = 'default' }: { label: string; tone?: Tone }) {
-  const map: Record<Tone, string> = {
-    default: 'bg-slate-100 text-slate-700 border-slate-200',
-    good: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    warn: 'bg-amber-50 text-amber-800 border-amber-200',
-    danger: 'bg-red-50 text-red-800 border-red-200',
-    info: 'bg-teal-50 text-teal-800 border-teal-200',
-  };
-  const dot: Record<Tone, string> = {
-    default: 'bg-slate-400',
-    good: 'bg-emerald-500',
-    warn: 'bg-amber-500',
-    danger: 'bg-red-500',
-    info: 'bg-teal-500',
-  };
+  const map: Record<Tone, string> = { default: 'neutral', good: 'ok', warn: 'wait', danger: 'bad', info: 'info' };
   return (
-    <span className={cn('inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11.5px] font-semibold whitespace-nowrap', map[tone])}>
-      <span className={cn('w-1.5 h-1.5 rounded-full', dot[tone])} />
+    <span data-tone={map[tone]} className="erp-status">
+      <span className="erp-status-dot" aria-hidden />
       {label}
     </span>
   );

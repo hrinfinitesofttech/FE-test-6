@@ -99,7 +99,7 @@ export function Sidebar() {
   const {
     currentUser,
     hasDepartmentAccess,
-    sidebarCollapsed,
+    sidebarCollapsed: railPreferred,
     setSidebarCollapsed,
     sidebarMobileOpen,
     setSidebarMobileOpen,
@@ -122,6 +122,16 @@ export function Sidebar() {
     masterTasks = [],
     purchaseInvoices = [],
   } = useERP();
+
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const sync = () => setIsNarrow(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const sidebarCollapsed = railPreferred && !isNarrow;
 
   const roleStr = String(
     currentUser?.roleName ||
@@ -214,6 +224,17 @@ export function Sidebar() {
       else if (!sidebarCollapsed && a.getAttribute('title') && labels.has(href)) a.removeAttribute('title');
     });
   });
+  // collapsed rail: module buttons get a tooltip and the current module is highlighted
+  useEffect(() => {
+    const current = PAGE_REGISTRY.find((m) => m.pages.some((p) => pathname === p.href || pathname.startsWith(p.href + '/')));
+    document.querySelectorAll<HTMLElement>('aside.erp-sidebar [data-module]').forEach((b) => {
+      const label = (b.querySelector('div > span')?.textContent || '').trim();
+      if (!label) return;
+      if (sidebarCollapsed) b.setAttribute('title', label);
+      else b.removeAttribute('title');
+      b.toggleAttribute('data-current', sidebarCollapsed && !!current && current.name.split(' ')[0] === label.split(' ')[0]);
+    });
+  });
   const [crmOpen, setCrmOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const [designerOpen, setDesignerOpen] = useState(false);
@@ -255,6 +276,13 @@ export function Sidebar() {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    const id = pathname?.startsWith('/modules/') ? pathname.split('/')[2] : '';
+    if (!id) return;
+    const open: Record<string, (v: boolean) => void> = { crm: setCrmOpen, projects: setProjectOpen, designer: setDesignerOpen, nesting: setNestingOpen, purchase: setPurchaseOpen, store: setStoreOpen, production: setProductionOpen, accounting: setAccountingOpen, maintenance: setMaintenanceOpen, hr: setHrOpen, integration: setIntegrationOpen, testing: setTestingOpen, settings: setSettingsOpen };
+    open[id]?.(true);
+  }, [pathname]);
+
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
     if (pathname === href) return true;
@@ -287,10 +315,11 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
+        sidebarCollapsed && 'is-collapsed',
         'erp-sidebar glass flex flex-col h-full transition-transform lg:transition-[width] duration-200 select-none',
         'fixed inset-y-3 left-3 z-50 w-72 max-w-[85vw] lg:static lg:inset-auto lg:h-full lg:max-w-none lg:z-30 lg:flex-shrink-0',
         sidebarMobileOpen ? 'translate-x-0' : '-translate-x-[110%] lg:translate-x-0',
-        sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-[240px]'
+        sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-[264px]'
       )}
     >
       {/* Brand header */}
@@ -409,9 +438,12 @@ export function Sidebar() {
         {/* 1. CRM MODULE (MODULE 1 BUSINESS CORE) */}
         {hasModule('crm') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setCrmOpen(!crmOpen)}
+          {(
+            <Link
+              href="/modules/crm"
+              data-module="crm"
+              aria-current={pathname === '/modules/crm' ? 'page' : undefined}
+              onClick={() => setCrmOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 crmOpen
@@ -423,16 +455,28 @@ export function Sidebar() {
                 <Users className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>CRM & Sales</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setCrmOpen(!crmOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   crmOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(crmOpen || sidebarCollapsed) && (
+          {crmOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/crm') && (
 <Link href="/crm" className={subNavItemClass('/crm')}>
@@ -446,11 +490,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Leads</span>
-                    {leads.length > 0 && (
-                      <span suppressHydrationWarning className="px-1.5 py-0.2 rounded-full bg-crm-brand-100 text-crm-brand-800 text-[10px] font-bold border border-crm-brand-200">
-                        {leads.length}
-                      </span>
-                    )}
                   </div>
                 )}
               </Link>
@@ -461,11 +500,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Inquiries</span>
-                    {enquiries.length > 0 && (
-                      <span suppressHydrationWarning className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                        {enquiries.length}
-                      </span>
-                    )}
                   </div>
                 )}
               </Link>
@@ -476,11 +510,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Customers</span>
-                    {customers && customers.length > 0 && (
-                      <span suppressHydrationWarning className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                        {customers.length}
-                      </span>
-                    )}
                   </div>
                 )}
               </Link>
@@ -509,11 +538,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Quotations & Rev</span>
-                    {quotations.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {quotations.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -532,9 +556,12 @@ export function Sidebar() {
         {/* 2. PROJECT MANAGEMENT & JOB MANAGEMENT (MODULE 2) */}
         {hasModule('projects') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setProjectOpen(!projectOpen)}
+          {(
+            <Link
+              href="/modules/projects"
+              data-module="projects"
+              aria-current={pathname === '/modules/projects' ? 'page' : undefined}
+              onClick={() => setProjectOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 projectOpen
@@ -546,16 +573,28 @@ export function Sidebar() {
                 <FolderKanban className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Project Management</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setProjectOpen(!projectOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   projectOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(projectOpen || sidebarCollapsed) && (
+          {projectOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/projects/dashboard') && (
 <Link href="/projects/dashboard" className={subNavItemClass('/projects/dashboard')}>
@@ -569,9 +608,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Projects</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {isProjectsLoading && projectJobs.length === 0 ? '...' : projectJobs.length}
-                    </span>
                   </div>
                 )}
               </Link>
@@ -588,9 +624,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Task Management</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {masterTasks.length}
-                    </span>
                   </div>
                 )}
               </Link>
@@ -603,9 +636,12 @@ export function Sidebar() {
         {/* 3. DESIGNER / ENGINEERING MANAGEMENT (MODULE 3) */}
         {hasModule('design') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setDesignerOpen(!designerOpen)}
+          {(
+            <Link
+              href="/modules/designer"
+              data-module="designer"
+              aria-current={pathname === '/modules/designer' ? 'page' : undefined}
+              onClick={() => setDesignerOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 designerOpen
@@ -617,16 +653,28 @@ export function Sidebar() {
                 <DraftingCompass className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Designer & Engineering</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDesignerOpen(!designerOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   designerOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(designerOpen || sidebarCollapsed) && (
+          {designerOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/designer') && (
 <Link href="/designer" className={subNavItemClass('/designer')}>
@@ -640,11 +688,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Design Jobs</span>
-                    {designJobs.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {designJobs.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -663,9 +706,12 @@ export function Sidebar() {
         {/* MODULE: NESTING & PLATE CUTTING */}
         {hasModule('nesting') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setNestingOpen(!nestingOpen)}
+          {(
+            <Link
+              href="/modules/nesting"
+              data-module="nesting"
+              aria-current={pathname === '/modules/nesting' ? 'page' : undefined}
+              onClick={() => setNestingOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 nestingOpen
@@ -677,16 +723,28 @@ export function Sidebar() {
                 <Layers className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Nesting & Plate Cutting</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setNestingOpen(!nestingOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   nestingOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(nestingOpen || sidebarCollapsed) && (
+          {nestingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/nesting') && (
 <Link href="/nesting" className={subNavItemClass('/nesting')}>
@@ -714,9 +772,12 @@ export function Sidebar() {
         {/* 4. PURCHASE MANAGEMENT (MODULE 4) */}
         {hasModule('purchase') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setPurchaseOpen(!purchaseOpen)}
+          {(
+            <Link
+              href="/modules/purchase"
+              data-module="purchase"
+              aria-current={pathname === '/modules/purchase' ? 'page' : undefined}
+              onClick={() => setPurchaseOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 purchaseOpen
@@ -728,16 +789,28 @@ export function Sidebar() {
                 <ShoppingBag className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Purchase Management</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setPurchaseOpen(!purchaseOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   purchaseOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(purchaseOpen || sidebarCollapsed) && (
+          {purchaseOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/purchase/dashboard') && (
 <Link href="/purchase/dashboard" className={subNavItemClass('/purchase/dashboard')}>
@@ -751,11 +824,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Material Requisition</span>
-                    {purchaseRequisitions.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {purchaseRequisitions.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -766,11 +834,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Purchase Requests (REQUIRE)</span>
-                    {rfqs && rfqs.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {rfqs.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -781,11 +844,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Supplier Quotations</span>
-                    {supplierQuotations && supplierQuotations.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {supplierQuotations.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -796,11 +854,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Purchase Orders & Approvals</span>
-                    {purchaseOrders.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {purchaseOrders.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -832,9 +885,12 @@ export function Sidebar() {
         {/* 5. STORE & WAREHOUSE MANAGEMENT (MODULE 5) */}
         {hasModule('store') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setStoreOpen(!storeOpen)}
+          {(
+            <Link
+              href="/modules/store"
+              data-module="store"
+              aria-current={pathname === '/modules/store' ? 'page' : undefined}
+              onClick={() => setStoreOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 storeOpen
@@ -846,16 +902,28 @@ export function Sidebar() {
                 <Warehouse className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Store & Warehouse</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setStoreOpen(!storeOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   storeOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(storeOpen || sidebarCollapsed) && (
+          {storeOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/store/dashboard') && (
 <Link href="/store/dashboard" className={subNavItemClass('/store/dashboard')}>
@@ -869,11 +937,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Item / Material Master</span>
-                    {itemMasters.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {itemMasters.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -896,11 +959,6 @@ export function Sidebar() {
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>Goods Receipt / GRN</span>
-                    {goodsReceipts.length > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[color:var(--crm-surface-subtle)] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                      {goodsReceipts.length}
-                    </span>
-                  )}
                   </div>
                 )}
               </Link>
@@ -951,9 +1009,12 @@ export function Sidebar() {
         {/* MODULE 6: PRODUCTION / MANUFACTURING / MRP */}
         {hasModule('production') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setProductionOpen(!productionOpen)}
+          {(
+            <Link
+              href="/modules/production"
+              data-module="production"
+              aria-current={pathname === '/modules/production' ? 'page' : undefined}
+              onClick={() => setProductionOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 productionOpen
@@ -965,16 +1026,28 @@ export function Sidebar() {
                 <Factory className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Production & Shop Floor</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setProductionOpen(!productionOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   productionOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(productionOpen || sidebarCollapsed) && (
+          {productionOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/production/dashboard') && (
 <Link href="/production/dashboard" className={subNavItemClass('/production/dashboard')}>
@@ -1044,9 +1117,12 @@ export function Sidebar() {
         {/* MODULE 7: ACCOUNTING & FINANCE */}
         {hasModule('accounting') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setAccountingOpen(!accountingOpen)}
+          {(
+            <Link
+              href="/modules/accounting"
+              data-module="accounting"
+              aria-current={pathname === '/modules/accounting' ? 'page' : undefined}
+              onClick={() => setAccountingOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 accountingOpen
@@ -1058,16 +1134,28 @@ export function Sidebar() {
                 <Landmark className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Accounting & Finance</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAccountingOpen(!accountingOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   accountingOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(accountingOpen || sidebarCollapsed) && (
+          {accountingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/accounting/dashboard') && (
 <Link href="/accounting/dashboard" className={subNavItemClass('/accounting/dashboard')}>
@@ -1368,9 +1456,12 @@ export function Sidebar() {
         {/* MODULE 8: MAINTENANCE & SERVICES */}
         {hasModule('maintenance') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setMaintenanceOpen(!maintenanceOpen)}
+          {(
+            <Link
+              href="/modules/maintenance"
+              data-module="maintenance"
+              aria-current={pathname === '/modules/maintenance' ? 'page' : undefined}
+              onClick={() => setMaintenanceOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 maintenanceOpen
@@ -1382,16 +1473,28 @@ export function Sidebar() {
                 <Wrench className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Maintenance & Services</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setMaintenanceOpen(!maintenanceOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   maintenanceOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(maintenanceOpen || sidebarCollapsed) && (
+          {maintenanceOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/maintenance/dashboard') && (
 <Link href="/maintenance/dashboard" className={subNavItemClass('/maintenance/dashboard')}>
@@ -1431,9 +1534,12 @@ export function Sidebar() {
         {/* MODULE 9: HR & PAYROLL */}
         {hasModule('hr') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setHrOpen(!hrOpen)}
+          {(
+            <Link
+              href="/modules/hr"
+              data-module="hr"
+              aria-current={pathname === '/modules/hr' ? 'page' : undefined}
+              onClick={() => setHrOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 hrOpen
@@ -1445,16 +1551,28 @@ export function Sidebar() {
                 <UserCheck className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>HR & Payroll</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setHrOpen(!hrOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   hrOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(hrOpen || sidebarCollapsed) && (
+          {hrOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {/* HR */}
               {!sidebarCollapsed && <div className="px-3 pt-1 text-[9px] font-semibold text-slate-500 uppercase tracking-wider">HR</div>}
@@ -1666,9 +1784,12 @@ export function Sidebar() {
         {/* MODULE 10: INTEGRATION & MANAGEMENT 360° */}
         {hasModule('integration') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setIntegrationOpen(!integrationOpen)}
+          {(
+            <Link
+              href="/modules/integration"
+              data-module="integration"
+              aria-current={pathname === '/modules/integration' ? 'page' : undefined}
+              onClick={() => setIntegrationOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 integrationOpen
@@ -1680,16 +1801,28 @@ export function Sidebar() {
                 <Workflow className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Integration & 360°</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIntegrationOpen(!integrationOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   integrationOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(integrationOpen || sidebarCollapsed) && (
+          {integrationOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/integration/job-360') && (
 <Link href="/integration/job-360" className={subNavItemClass('/integration/job-360')}>
@@ -1754,9 +1887,12 @@ export function Sidebar() {
         {/* MODULE 11: TESTING, SECURITY & PRODUCTION DEPLOYMENT */}
         {hasModule('testing') && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setTestingOpen(!testingOpen)}
+          {(
+            <Link
+              href="/modules/testing"
+              data-module="testing"
+              aria-current={pathname === '/modules/testing' ? 'page' : undefined}
+              onClick={() => setTestingOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 testingOpen
@@ -1768,16 +1904,28 @@ export function Sidebar() {
                 <ShieldCheck className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Testing & Security</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setTestingOpen(!testingOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   testingOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(testingOpen || sidebarCollapsed) && (
+          {testingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/testing/uat-hub') && (
 <Link href="/testing/uat-hub" className={subNavItemClass('/testing/uat-hub')}>
@@ -1829,9 +1977,12 @@ export function Sidebar() {
         {/* 2. COMMON ERP FOUNDATION & USER/ROLE MANAGEMENT */}
         {(isSuperAdmin || hasModule('settings') || hasModule('foundation')) && (
         <div className="py-0.5">
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setSettingsOpen(!settingsOpen)}
+          {(
+            <Link
+              href="/modules/settings"
+              data-module="settings"
+              aria-current={pathname === '/modules/settings' ? 'page' : undefined}
+              onClick={() => setSettingsOpen(true)}
               className={cn(
                 'w-full flex items-center justify-between px-2.5 min-h-[36px] rounded-[10px] text-[13px] font-semibold transition-colors group',
                 settingsOpen
@@ -1843,16 +1994,28 @@ export function Sidebar() {
                 <Settings className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
                 <span>Foundation & Admin</span>
               </div>
-              <ChevronDown
+              <span
+                role="button"
+                aria-label="Show or hide pages"
+                data-chevron
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSettingsOpen(!settingsOpen);
+                }}
+                className="p-1.5 -mr-1.5 rounded-md flex-shrink-0 hover:bg-[color:var(--crm-surface-subtle)]"
+              >
+                <ChevronDown
                 className={cn(
                   'w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] transition-transform duration-200',
                   settingsOpen ? 'rotate-0' : '-rotate-90'
                 )}
               />
-            </button>
+              </span>
+            </Link>
           )}
 
-          {(settingsOpen || sidebarCollapsed) && (
+          {settingsOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
               {pageVisible('/users') && (
 <Link href="/users" className={subNavItemClass('/users')}>

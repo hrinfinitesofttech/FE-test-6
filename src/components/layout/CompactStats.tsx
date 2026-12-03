@@ -126,6 +126,82 @@ function trimIntros(root: Element) {
   });
 }
 
+/**
+ * Rule: in an Actions column every button is an icon. Text is moved into the tooltip; buttons that had
+ * no icon get one chosen from their wording. Only data- attributes / title are added.
+ */
+const ACTION_ICONS: [RegExp, string][] = [
+  [/delete|remove|trash/i, 'delete'],
+  [/reject|cancel|decline/i, 'reject'],
+  [/approve|verify|accept|complete|confirm|mark|done|release/i, 'check'],
+  [/edit|update|modify|adjust|revise/i, 'edit'],
+  [/save/i, 'save'],
+  [/print|slip/i, 'print'],
+  [/download|export|excel|csv|pdf/i, 'download'],
+  [/add|create|new|plan|generate|raise|\+/i, 'add'],
+  [/send|issue|dispatch|share|submit|receive|pay|convert/i, 'send'],
+  [/history|trace|log|revs/i, 'history'],
+  [/view|detail|show/i, 'view'],
+];
+
+function iconActions(root: Element) {
+  root.querySelectorAll('table').forEach((table) => {
+    const heads = Array.from(table.querySelectorAll('thead tr:last-child > th'));
+    const cols = heads.map((th, i) => (/action/i.test(th.textContent || '') ? i : -1)).filter((i) => i >= 0);
+    if (!cols.length) return;
+    cols.forEach((i) => heads[i].setAttribute('data-actions', ''));
+    table.querySelectorAll('tbody > tr').forEach((tr) => {
+      cols.forEach((i) => {
+        const cell = tr.children[i];
+        if (!cell || cell.hasAttribute('colspan')) return;
+        cell.setAttribute('data-actions', '');
+        cell.querySelectorAll<HTMLElement>('button, a').forEach((el) => {
+          const hint = `${el.getAttribute('title') || ''} ${el.textContent || ''} ${el.querySelector('svg')?.getAttribute('class') || ''}`;
+          el.setAttribute('data-act', /delete|trash|remove/i.test(hint) ? 'delete' : /edit|pencil|pen-/i.test(hint) ? 'edit' : 'other');
+          if (el.hasAttribute('data-icon-only') || el.hasAttribute('data-act-icon')) return;
+          const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!text) return; // already an icon
+          const name = el.getAttribute('title') || text;
+          el.setAttribute('title', name);
+          if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', name);
+          if (el.querySelector(':scope > svg')) el.setAttribute('data-icon-only', '');
+          else el.setAttribute('data-act-icon', (ACTION_ICONS.find(([re]) => re.test(text)) || [null, 'open'])[1] as string);
+        });
+      });
+    });
+  });
+}
+
+/**
+ * Long text in any table cell is cut with "..." and the full text is shown as a tooltip.
+ * Only the text holders are tagged; status, buttons and form fields are left alone.
+ */
+const NO_CLIP = '[data-actions], button, a[data-act], input, select, textarea, .erp-status, .erp-status *';
+
+function clipText(root: Element) {
+  const marked: HTMLElement[] = [];
+  root.querySelectorAll<HTMLElement>('table tbody td:not([colspan]):not([data-actions])').forEach((td) => {
+    const holders = td.childElementCount === 0 ? [td] : Array.from(td.querySelectorAll<HTMLElement>('*')).filter((e) => e.childElementCount === 0 && !(e instanceof SVGElement));
+    holders.forEach((el) => {
+      if (el.closest(NO_CLIP) || (el.textContent || '').trim().length < 12) return;
+      // remember how the element was laid out: a second line (block) must stay on its own line
+      if (!el.hasAttribute('data-clip')) el.setAttribute('data-clip', el === td ? 'cell' : getComputedStyle(el).display === 'inline' ? 'inline' : 'block');
+      marked.push(el);
+    });
+  });
+  // measure after tagging, then add / remove the tooltip
+  marked.forEach((el) => {
+    const cut = el.scrollWidth > el.clientWidth + 1;
+    if (cut && (!el.title || el.hasAttribute('data-clip-title'))) {
+      el.title = (el.textContent || '').trim();
+      el.setAttribute('data-clip-title', '');
+    } else if (!cut && el.hasAttribute('data-clip-title')) {
+      el.removeAttribute('title');
+      el.removeAttribute('data-clip-title');
+    }
+  });
+}
+
 export function CompactStats({ target }: { target: string }) {
   useEffect(() => {
     const root = document.querySelector(target);
@@ -137,6 +213,8 @@ export function CompactStats({ target }: { target: string }) {
         scan(root);
         tidyFilters(root);
         trimIntros(root);
+        iconActions(root);
+        clipText(root);
       });
     };
     run();

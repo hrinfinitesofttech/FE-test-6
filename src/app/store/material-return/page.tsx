@@ -724,7 +724,7 @@ function MaterialReturnContent() {
                   className={`px-5 py-2.5 rounded-xl text-white font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 ${
                     isSubmitDisabled
                       ? 'bg-stone-400 cursor-not-allowed opacity-70'
-                      : 'bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] cursor-pointer'
+                      : 'bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 cursor-pointer'
                   }`}
                 >
                   {isSubmitting ? (
@@ -805,7 +805,7 @@ function MaterialReturnContent() {
               </button>
               <button
                 onClick={() => setSelectedVoucher(null)}
-                className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white text-xs font-bold cursor-pointer"
               >
                 Close
               </button>

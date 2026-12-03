@@ -387,14 +387,12 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     },
     {
       header: 'City',
-      className: 'hidden 2xl:table-cell',
       exportValue: (lead) => lead.city || '',
       cell: (lead) => <span className="text-slate-600">{lead.city || '—'}</span>,
     },
     {
       header: 'Source',
       accessorKey: 'source',
-      className: 'hidden 2xl:table-cell',
       cell: (lead) => <span className="text-slate-600 capitalize">{lead.source ? lead.source.replace(/_/g, ' ') : '—'}</span>,
     },
     {

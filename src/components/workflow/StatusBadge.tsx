@@ -57,8 +57,8 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       case 'dispatched':
         return {
           label: status === 'dispatched' ? 'DISPATCHED' : 'READY FOR DISPATCH',
-          bg: 'bg-[#CCFBF1] text-[#0F766E] border-[#99F6E4]',
-          dot: 'bg-[#0D9488]',
+          bg: 'bg-crm-brand-100 text-crm-brand-700 border-[#99F6E4]',
+          dot: 'bg-crm-brand-600',
         };
       case 'delayed':
       case 'rejected':
@@ -102,17 +102,24 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   };
 
   const config = getStatusConfig();
+  // tone comes from the colour the case above picked; the pill background itself is no longer drawn
+  const tone = /15803D/.test(config.bg)
+    ? 'ok'
+    : /B45309|C2410C/.test(config.bg)
+    ? 'wait'
+    : /0369A1|crm-brand/.test(config.bg)
+    ? 'info'
+    : /B91C1C|991B1B/.test(config.bg)
+    ? 'bad'
+    : /7E22CE/.test(config.bg)
+    ? 'check'
+    : 'neutral';
+  const label = config.label.toLowerCase().replace(/(^|[\s(/])(\S)/g, (_m, sp, c) => sp + c.toUpperCase());
 
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono border uppercase tracking-wider whitespace-nowrap shrink-0 select-none',
-        config.bg,
-        className
-      )}
-    >
-      <span className={cn('w-1.5 h-1.5 rounded-full flex-shrink-0', config.dot)} />
-      <span className="whitespace-nowrap">{config.label}</span>
+    <span data-tone={tone} className={cn('erp-status', className)}>
+      <span className="erp-status-dot" aria-hidden />
+      <span className="whitespace-nowrap">{label}</span>
     </span>
   );
 }

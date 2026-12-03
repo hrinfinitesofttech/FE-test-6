@@ -22,17 +22,21 @@ export function Breadcrumbs() {
     if (pathname === '/') return [] as { label: string; href?: string }[];
     const parts = pathname.split('/').filter(Boolean);
     // longest registry page whose href is a prefix of the path
-    let bestPage: { label: string; href: string; module: string } | null = null;
+    if (parts[0] === 'modules') {
+      const mod = PAGE_REGISTRY.find((m) => m.id === parts[1]);
+      return [{ label: mod?.name || 'Module' }];
+    }
+    let bestPage: { label: string; href: string; module: string; moduleId: string } | null = null;
     for (const m of PAGE_REGISTRY) {
       for (const pg of m.pages) {
         if ((pathname === pg.href || pathname.startsWith(pg.href + '/')) && (!bestPage || pg.href.length > bestPage.href.length)) {
-          bestPage = { label: pg.label, href: pg.href, module: m.name };
+          bestPage = { label: pg.label, href: pg.href, module: m.name, moduleId: m.id };
         }
       }
     }
     const out: { label: string; href?: string }[] = [];
     if (bestPage) {
-      out.push({ label: bestPage.module });
+      out.push({ label: bestPage.module, href: `/modules/${bestPage.moduleId}` });
       out.push({ label: bestPage.label, href: bestPage.href });
       const rest = pathname.slice(bestPage.href.length).split('/').filter(Boolean);
       rest.forEach((r) => out.push({ label: humanise(r) }));

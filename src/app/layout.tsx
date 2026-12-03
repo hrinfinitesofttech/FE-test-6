@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { ERPProvider } from '@/context/ERPContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { ClientThemeProvider } from '@/components/theme/ClientThemeProvider';
 import { AppShell } from '@/components/layout/AppShell';
-import { GlassThemeProvider, THEME_BOOT_SCRIPT } from '@/components/theme/GlassTheme';
+import { GlassThemeProvider } from '@/components/theme/GlassTheme';
+import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 
 
 export const metadata: Metadata = {
@@ -34,7 +34,6 @@ export default function RootLayout({
         />
       </head>
       <body className="h-full overflow-hidden crm-app font-sans">
-        <ClientThemeProvider clientThemeId="umaPremium">
           <GlassThemeProvider>
           <ERPProvider>
             <ToastProvider>
@@ -42,7 +41,6 @@ export default function RootLayout({
             </ToastProvider>
           </ERPProvider>
           </GlassThemeProvider>
-        </ClientThemeProvider>
       </body>
     </html>
   );

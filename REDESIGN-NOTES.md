@@ -168,3 +168,21 @@ Still table / dashboard style (they get the glass shell, dark mode, accents and 
 * KPI boxes are one small row (about 58 px instead of 130 px); dashboard greeting / date banner removed.
 * Slimmer app bar, sidebar items, list toolbar, table rows and pager.
 * Department quick shortcuts are small chips; large padded cards on older pages are reduced by CSS (see COMPACT DENSITY in globals.css).
+
+---
+
+## 14. Round 8 - single theme system (crmfe guide, adapted to Tailwind)
+
+* One source: `src/lib/theme.ts` (4 themes: Light, Dark, Glass Light, Glass Dark; 7 accents) + the "THEME TOKENS" block at the end of `globals.css`. The old theme engine (ClientThemeProvider, ThemeSwitcher, theme-tokens) was removed.
+* Ctrl/Cmd + Shift + L cycles themes. Glass themes have drifting corner orbs (off for reduced motion).
+* Floating full-height sidebar with the app bar beside it; list header shows the breadcrumb.
+* Every table: same font and size, accent header, accent-tinted sticky first / last columns.
+
+---
+
+## 15. Round 9 - type scale, icon actions, sidebar rail
+
+* Type scale from uma-erp-font-sizes.xlsx (title 20, card numbers 24, section 15, body 14, detail 13, labels 12, phone inputs 16).
+* Actions columns: icon buttons only (rule), compact width; edit accent, delete red; name in tooltip.
+* List add button is a + icon. Collapsed sidebar shows one icon per module.
+* Status is plain coloured text with a dot; sidebar count badges removed.

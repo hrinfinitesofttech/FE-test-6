@@ -49,7 +49,7 @@ function CustomerMasterListContent() {
       cell: (c) => (
         <button
           onClick={() => handleEdit(c)}
-          className="text-[color:var(--crm-brand-700)] hover:text-[#115E59] hover:underline font-bold font-mono text-xs cursor-pointer text-left"
+          className="text-[color:var(--crm-brand-700)] hover:text-crm-brand-800 hover:underline font-bold font-mono text-xs cursor-pointer text-left"
         >
           {c.customerCode || c.id}
         </button>

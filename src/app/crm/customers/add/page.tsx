@@ -413,7 +413,7 @@ function CreateCustomerMasterContent() {
             <select
               value={selectedLeadId}
               onChange={(e) => handleLeadSelect(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)] focus:ring-2 focus:ring-[#0F766E]/15 transition cursor-pointer"
+              className="w-full px-3.5 py-2.5 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)] focus:ring-2 focus:ring-crm-brand-700/15 transition cursor-pointer"
             >
               <option value="">-- Choose a Sales Lead to Auto-fill (or enter manually below) --</option>
               {leads.map((l) => (
@@ -789,7 +789,7 @@ function CreateCustomerMasterContent() {
                 <button
                   type="button"
                   onClick={handleCopyBillingToShipping}
-                  className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-[#115E59] flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-[color:var(--crm-border-default)] cursor-pointer"
+                  className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-crm-brand-800 flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-[color:var(--crm-border-default)] cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
                   <span>Same as Billing</span>
@@ -994,7 +994,7 @@ function CreateCustomerMasterContent() {
               <button
                 type="button"
                 onClick={handleAddAddress}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-lg transition"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-lg transition"
               >
                 Add Address
               </button>
@@ -1056,7 +1056,7 @@ function CreateCustomerMasterContent() {
               <button
                 type="button"
                 onClick={handleAddContact}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-lg transition"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-lg transition"
               >
                 Add Contact
               </button>

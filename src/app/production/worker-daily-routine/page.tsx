@@ -888,7 +888,7 @@ export default function WorkerDailyRoutinePage() {
             <button
               type="button"
               onClick={() => setShowAddWorkerModal(true)}
-              className="px-4 py-1.5 bg-[#0F766E] hover:bg-[#183442] active:bg-[#122733] text-white font-semibold rounded-xl text-xs transition shadow-2xs flex items-center gap-1 cursor-pointer"
+              className="px-4 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 active:bg-[#122733] text-white font-semibold rounded-xl text-xs transition shadow-2xs flex items-center gap-1 cursor-pointer"
             >
               Add worker
             </button>
@@ -1031,7 +1031,7 @@ export default function WorkerDailyRoutinePage() {
                 <button
                   type="button"
                   onClick={handleSaveAll}
-                  className="px-4 py-1.5 bg-[#0F766E] hover:bg-[#183442] active:bg-[#132a35] text-white font-bold rounded-xl text-xs shadow-2xs transition cursor-pointer"
+                  className="px-4 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 active:bg-[#132a35] text-white font-bold rounded-xl text-xs shadow-2xs transition cursor-pointer"
                 >
                   Save all
                 </button>
@@ -1052,7 +1052,7 @@ export default function WorkerDailyRoutinePage() {
                   placeholder="Search worker, trade or job no."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
+                  className="w-full pl-9 pr-8 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-crm-brand-700"
                 />
                 {searchTerm && (
                   <button
@@ -1067,7 +1067,7 @@ export default function WorkerDailyRoutinePage() {
               <select
                 value={tradeFilter}
                 onChange={(e) => setTradeFilter(e.target.value)}
-                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-[#0F766E] shrink-0 cursor-pointer"
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-crm-brand-700 shrink-0 cursor-pointer"
               >
                 <option value="all">All trades</option>
                 <option value="Fitter">Fitter / Fabricator</option>

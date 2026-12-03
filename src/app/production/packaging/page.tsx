@@ -1528,7 +1528,7 @@ function PackagingPageContent() {
                   <div className="flex items-center justify-center gap-3 mb-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-10 h-10 object-contain shrink-0" />
-                    <div className="text-2xl font-black tracking-wider text-[#0F766E]">UMA TECHNO FAB</div>
+                    <div className="text-2xl font-black tracking-wider text-crm-brand-700">UMA TECHNO FAB</div>
                   </div>
                   <div className="text-xs font-medium text-stone-600">
                     Manufacturers of Heavy Industrial Equipment, Pressure Vessels, Reaction Tanks &amp; Turnkey Projects

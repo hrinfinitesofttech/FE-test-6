@@ -284,7 +284,7 @@ function CustomerReceiptsContent() {
           </button>
           <button
             onClick={handleOpenNewModal}
-            className="flex items-center gap-2 bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+            className="flex items-center gap-2 bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Record Customer Receipt</span>
@@ -448,7 +448,7 @@ function CustomerReceiptsContent() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setSelectedReceipt(r)}
-                            className="p-1.5 hover:bg-[color:var(--crm-bg-app)] rounded-lg text-[color:var(--crm-brand-700)] hover:text-[#115E59] transition cursor-pointer"
+                            className="p-1.5 hover:bg-[color:var(--crm-bg-app)] rounded-lg text-[color:var(--crm-brand-700)] hover:text-crm-brand-800 transition cursor-pointer"
                             title="View Official Receipt Voucher"
                           >
                             <Eye className="w-4 h-4" />
@@ -621,7 +621,7 @@ function CustomerReceiptsContent() {
                       <button
                         type="button"
                         onClick={handleFillFullDue}
-                        className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-[#115E59] bg-white px-2.5 py-1 rounded-lg border border-amber-300 shadow-2xs hover:bg-amber-50 cursor-pointer flex items-center gap-1.5"
+                        className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-crm-brand-800 bg-white px-2.5 py-1 rounded-lg border border-amber-300 shadow-2xs hover:bg-amber-50 cursor-pointer flex items-center gap-1.5"
                       >
                         <Zap className="w-3.5 h-3.5 text-crm-brand-600" />
                         <span>Settle Full Balance (₹{invoiceStats.outstandingDue.toLocaleString('en-IN')})</span>
@@ -704,7 +704,7 @@ function CustomerReceiptsContent() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white font-bold shadow-xs active:scale-95 transition cursor-pointer flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white font-bold shadow-xs active:scale-95 transition cursor-pointer flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Save & Reconcile Receipt</span>
@@ -798,7 +798,7 @@ function CustomerReceiptsContent() {
               </button>
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white font-bold text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white font-bold text-xs cursor-pointer"
               >
                 Close
               </button>

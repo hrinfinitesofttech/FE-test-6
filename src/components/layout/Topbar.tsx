@@ -18,7 +18,6 @@ import {
   Sparkles,
   LogOut,
   User,
-  Plus,
   Compass,
   Cpu,
   Layers,
@@ -36,7 +35,6 @@ import {
 import { formatDateTime } from '../../lib/utils';
 import { AppearanceMenu } from './AppearanceMenu';
 import { AccountMenu } from './AccountMenu';
-import { Breadcrumbs } from './Breadcrumbs';
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -111,17 +109,20 @@ export function Topbar() {
       <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
           onClick={toggleMenu}
-          className="w-10 h-10 flex items-center justify-center rounded-xl bg-[color:var(--glass2)] border border-[color:var(--edge)] text-[color:var(--ink)] hover:bg-[color:var(--hover)] transition cursor-pointer flex-shrink-0"
+          className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl bg-[color:var(--glass2)] border border-[color:var(--edge)] text-[color:var(--ink)] hover:bg-[color:var(--hover)] transition cursor-pointer flex-shrink-0"
           aria-label="Toggle navigation"
           aria-expanded={!sidebarCollapsed}
         >
           <Menu className="w-5 h-5" />
         </button>
-        <Breadcrumbs />
+        <div className="hidden sm:block leading-tight min-w-0 mr-2">
+          <div className="text-[14px] font-bold text-[color:var(--ink)] truncate">UMA Techno Fab</div>
+          <div className="text-[11.5px] text-[color:var(--muted)] truncate">Current Company</div>
+        </div>
 
         <button
           onClick={() => setIsSearchOpen(true)}
-          className="flex items-center gap-2 px-3 min-h-[40px] w-10 sm:w-full max-w-[320px] ml-auto justify-center sm:justify-start bg-[color:var(--hover)] border border-[color:var(--line)] rounded-xl text-[14px] text-[color:var(--muted)] transition-colors text-left group cursor-pointer"
+          className="flex items-center gap-2 px-3 min-h-[40px] w-10 sm:w-full max-w-[360px] mx-auto justify-center sm:justify-start bg-[color:var(--hover)] border border-[color:var(--line)] rounded-xl text-[14px] text-[color:var(--muted)] transition-colors text-left group cursor-pointer"
           aria-label="Search anything"
         >
           <Search className="w-[18px] h-[18px] flex-shrink-0" />
@@ -134,10 +135,6 @@ export function Topbar() {
 
       {/* Right Controls: + New Lead + Notifications + User Avatar */}
       <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-        <Link href="/crm/enquiries/new" className="g-btn primary max-sm:!px-0 max-sm:w-11" title="Create a new enquiry">
-          <Plus className="w-4 h-4 flex-shrink-0" />
-          <span className="max-sm:sr-only">New Enquiry</span>
-        </Link>
 
         <AppearanceMenu />
 
@@ -154,9 +151,7 @@ export function Topbar() {
           >
             <Bell className="w-4 h-4 text-slate-600" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-0.5 bg-rose-600 text-white font-bold rounded-full text-[9px] flex items-center justify-center ring-2 ring-white">
-                {unreadCount}
-              </span>
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-600 rounded-full ring-2 ring-white" aria-label="Unread notifications" />
             )}
           </button>
 

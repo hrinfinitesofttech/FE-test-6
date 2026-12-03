@@ -267,7 +267,7 @@ function NewLeadForm() {
                     onChange={(e) => handleInputChange('companyName', e.target.value)}
                     onBlur={() => handleBlur('companyName')}
                     placeholder="e.g. Industrial Enterprises Ltd."
-                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.companyName && errors.companyName
                         ? 'border-rose-400 bg-rose-50/20'
                         : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'
@@ -295,7 +295,7 @@ function NewLeadForm() {
                     onChange={(e) => handleInputChange('contactPerson', e.target.value)}
                     onBlur={() => handleBlur('contactPerson')}
                     placeholder="e.g. Harish Trivedi"
-                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.contactPerson && errors.contactPerson
                         ? 'border-rose-400 bg-rose-50/20'
                         : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'
@@ -324,7 +324,7 @@ function NewLeadForm() {
                     onChange={(e) => handleInputChange('mobile', e.target.value)}
                     onBlur={() => handleBlur('mobile')}
                     placeholder="9825012345"
-                    className={`w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-r-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                    className={`w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-r-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.mobile && errors.mobile
                         ? 'border-rose-400 bg-rose-50/20'
                         : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'
@@ -357,7 +357,7 @@ function NewLeadForm() {
                     onChange={(e) => handleInputChange('email', e.target.value)}
                     onBlur={() => handleBlur('email')}
                     placeholder="name@company.com"
-                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                    className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.email && errors.email
                         ? 'border-rose-400 bg-rose-50/20'
                         : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'
@@ -386,7 +386,7 @@ function NewLeadForm() {
                   onChange={(e) => handleInputChange('address', e.target.value)}
                   onBlur={() => handleBlur('address')}
                   placeholder="e.g. Plot No. 42, GIDC Industrial Estate, Makarpura, Vadodara, Gujarat - 390010"
-                  className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 transition ${
+                  className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                     touched.address && errors.address
                       ? 'border-rose-400 bg-rose-50/20'
                       : 'border-[color:var(--crm-border-default)] focus:border-[color:var(--crm-brand-700)]'

@@ -119,7 +119,7 @@ export default function StockMatrixPage() {
         cell: (row) => (
           <Link
             href={row.itemRefId ? `/store/items/${encodeURIComponent(row.itemRefId)}/edit` : '/store/items'}
-            className="font-mono font-bold text-xs text-[#0F766E] hover:underline"
+            className="font-mono font-bold text-xs text-crm-brand-700 hover:underline"
           >
             {row.itemCode}
           </Link>

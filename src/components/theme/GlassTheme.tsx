@@ -1,60 +1,22 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_THEME, THEMES, THEME_ORDER, THEME_STORAGE_KEY, applyTheme, readStoredTheme, type AccentName, type StoredTheme, type ThemeName } from '@/lib/theme';
 
-export type ThemeMode = 'system' | 'light' | 'dark';
-export type AccentName = 'blue' | 'violet' | 'rose' | 'teal';
+export { readStoredTheme };
 
-export const ACCENTS: Record<AccentName, string> = {
-  blue: '#0B67C9',
-  violet: '#6D4AE0',
-  rose: '#C2306B',
-  teal: '#0F766E',
-};
-
-export const THEME_STORAGE_KEY = 'uma-theme';
-
-export interface StoredTheme {
-  mode: ThemeMode;
-  accent: AccentName;
-  sidebarCollapsed?: boolean;
-}
-
-const DEFAULTS: StoredTheme = { mode: 'system', accent: 'blue', sidebarCollapsed: false };
-
-export function readStoredTheme(): StoredTheme {
-  if (typeof window === 'undefined') return DEFAULTS;
-  try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (!raw) return DEFAULTS;
-    const p = JSON.parse(raw);
-    return {
-      mode: ['system', 'light', 'dark'].includes(p.mode) ? p.mode : DEFAULTS.mode,
-      accent: p.accent in ACCENTS ? p.accent : DEFAULTS.accent,
-      sidebarCollapsed: !!p.sidebarCollapsed,
-    };
-  } catch {
-    return DEFAULTS;
-  }
-}
-
-/** Inline script (runs before first paint) so the page never flashes the wrong theme. */
-export const THEME_BOOT_SCRIPT = `(function(){try{var t=JSON.parse(localStorage.getItem('${THEME_STORAGE_KEY}')||'{}');var A=${JSON.stringify(
-  ACCENTS
-)};var m=t.mode||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.classList.toggle('dark',d);r.setAttribute('data-mode',d?'dark':'light');r.style.setProperty('--acc',A[t.accent]||A.blue);}catch(e){}})();`;
-
-interface GlassThemeCtx {
-  mode: ThemeMode;
+interface ThemeCtx {
+  theme: ThemeName;
   accent: AccentName;
   isDark: boolean;
-  setMode: (m: ThemeMode) => void;
+  isGlass: boolean;
+  setTheme: (t: ThemeName) => void;
   setAccent: (a: AccentName) => void;
   toggleDark: () => void;
-  sidebarCollapsedSaved: boolean;
   saveSidebarCollapsed: (v: boolean) => void;
 }
 
-const Ctx = createContext<GlassThemeCtx | null>(null);
+const Ctx = createContext<ThemeCtx | null>(null);
 
 export function useGlassTheme() {
   const c = useContext(Ctx);
@@ -62,61 +24,85 @@ export function useGlassTheme() {
   return c;
 }
 
-export function GlassThemeProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<StoredTheme>(DEFAULTS);
-  const [systemDark, setSystemDark] = useState(false);
+const save = (v: StoredTheme) => {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(v));
+  } catch {
+    /* storage unavailable */
+  }
+};
 
-  // load the saved choice after mount (the boot script has already painted the right theme)
+/** Light <-> dark of the same family (glass stays glass). */
+const flip = (t: ThemeName): ThemeName => {
+  const { dark, glass } = THEMES[t];
+  return THEME_ORDER.find((n) => THEMES[n].glass === glass && THEMES[n].dark !== dark) || t;
+};
+
+export function GlassThemeProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<StoredTheme>(DEFAULT_THEME);
+  const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     setState(readStoredTheme());
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    setSystemDark(mq.matches);
-    const on = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    setLoaded(true);
   }, []);
-
-  const isDark = state.mode === 'dark' || (state.mode === 'system' && systemDark);
 
   useEffect(() => {
-    const r = document.documentElement;
-    r.classList.toggle('dark', isDark);
-    r.setAttribute('data-mode', isDark ? 'dark' : 'light');
-    r.style.setProperty('--acc', ACCENTS[state.accent]);
-  }, [isDark, state.accent]);
+    if (loaded) applyTheme(state.theme, state.accent);
+  }, [loaded, state.theme, state.accent]);
 
-  const persist = useCallback((next: StoredTheme) => {
+  // read, save, then set: no side effects inside a state updater (React may run updaters twice)
+  const update = useCallback((patch: (cur: StoredTheme) => Partial<StoredTheme>) => {
+    const cur = readStoredTheme();
+    const next = { ...cur, ...patch(cur) };
+    save(next);
     setState(next);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* storage unavailable */
-    }
   }, []);
 
-  // stable identity (used in effect dependency lists) and a no-op when nothing changes
+  // Ctrl / Cmd + Shift + L cycles through the four themes
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        update((c) => ({ theme: THEME_ORDER[(THEME_ORDER.indexOf(c.theme) + 1) % THEME_ORDER.length] }));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [update]);
+
   const saveSidebarCollapsed = useCallback(
     (v: boolean) => {
-      const cur = readStoredTheme();
-      if (!!cur.sidebarCollapsed === v) return;
-      persist({ ...cur, sidebarCollapsed: v });
+      if (readStoredTheme().sidebarCollapsed !== v) update(() => ({ sidebarCollapsed: v }));
     },
-    [persist]
+    [update]
   );
 
-  const value = useMemo<GlassThemeCtx>(
+  const value = useMemo<ThemeCtx>(
     () => ({
-      mode: state.mode,
+      theme: state.theme,
       accent: state.accent,
-      isDark,
-      setMode: (mode) => persist({ ...state, mode }),
-      setAccent: (accent) => persist({ ...state, accent }),
-      toggleDark: () => persist({ ...state, mode: isDark ? 'light' : 'dark' }),
-      sidebarCollapsedSaved: !!state.sidebarCollapsed,
+      isDark: THEMES[state.theme].dark,
+      isGlass: THEMES[state.theme].glass,
+      setTheme: (theme) => update(() => ({ theme })),
+      setAccent: (accent) => update(() => ({ accent })),
+      toggleDark: () => update((c) => ({ theme: flip(c.theme) })),
       saveSidebarCollapsed,
     }),
-    [state, isDark, persist, saveSidebarCollapsed]
+    [state, update, saveSidebarCollapsed]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/** Four soft colour orbs drifting around the screen corners (only visible in the glass themes). */
+export function GlassAmbientBackground() {
+  return (
+    <div className="glass-ambient" aria-hidden>
+      <span />
+      <span />
+      <span />
+      <span />
+    </div>
+  );
 }

@@ -176,7 +176,7 @@ export default function TraceabilitySuitePage() {
             <select
               value={selectedJobId}
               onChange={(e) => setSelectedJobId(e.target.value)}
-              className="bg-transparent text-xs font-bold text-[#0F766E] outline-none cursor-pointer max-w-[200px]"
+              className="bg-transparent text-xs font-bold text-crm-brand-700 outline-none cursor-pointer max-w-[200px]"
             >
               {availableJobIds.length === 0 ? (
                 <option value="">No jobs available</option>
@@ -222,7 +222,7 @@ export default function TraceabilitySuitePage() {
           <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] p-5 shadow-xs grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 text-xs">
             <div>
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Job Number</span>
-              <strong className="font-mono text-sm text-[#0F766E]">{currentJob.header?.jobNumber}</strong>
+              <strong className="font-mono text-sm text-crm-brand-700">{currentJob.header?.jobNumber}</strong>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 font-bold uppercase block">Equipment / Product</span>

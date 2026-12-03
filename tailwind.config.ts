@@ -1,8 +1,10 @@
 import type { Config } from "tailwindcss";
 
+// Every brand utility (bg-crm-brand-700, text-teal-700, bg-blue-600/20 ...) follows the chosen accent.
+const shade = (n: number | string) => `color-mix(in srgb, var(--crm-brand-${n}) calc(<alpha-value> * 100%), transparent)`;
 const BRAND = {
-  50: "#F0FDFA", 100: "#CCFBF1", 200: "#99F6E4", 300: "#5EEAD4", 400: "#2DD4BF",
-  500: "#14B8A6", 600: "#0D9488", 700: "#0F766E", 800: "#115E59", 900: "#134E4A", 950: "#042F2E",
+  50: shade(50), 100: shade(100), 200: shade(200), 300: shade(300), 400: shade(400),
+  500: shade(500), 600: shade(600), 700: shade(700), 800: shade(800), 900: shade(900), 950: shade(900),
 };
 
 const config: Config = {
@@ -17,16 +19,16 @@ const config: Config = {
       colors: {
         crm: {
           brand: {
-            50: "var(--crm-brand-50)",
-            100: "var(--crm-brand-100)",
-            200: "var(--crm-brand-200)",
-            300: "var(--crm-brand-300)",
-            400: "var(--crm-brand-400)",
-            500: "var(--crm-brand-500)",
-            600: "var(--crm-brand-600)",
-            700: "var(--crm-brand-700)",
-            800: "var(--crm-brand-800)",
-            900: "var(--crm-brand-900)",
+            50: shade(50),
+            100: shade(100),
+            200: shade(200),
+            300: shade(300),
+            400: shade(400),
+            500: shade(500),
+            600: shade(600),
+            700: shade(700),
+            800: shade(800),
+            900: shade(900),
           },
           bg: {
             app: "var(--crm-bg-app)",

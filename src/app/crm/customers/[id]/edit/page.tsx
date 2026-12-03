@@ -704,7 +704,7 @@ export default function EditCustomerMasterPage() {
                 <button
                   type="button"
                   onClick={handleCopyBillingToShipping}
-                  className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-[#115E59] flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-[color:var(--crm-border-default)] cursor-pointer"
+                  className="text-[11px] font-bold text-[color:var(--crm-brand-700)] hover:text-crm-brand-800 flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-[color:var(--crm-border-default)] cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
                   <span>Same as Billing</span>
@@ -909,7 +909,7 @@ export default function EditCustomerMasterPage() {
               <button
                 type="button"
                 onClick={handleAddAddress}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-lg transition"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-lg transition"
               >
                 Add Address
               </button>
@@ -971,7 +971,7 @@ export default function EditCustomerMasterPage() {
               <button
                 type="button"
                 onClick={handleAddContact}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white rounded-lg transition"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white rounded-lg transition"
               >
                 Add Contact
               </button>

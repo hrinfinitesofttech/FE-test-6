@@ -11,11 +11,18 @@ import { PageLoader } from './PageLoader';
 import { DataPreloader } from './DataPreloader';
 import { CompactStats } from './CompactStats';
 import { useERP } from '../../context/ERPContext';
-import { canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath } from '@/lib/pageRegistry';
+import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath } from '@/lib/pageRegistry';
 import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
-import { useGlassTheme, readStoredTheme } from '../theme/GlassTheme';
+import { useGlassTheme, readStoredTheme, GlassAmbientBackground } from '../theme/GlassTheme';
+import { Breadcrumbs } from './Breadcrumbs';
+import { Tooltips } from './Tooltips';
 
 function isRouteAllowed(pathname: string, currentUser: any): boolean {
+  if (pathname?.startsWith('/modules/')) {
+    const mod = PAGE_REGISTRY.find((m) => m.id === pathname.split('/')[2]);
+    return !mod || mod.pages.some((p) => isRouteAllowed(p.href, currentUser));
+  }
+
   if (!pathname || pathname === '/login' || pathname === '/forgot-password') {
     return true;
   }
@@ -175,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { currentUser, isAuthenticated, isAuthReady, sidebarMobileOpen, setSidebarMobileOpen, isRouteDataLoading, sidebarCollapsed, setSidebarCollapsed, dataPreload, retryDataPreload, skipDataPreload } = useERP();
   const { saveSidebarCollapsed } = useGlassTheme();
-  const collapseInit = useRef(false);
+  const [sidebarRestored, setSidebarRestored] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
 
   // Publish the page content area's box as CSS variables so that form / detail "modals" can be
@@ -207,12 +214,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setIsMounted(true);
     // restore the saved sidebar state (stored together with the theme settings)
     setSidebarCollapsed(!!readStoredTheme().sidebarCollapsed);
-    collapseInit.current = true;
+    setSidebarRestored(true);
   }, [setSidebarCollapsed]);
 
   useEffect(() => {
-    if (collapseInit.current) saveSidebarCollapsed(sidebarCollapsed);
-  }, [sidebarCollapsed, saveSidebarCollapsed]);
+    if (sidebarRestored) saveSidebarCollapsed(sidebarCollapsed);
+  }, [sidebarRestored, sidebarCollapsed, saveSidebarCollapsed]);
 
   // Close mobile sidebar drawer automatically on route navigation
   useEffect(() => {
@@ -267,7 +274,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const primaryHref = getPrimaryHref(currentUser);
 
   return (
-    <div className="h-screen w-screen overflow-hidden text-[color:var(--ink)] font-sans antialiased p-2 sm:p-2.5 flex flex-col gap-2.5">
+    <div className="h-screen w-screen overflow-hidden text-[color:var(--ink)] font-sans antialiased p-2 sm:p-2.5 flex gap-2.5">
+      <GlassAmbientBackground />
+      <Tooltips />
+
       {/* Mobile backdrop (< 1024px) */}
       {sidebarMobileOpen && (
         <div
@@ -277,18 +287,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {/* Floating app bar */}
-      <Topbar />
+      {/* Floating sidebar, full height */}
+      <Sidebar />
 
-      <div className="flex-1 min-h-0 flex gap-2.5">
-        {/* Floating sidebar */}
-        <Sidebar />
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5">
+        {/* Floating app bar */}
+        <Topbar />
 
         {/* Workspace */}
         <main
           ref={mainRef}
           className="glass-flat glass-content flex-1 min-w-0 min-h-0 overflow-y-auto p-2.5 md:px-3.5 md:py-3 scrollbar-thin"
         >
+          <div className="erp-crumbrow pb-2">
+            <Breadcrumbs />
+          </div>
           {allowed ? (
             <>
               {isRouteDataLoading && <PageLoader />}

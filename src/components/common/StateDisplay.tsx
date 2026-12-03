@@ -170,7 +170,7 @@ export function ErrorState({
           <button
             onClick={handleRetry}
             disabled={retrying}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-[#115E59] text-white text-xs font-bold transition shadow-xs cursor-pointer min-h-[40px] disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[color:var(--crm-brand-700)] hover:bg-crm-brand-800 text-white text-xs font-bold transition shadow-xs cursor-pointer min-h-[40px] disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${retrying ? 'animate-spin' : ''}`} />
             <span>{retrying ? 'Retrying...' : 'Retry Now'}</span>

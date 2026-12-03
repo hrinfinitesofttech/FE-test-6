@@ -44,7 +44,7 @@ export function CompanyLogo({
         />
         {showTagline && (
           <div className="leading-tight truncate">
-            <span className="font-extrabold text-[#0F766E] tracking-wide text-xs block">
+            <span className="font-extrabold text-crm-brand-700 tracking-wide text-xs block">
               UMA TECHNO FAB
             </span>
             <span className="text-[10px] text-[#F37A20] font-semibold tracking-tight block">

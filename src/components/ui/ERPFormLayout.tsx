@@ -230,7 +230,7 @@ export function ERPCheckbox({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="w-4 h-4 rounded text-[color:var(--crm-brand-600)] focus:ring-[#0D9488]/30 border-[#CBD5E1] accent-[color:var(--crm-brand-600)] cursor-pointer"
+        className="w-4 h-4 rounded text-[color:var(--crm-brand-600)] focus:ring-crm-brand-600/30 border-[#CBD5E1] accent-[color:var(--crm-brand-600)] cursor-pointer"
       />
       <span>{label}</span>
     </label>
