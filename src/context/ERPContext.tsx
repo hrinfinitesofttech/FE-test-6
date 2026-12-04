@@ -5062,6 +5062,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   // PRELOAD: right after sign-in (and after a browser refresh) fetch every module in parallel,
   // so that whichever page is opened next already has its data.
   // ---------------------------------------------------------------------------
+  // Resolves once the opened page's own data is in (or after 20 s), so background loading never delays it.
+  const routeBusyRef = useRef<Promise<void> | null>(null);
+  const routeSettled = useCallback(() => {
+    const busy = routeBusyRef.current;
+    return busy ? Promise.race([busy, new Promise<void>((r) => setTimeout(r, 20000))]) : Promise.resolve();
+  }, []);
   const preloadRunners = useRef<Record<string, () => Promise<any>>>({});
   preloadRunners.current = {
     company: () => syncBootstrap(),
@@ -5092,28 +5098,33 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       invalidateApiCache();
     }
 
-    const jobs = names.map((name) =>
-      Promise.resolve(preloadRunners.current[name]())
-        .catch(() => {})
-        .then(() => {
-          if (name !== 'company' && !loadedModulesRef.current.has(name)) {
-            loadedModulesRef.current.add(name);
-            if (!cancelled) setLoadedModuleKeys(Array.from(loadedModulesRef.current));
-          }
-          if (!cancelled) setDataPreload((p) => (p.done.includes(name) ? p : { ...p, done: [...p.done, name] }));
-        })
-    );
-
-    // never keep the user waiting for ever: after 15 s open the ERP and let the rest arrive in the background
+    // The ERP opens as soon as the company / user basics are in. The other modules are then fetched ONE AT A TIME,
+    // after the opened page has its own data: the live server answers one request at a time, so fetching every
+    // module at once made the page the user is looking at wait behind all of them.
+    const finish = (name: string) => {
+      if (name !== 'company' && !loadedModulesRef.current.has(name)) {
+        loadedModulesRef.current.add(name);
+        if (!cancelled) setLoadedModuleKeys(Array.from(loadedModulesRef.current));
+      }
+      if (!cancelled) setDataPreload((p) => (p.done.includes(name) ? p : { ...p, done: [...p.done, name] }));
+    };
     const cap = setTimeout(() => {
       if (!cancelled) setDataPreload((p) => (p.failed ? p : { ...p, ready: true }));
-    }, 15000);
-
-    Promise.allSettled(jobs).then(() => {
+    }, 6000);
+    Promise.resolve(preloadRunners.current.company()).catch(() => {}).then(async () => {
+      finish('company');
       if (cancelled) return;
       clearTimeout(cap);
-      const failed = getApiFailureCount() - failuresBefore >= 5;
+      const failed = getApiFailureCount() - failuresBefore >= 3;
       setDataPreload((p) => ({ ...p, ready: p.ready || !failed, failed: failed && !p.ready }));
+      if (failed) return;
+      await routeSettled();                 // the opened page first
+      for (const name of names.filter((n) => n !== 'company')) {
+        if (cancelled) return;
+        await Promise.resolve(preloadRunners.current[name]()).catch(() => {});
+        finish(name);
+        await routeSettled();               // a page opened meanwhile goes first again
+      }
     });
 
     return () => {
@@ -5124,6 +5135,28 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const retryDataPreload = useCallback(() => setPreloadAttempt((n) => n + 1), []);
   const skipDataPreload = useCallback(() => setDataPreload((p) => ({ ...p, ready: true, failed: false })), []);
+
+  // A list shown from the browser's stored copy has been refreshed from the server: re-read the modules that are on
+  // screen so the new / changed records appear without a page reload.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const runners: Record<string, (force: boolean) => Promise<any>> = {
+      crm: syncCRM, projects: syncProjects, designer: syncDesigner, purchase: syncPurchase, store: syncStore,
+      production: syncProduction, maintenance: syncMaintenance, hr: syncHR, accounting: syncAccounting,
+      integration: syncIntegration,
+    };
+    const onRefreshed = () => {
+      lastSyncTimes.current['bootstrap'] = 0;
+      syncBootstrap().catch(() => {});
+      loadedModulesRef.current.forEach((k) => {
+        if (!runners[k]) return;
+        lastSyncTimes.current[k] = 0;
+        runners[k](false).catch(() => {});
+      });
+    };
+    window.addEventListener('uma-api-refreshed', onRefreshed);
+    return () => window.removeEventListener('uma-api-refreshed', onRefreshed);
+  }, [syncBootstrap, syncCRM, syncProjects, syncDesigner, syncPurchase, syncStore, syncProduction, syncMaintenance, syncHR, syncAccounting, syncIntegration]);
 
   // Initial Mount: FAST BOOTSTRAP ONLY (Only core session and masters)
   useEffect(() => {
@@ -5164,6 +5197,47 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  // Someone saved something (this user in another tab, or another user): the server's change number moves on.
+  // Every 20 s the screens ask for that tiny number and, only when it changed, reload the open page's lists
+  // (the server keeps ready answers, so this is quick). Other modules reload when they are next opened.
+  const routeKeysRef = useRef<string[]>([]);
+  const lastChangeRef = useRef<string>('');
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAuthenticated) return;
+    const runners: Record<string, (force: boolean) => Promise<any>> = {
+      crm: syncCRM, projects: syncProjects, designer: syncDesigner, purchase: syncPurchase, store: syncStore,
+      production: syncProduction, maintenance: syncMaintenance, hr: syncHR, accounting: syncAccounting,
+      integration: syncIntegration,
+    };
+    let busy = false;
+    const check = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const res: any = await request('/data-changes/', { method: 'GET' }, true);
+        const now = String(res?.changed ?? '');
+        if (now && lastChangeRef.current && now !== lastChangeRef.current) {
+          invalidateApiCache();
+          lastSyncTimes.current = {};
+          await Promise.allSettled(routeKeysRef.current.filter((k) => runners[k]).map((k) => runners[k](true)));
+        }
+        if (now) lastChangeRef.current = now;
+      } catch (_) {
+        /* server busy / offline: try again next time */
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = setInterval(check, 20000);
+    const onVisible = () => { if (!document.hidden) check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    check();
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [isAuthenticated, syncCRM, syncProjects, syncDesigner, syncPurchase, syncStore, syncProduction, syncMaintenance, syncHR, syncAccounting, syncIntegration]);
+
   // Route-Aware On-Demand Module Fetching (60s cache window avoids refetching on every tab switch).
   // The first time a module is needed in a session the page shows a loader until its data has arrived.
   useEffect(() => {
@@ -5193,6 +5267,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    routeKeysRef.current = keys;
     const runners: Record<string, (force: boolean) => Promise<any>> = {
       crm: syncCRM, projects: syncProjects, designer: syncDesigner, purchase: syncPurchase, store: syncStore,
       production: syncProduction, maintenance: syncMaintenance, hr: syncHR, accounting: syncAccounting,
@@ -5223,8 +5298,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const safety = setTimeout(() => {
       if (!cancelled) setRouteModuleLoading(false);
     }, 15000);
-    Promise.allSettled(blocking.map((k) => perKey[keys.indexOf(k)])).finally(() => {
+    const busy = Promise.allSettled(blocking.map((k) => perKey[keys.indexOf(k)])).then(() => undefined);
+    routeBusyRef.current = busy;
+    busy.finally(() => {
       clearTimeout(safety);
+      if (routeBusyRef.current === busy) routeBusyRef.current = null;
       if (!cancelled) setRouteModuleLoading(false);
     });
     return () => {
@@ -5240,127 +5318,72 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!projectJobs || projectJobs.length === 0) return;
 
-    projectJobs.forEach((prj) => {
-      // Find all planning stages for this project
-      const prjStages = projectPlanningStages.filter(
-        (s) => s.projectId === prj.id || s.jobNumber === prj.jobNumber
-      );
+    // One pass over all projects and ONE state update per list. (One update and one localStorage write per project
+    // froze the browser for minutes once there were hundreds of projects.)
+    const indexStages = (field: (s: any) => unknown) => {
+      const m = new Map<unknown, number[]>();
+      projectPlanningStages.forEach((s, i) => {
+        const v = field(s);
+        if (!v) return;
+        const list = m.get(v);
+        if (list) list.push(i); else m.set(v, [i]);
+      });
+      return m;
+    };
+    const byProjectId = indexStages((s) => s.projectId);
+    const byJobNumber = indexStages((s) => s.jobNumber);
+    const byProjectNumber = indexStages((s) => s.projectNumber);
+    const stagesFor = (pairs: Array<[Map<unknown, number[]>, unknown]>) => {
+      const found = new Set<number>();
+      pairs.forEach(([m, v]) => { if (v) m.get(v)?.forEach((i) => found.add(i)); });
+      return Array.from(found).sort((x, y) => x - y).map((i) => projectPlanningStages[i]);
+    };
 
-      // 1. SYNC WITH ENGINEERING & DESIGN MODULE (designJobs)
+    // projectId / jobNumber / projectNumber -> position of the project (first project wins)
+    const prjById = new Map<unknown, number>();
+    const prjByJob = new Map<unknown, number>();
+    const taskPrj = new Map<string, number>();
+    projectJobs.forEach((prj, i) => {
+      if (prj.id && !prjById.has(prj.id)) prjById.set(prj.id, i);
+      if (prj.jobNumber && !prjByJob.has(prj.jobNumber)) prjByJob.set(prj.jobNumber, i);
+      [`i:${prj.id}`, `i:${prj.projectNumber}`, `n:${prj.projectNumber}`, `n:${prj.id}`, `j:${prj.jobNumber}`, `j:${prj.id}`]
+        .forEach((k) => { if (!k.endsWith(':undefined') && !k.endsWith(':')) taskPrj.set(k, i); });
+    });
+
+    const designByPrj = new Map<number, { names: string; status: DesignJobStatus; stage?: ProjectPlanningStage }>();
+    const prodByPrj = new Map<number, string>();
+    const newStages: ProjectPlanningStage[] = [];
+    const stageTasks: ProjectTask[][] = [];
+
+    projectJobs.forEach((prj, i) => {
+      const prjStages = stagesFor([[byProjectId, prj.id], [byJobNumber, prj.jobNumber]]);
       const designStage = prjStages.find(
         (s) =>
           s.responsibleDepartment?.toLowerCase().includes('design') ||
           s.stageName?.toLowerCase().includes('design') ||
           s.stageName?.toLowerCase().includes('cad')
       );
-
-      const assignedDesignerNames =
-        designStage?.assignedEmployees && designStage.assignedEmployees.length > 0
+      designByPrj.set(i, {
+        stage: designStage,
+        names: designStage?.assignedEmployees && designStage.assignedEmployees.length > 0
           ? designStage.assignedEmployees.map((a) => a.name).join(', ')
-          : designStage?.responsibleEmployee || '';
-
-      const designStatus: DesignJobStatus =
-        designStage?.status === 'completed'
-          ? 'approved'
-          : designStage?.status === 'in_progress'
-          ? 'in_progress'
-          : 'assigned';
-
-      // 1. SYNC WITH ENGINEERING & DESIGN MODULE (designJobs)
-      // Only update if a design job was explicitly created by the user
-      setDesignJobs((prev) => {
-        const existingIdx = prev.findIndex(
-          (j) => j.projectId === prj.id || j.jobNumber === prj.jobNumber
-        );
-
-        if (existingIdx >= 0) {
-          const existing = prev[existingIdx];
-          if (
-            existing.assignedDesigner !== assignedDesignerNames ||
-            existing.status !== designStatus ||
-            existing.requiredDate !== (designStage?.plannedEnd || prj.deliveryDate)
-          ) {
-            const updated = [...prev];
-            updated[existingIdx] = {
-              ...existing,
-              assignedDesigner: assignedDesignerNames,
-              status: designStatus,
-              requiredDate: designStage?.plannedEnd || prj.deliveryDate,
-              remarks: designStage?.remarks || existing.remarks,
-            };
-            return updated;
-          }
-        }
-        return prev;
+          : designStage?.responsibleEmployee || '',
+        status: designStage?.status === 'completed' ? 'approved' : designStage?.status === 'in_progress' ? 'in_progress' : 'assigned',
       });
-
-      // 2. SYNC WITH PRODUCTION MODULE (manufacturingJobs)
-      // Only update if a manufacturing job was explicitly created by the user
       const prodStage = prjStages.find(
         (s) =>
           s.responsibleDepartment?.toLowerCase().includes('production') ||
           s.stageName?.toLowerCase().includes('fabrication')
       );
+      prodByPrj.set(i, prodStage?.assignedEmployees && prodStage.assignedEmployees.length > 0
+        ? prodStage.assignedEmployees.map((a) => a.name).join(', ')
+        : prodStage?.responsibleEmployee || prj.projectManager || '');
 
-      const prodSupervisor =
-        prodStage?.assignedEmployees && prodStage.assignedEmployees.length > 0
-          ? prodStage.assignedEmployees.map((a) => a.name).join(', ')
-          : prodStage?.responsibleEmployee || prj.projectManager || '';
-
-      setManufacturingJobs((prev) => {
-        const existingIdx = prev.findIndex(
-          (j) => j.projectId === prj.id || j.jobNumber === prj.jobNumber
-        );
-
-        if (existingIdx >= 0) {
-          const existing = prev[existingIdx];
-          if (
-            existing.productionManager !== prodSupervisor ||
-            existing.productionProgress !== prj.progressPercent
-          ) {
-            const updated = [...prev];
-            updated[existingIdx] = {
-              ...existing,
-              productionManager: prodSupervisor,
-              productionProgress: prj.progressPercent,
-              status: prj.progressPercent >= 100 ? 'Completed' : prj.progressPercent > 50 ? 'In Production' : 'Planning',
-            };
-            return updated;
-          }
-        }
-        return prev;
-      });
-
-      // 3. WORK ORDERS - Only update if existing, never auto-create
-      setWorkOrders((prev) => {
-        const existingIdx = prev.findIndex((w) => w.projectId === prj.id || w.jobNumber === prj.jobNumber);
-        if (existingIdx >= 0) {
-          const existing = prev[existingIdx];
-          const newStatus = prj.progressPercent >= 100 ? 'Completed' : existing.status;
-          if (existing.status !== newStatus) {
-            const updated = [...prev];
-            updated[existingIdx] = { ...existing, status: newStatus };
-            return updated;
-          }
-        }
-        return prev;
-      });
-
-      // 4. PRODUCTION PLANS - Only update if existing, never auto-create
-      setProductionPlans((prev) => {
-        return prev;
-      });
-
-      // 7. SYNC WITH PROJECT TASKS (Auto-generate and sync planning stages into Tasks)
-      const isStageForPrj = (s: ProjectPlanningStage) =>
-        s.projectId === prj.id ||
-        s.projectId === prj.projectNumber ||
-        (s.jobNumber && (s.jobNumber === prj.jobNumber || s.jobNumber === prj.id)) ||
-        ((s as any).projectNumber && ((s as any).projectNumber === prj.projectNumber || (s as any).projectNumber === prj.id));
-
-      const existingPrjStages = projectPlanningStages.filter(isStageForPrj);
-      let currentStages = existingPrjStages;
-      if (!currentStages || currentStages.length === 0) {
+      let currentStages = stagesFor([
+        [byProjectId, prj.id], [byProjectId, prj.projectNumber], [byJobNumber, prj.jobNumber], [byJobNumber, prj.id],
+        [byProjectNumber, prj.projectNumber], [byProjectNumber, prj.id],
+      ]);
+      if (currentStages.length === 0) {
         const isPlanningSaved =
           prj.isPlanningSaved ||
           (prj as any).is_planning_saved ||
@@ -5369,39 +5392,83 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
             localStorage.getItem(`UMA_ERP_planning_saved_${prj.projectNumber}`) === 'true' ||
             (prj.jobNumber && localStorage.getItem(`UMA_ERP_planning_saved_${prj.jobNumber}`) === 'true')
           ));
-
         if (!isPlanningSaved && !isProjectsLoading) {
           currentStages = create16PlanningStagesForProject(prj);
-          setProjectPlanningStages((prev) => {
-            const alreadyExists = prev.some(isStageForPrj);
-            if (alreadyExists) return deduplicatePlanningStages(prev);
-            const updated = deduplicatePlanningStages([...prev, ...currentStages]);
-            if (typeof window !== 'undefined') {
-              try { localStorage.setItem('UMA_ERP_projectPlanningStages', JSON.stringify(updated)); } catch (_) {}
-            }
-            return updated;
-          });
+          newStages.push(...currentStages);
         }
       }
+      stageTasks[i] = convertPlanningStagesToTasks(currentStages, prj);
+    });
 
-      setProjectTasks((prevTasks) => {
-        const isThisPrj = (t: ProjectTask) =>
-          t.projectId === prj.id ||
-          t.projectId === prj.projectNumber ||
-          (t.projectNumber && (t.projectNumber === prj.projectNumber || t.projectNumber === prj.id)) ||
-          (t.jobNumber && (t.jobNumber === prj.jobNumber || t.jobNumber === prj.id));
-
-        const stageTasks = convertPlanningStagesToTasks(currentStages, prj);
-        const otherTasks = prevTasks.filter((t) => !isThisPrj(t));
-        const manualTasks = prevTasks.filter(
-          (t) => isThisPrj(t) &&
-                 !t.id.toLowerCase().startsWith('tsk-stg-') &&
-                 !t.id.toLowerCase().startsWith('tsk-stage-')
-        );
-        const merged = [...otherTasks, ...stageTasks, ...manualTasks];
-        try { localStorage.setItem('UMA_ERP_projectTasks', JSON.stringify(merged)); } catch (_) {}
-        return merged;
+    // first record of each project is the one kept in step (as before)
+    const syncFirstPerProject = <T extends { projectId?: string; jobNumber?: string }>(prev: T[], change: (row: T, prjIndex: number) => T | null) => {
+      const done = new Set<number>();
+      let out: T[] | null = null;
+      prev.forEach((row, rowIndex) => {
+        const a = prjById.get(row.projectId);
+        const b = prjByJob.get(row.jobNumber);
+        [a, b].forEach((pi) => {
+          if (pi === undefined || done.has(pi)) return;
+          done.add(pi);
+          const next = change(out ? out[rowIndex] : row, pi);
+          if (next) { if (!out) out = [...prev]; out[rowIndex] = next; }
+        });
       });
+      return out || prev;
+    };
+
+    // 1. ENGINEERING & DESIGN: only update a design job the user created
+    setDesignJobs((prev) => syncFirstPerProject(prev, (existing, pi) => {
+      const prj = projectJobs[pi];
+      const d = designByPrj.get(pi)!;
+      const requiredDate = d.stage?.plannedEnd || prj.deliveryDate;
+      if (existing.assignedDesigner === d.names && existing.status === d.status && existing.requiredDate === requiredDate) return null;
+      return { ...existing, assignedDesigner: d.names, status: d.status, requiredDate, remarks: d.stage?.remarks || existing.remarks };
+    }));
+
+    // 2. PRODUCTION: only update an existing manufacturing job
+    setManufacturingJobs((prev) => syncFirstPerProject(prev, (existing, pi) => {
+      const prj = projectJobs[pi];
+      const supervisor = prodByPrj.get(pi) || '';
+      if (existing.productionManager === supervisor && existing.productionProgress === prj.progressPercent) return null;
+      return {
+        ...existing, productionManager: supervisor, productionProgress: prj.progressPercent,
+        status: prj.progressPercent >= 100 ? 'Completed' : prj.progressPercent > 50 ? 'In Production' : 'Planning',
+      };
+    }));
+
+    // 3. WORK ORDERS: only update existing ones
+    setWorkOrders((prev) => syncFirstPerProject(prev, (existing, pi) =>
+      projectJobs[pi].progressPercent >= 100 && existing.status !== 'Completed' ? { ...existing, status: 'Completed' } : null));
+
+    // 4. Planning stages for projects that have none yet
+    if (newStages.length > 0) {
+      setProjectPlanningStages((prev) => {
+        const updated = deduplicatePlanningStages([...prev, ...newStages]);
+        if (updated.length === prev.length) return prev;
+        if (typeof window !== 'undefined' && updated.length <= 2000) {
+          try { localStorage.setItem('UMA_ERP_projectPlanningStages', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+    }
+
+    // 5. PROJECT TASKS made from the planning stages; tasks added by hand are kept
+    setProjectTasks((prevTasks) => {
+      const manual: ProjectTask[][] = [];
+      const others: ProjectTask[] = [];
+      prevTasks.forEach((t) => {
+        const pi = taskPrj.get(`i:${t.projectId}`) ?? taskPrj.get(`n:${t.projectNumber}`) ?? taskPrj.get(`j:${t.jobNumber}`);
+        if (pi === undefined) { others.push(t); return; }
+        const id = t.id.toLowerCase();
+        if (!id.startsWith('tsk-stg-') && !id.startsWith('tsk-stage-')) (manual[pi] || (manual[pi] = [])).push(t);
+      });
+      const merged = others;
+      projectJobs.forEach((_, i) => { merged.push(...(stageTasks[i] || []), ...(manual[i] || [])); });
+      if (merged.length <= 2000) {
+        try { localStorage.setItem('UMA_ERP_projectTasks', JSON.stringify(merged)); } catch (_) {}
+      }
+      return merged;
     });
   }, [projectJobs, projectPlanningStages]);
 

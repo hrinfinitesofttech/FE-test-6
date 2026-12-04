@@ -90,12 +90,21 @@ function tidyFilters(root: Element) {
  */
 const CONTROLS = 'button, a[href], input, select, textarea';
 
+/** A row of a few buttons / filters (made slim and right-aligned) — never a form or a block with a table. */
+function isActionRow(el: Element) {
+  return !el.querySelector('table, form, textarea, .erp-card, .erp-listframe, label') && el.querySelectorAll('input, select').length <= 2;
+}
+
 function trimIntros(root: Element) {
   const path = window.location.pathname;
   if (/\d/.test(path) || path === '/profile') return; // record pages: their heading is real data
   // A block hidden while the page was still loading may since have received its table / buttons: show it again.
   root.querySelectorAll<HTMLElement>('[data-page-intro]').forEach((el) => {
     if (el.querySelector(CONTROLS + ', table, .erp-card, .recharts-wrapper, .erp-listframe')) el.removeAttribute('data-page-intro');
+  });
+  // a block taken for a button row that has since received a form: give it its normal layout back
+  root.querySelectorAll<HTMLElement>('[data-page-actions]').forEach((el) => {
+    if (!isActionRow(el)) el.removeAttribute('data-page-actions');
   });
   root.querySelectorAll<HTMLElement>('h1, h2').forEach((h) => {
     if (h.closest('.erp-listframe, .fixed, form, table, [data-stat], [data-page-intro]') || h.classList.contains('sr-only')) return;
@@ -129,7 +138,7 @@ function trimIntros(root: Element) {
     if (!holder || holder === root || holder.parentElement?.classList.contains('animate-page-enter')) return;
     const visible = Array.from(holder.children).filter((c) => !c.hasAttribute('data-page-intro'));
     if (visible.length === 0) holder.setAttribute('data-page-intro', '');
-    else if (visible.every((c) => c.matches(CONTROLS) || c.querySelector(CONTROLS)) && !holder.querySelector('table')) holder.setAttribute('data-page-actions', '');
+    else if (visible.every((c) => c.matches(CONTROLS) || c.querySelector(CONTROLS)) && isActionRow(holder)) holder.setAttribute('data-page-actions', '');
   });
 }
 
@@ -191,6 +200,10 @@ function clipText(root: Element) {
     const holders = td.childElementCount === 0 ? [td] : Array.from(td.querySelectorAll<HTMLElement>('*')).filter((e) => e.childElementCount === 0 && !(e instanceof SVGElement));
     holders.forEach((el) => {
       if (el.closest(NO_CLIP) || (el.textContent || '').trim().length < 12) return;
+      if (/(^|\s)(truncate|line-clamp-\d)/.test(cls(el))) {          // the page already cuts this text to its own width
+        if (el.scrollWidth > el.clientWidth + 1 && !el.title) el.title = (el.textContent || '').trim();
+        return;
+      }
       // remember how the element was laid out: a second line (block) must stay on its own line
       if (!el.hasAttribute('data-clip')) el.setAttribute('data-clip', el === td ? 'cell' : getComputedStyle(el).display === 'inline' ? 'inline' : 'block');
       marked.push(el);

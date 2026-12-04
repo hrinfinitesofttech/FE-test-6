@@ -724,6 +724,131 @@ const inflightRequests = new Map<string, Promise<any>>();
 const FRESH_TTL_MS = 30 * 1000;
 const STALE_TTL_MS = 5 * 60 * 1000;
 
+// ---------------------------------------------------------------------------------------------------------------
+// Copy of every GET answer in the browser's database (IndexedDB, no 5 MB limit like localStorage).
+// After a page refresh or a new sign-in, a list is shown AT ONCE from this copy while the server is asked again in
+// the background; when the fresh answer arrives the screens are updated (event 'uma-api-refreshed').
+// Copies are kept per signed-in user, and a save drops the copies of the lists it changes.
+// ---------------------------------------------------------------------------------------------------------------
+const IDB_NAME = 'uma_erp_cache';
+const IDB_STORE = 'answers';
+const PERSIST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openIdb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return Promise.resolve(null);
+  if (!idbPromise) {
+    idbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => { try { req.result.createObjectStore(IDB_STORE); } catch (_) {} };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  }
+  return idbPromise;
+}
+
+function persistOwner(): string {
+  try {
+    const raw = localStorage.getItem('UMA_ERP_currentUser');
+    return raw ? String(JSON.parse(raw)?.id || '') : '';
+  } catch (_) { return ''; }
+}
+
+async function idbGet<T>(cacheKey: string): Promise<CacheEntry<T> | null> {
+  const owner = persistOwner();
+  if (!owner) return null;
+  const db = await openIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(`${owner}|${cacheKey}`);
+      req.onsuccess = () => {
+        const v = req.result as CacheEntry<T> | undefined;
+        resolve(v && v.data !== undefined && Date.now() - v.timestamp < PERSIST_MAX_AGE_MS ? v : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch (_) { resolve(null); }
+  });
+}
+
+function idbPut(cacheKey: string, entry: CacheEntry<any>) {
+  const owner = persistOwner();
+  if (!owner) return;
+  openIdb().then((db) => {
+    if (!db) return;
+    try { db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(entry, `${owner}|${cacheKey}`); } catch (_) {}
+  });
+}
+
+/** Drop stored copies whose endpoint contains the text (all of them when it is empty). */
+function idbDrop(match = '') {
+  openIdb().then((db) => {
+    if (!db) return;
+    try {
+      const store = db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE);
+      if (!match) { store.clear(); return; }
+      const req = store.openKeyCursor();
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) return;
+        const key = String(cur.key);
+        if (key.slice(key.indexOf('|') + 1).toLowerCase().includes(match)) store.delete(cur.key);
+        cur.continue();
+      };
+    } catch (_) {}
+  });
+}
+
+/** Remove every stored copy (e.g. "clear cache" in settings). Sign-out keeps them: they are per user. */
+export function clearPersistedApiCache() {
+  idbDrop('');
+}
+
+const refreshing = new Set<string>();
+let refreshedEndpoints: string[] = [];
+let refreshedTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Background refreshes run a few at a time, so a page the user opens is not stuck behind dozens of them
+// (the live server answers one request at a time).
+const REFRESH_PARALLEL = 4;
+let refreshRunning = 0;
+const refreshWaiting: Array<() => void> = [];
+function refreshSlot(): Promise<void> {
+  if (refreshRunning < REFRESH_PARALLEL) { refreshRunning++; return Promise.resolve(); }
+  return new Promise((r) => refreshWaiting.push(() => { refreshRunning++; r(); }));
+}
+function refreshDone() {
+  refreshRunning--;
+  const next = refreshWaiting.shift();
+  if (next) next();
+}
+
+/** Ask the server again for an answer that was shown from the stored copy; tell the screens when it arrives. */
+function revalidate(endpoint: string, url: string, options: RequestInit, cacheKey: string) {
+  if (refreshing.has(cacheKey)) return;
+  refreshing.add(cacheKey);
+  const p = refreshSlot().then(() => fetchNetworkRequest<any>(url, endpoint, options, cacheKey).finally(refreshDone));
+  inflightRequests.set(cacheKey, p);
+  p.then(() => {
+    refreshedEndpoints.push(endpoint);
+    if (!refreshedTimer) {
+      refreshedTimer = setTimeout(() => {
+        const list = refreshedEndpoints;
+        refreshedEndpoints = [];
+        refreshedTimer = null;
+        try { window.dispatchEvent(new CustomEvent('uma-api-refreshed', { detail: list })); } catch (_) {}
+      }, 400);
+    }
+  }).catch(() => {}).finally(() => {
+    refreshing.delete(cacheKey);
+    if (inflightRequests.get(cacheKey) === p) inflightRequests.delete(cacheKey);
+  });
+}
+
 let apiFailureCount = 0;
 /** Number of requests so far that failed because the server could not be reached or answered with a 5xx. */
 export function getApiFailureCount() {
@@ -747,6 +872,7 @@ export function invalidateApiCache(endpointPrefix?: string) {
     return;
   }
   const prefix = endpointPrefix.toLowerCase();
+  idbDrop(prefix);
   for (const key of memoryCache.keys()) {
     if (key.toLowerCase().includes(prefix)) {
       memoryCache.delete(key);
@@ -832,6 +958,20 @@ export async function request<T>(
     if (inflightRequests.has(cacheKey)) {
       return inflightRequests.get(cacheKey)! as Promise<T>;
     }
+
+    // First read of this list in this tab (page refresh / new sign-in): show the stored copy at once and
+    // refresh it in the background, instead of keeping the page empty while the server builds the list.
+    if (!memCached) {
+      const stored = await idbGet<T>(cacheKey);
+      if (stored && !memoryCache.has(cacheKey)) {
+        memoryCache.set(cacheKey, { data: stored.data, timestamp: 0 });   // stale: the next normal read goes to the server
+        revalidate(endpoint, url, options, cacheKey);
+        return stored.data;
+      }
+      const again = memoryCache.get(cacheKey);
+      if (again && Date.now() - again.timestamp < FRESH_TTL_MS) return again.data as T;
+      if (inflightRequests.has(cacheKey)) return inflightRequests.get(cacheKey)! as Promise<T>;
+    }
   }
 
   // 3. Execute network request
@@ -849,12 +989,10 @@ export async function request<T>(
 
 
 
-/** Offline copy of a GET answer. Big lists (thousands of rows, MBs of JSON) are not copied: stringifying them blocks
- *  the page for hundreds of ms and overflows the browser's 5 MB storage; the rest is written when the browser is idle. */
+/** Copy of a GET answer for the next page load (IndexedDB, written when the browser is idle). */
 function persistCache(cacheKey: string, entry: { data: any; timestamp: number }) {
   if (typeof window === 'undefined') return;
-  if (Array.isArray(entry.data) && entry.data.length > 400) return;
-  const write = () => { try { localStorage.setItem(`UMA_CACHE_${cacheKey}`, JSON.stringify(entry)); } catch (_) {} };
+  const write = () => idbPut(cacheKey, entry);
   const ric = (window as any).requestIdleCallback;
   if (typeof ric === 'function') ric(write, { timeout: 3000 }); else setTimeout(write, 50);
 }
@@ -975,15 +1113,8 @@ async function fetchNetworkRequest<T>(
 
     // If cached data exists in localStorage, return it as offline recovery
     if (cacheKey && typeof window !== 'undefined') {
-      try {
-        const localRaw = localStorage.getItem(`UMA_CACHE_${cacheKey}`);
-        if (localRaw) {
-          const parsed = JSON.parse(localRaw) as CacheEntry<T>;
-          if (parsed && parsed.data !== undefined) {
-            return parsed.data;
-          }
-        }
-      } catch (_) {}
+      const stored = await idbGet<T>(cacheKey);
+      if (stored) return stored.data;
     }
 
     // For GET list endpoints, return empty array fallback to prevent UI crash when backend is offline

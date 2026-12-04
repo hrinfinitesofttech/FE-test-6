@@ -301,12 +301,12 @@ export default function ProjectListPage() {
       cell: (p) => {
         const pct = p.progressPercent || 0;
         return (
-          <div className="w-24 space-y-1">
-            <div className="flex justify-between text-[10px] font-mono">
-              <span className="text-slate-500 font-medium truncate max-w-[60px]">
+          <div className="w-36 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-[10px]">
+              <span className="text-slate-500 font-medium truncate min-w-0" title={p.currentStage || p.status || 'Planning'}>
                 {p.currentStage || p.status || 'Planning'}
               </span>
-              <span className="font-bold text-[color:var(--crm-brand-600)]">{pct}%</span>
+              <span className="font-bold font-mono text-[color:var(--crm-brand-600)] shrink-0">{pct}%</span>
             </div>
             <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
               <div

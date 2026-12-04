@@ -1496,6 +1496,7 @@ main [data-filterbar] :is(select, input[type="text"], input[type="search"], inpu
    NO PAGE INTROS — module badges, repeated titles and descriptions are hidden
    ========================================================================== */
 main [data-page-intro] { display: none !important; }
+main [data-page-intro]:first-child + * { margin-top: 0 !important; } /* no empty gap where the hidden heading was */
 main [data-page-actions][data-page-actions][data-page-actions][data-page-actions][data-page-actions] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; justify-content: flex-end !important; gap: 8px; padding: 0 !important; min-height: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 
 /* filter labels sit beside their field, so a filter bar is one line */

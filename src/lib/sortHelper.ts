@@ -85,55 +85,55 @@ function getDate(item: Record<string, any>): number {
   return NaN;
 }
 
+interface SortKey { ts: number; dt: number; day: number; seq: number }
+
+// Keys are worked out once per record, and the sorted copy once per list: screens ask for the same lists on every
+// render, and with hundreds of rows per list parsing dates inside each comparison froze the browser for seconds.
+const keyCache = new WeakMap<object, SortKey>();
+const sortedCache = new WeakMap<object, { length: number; sorted: any[] }>();
+
+function sortKey(item: Record<string, any>): SortKey {
+  let k = keyCache.get(item);
+  if (!k) {
+    const dt = getDate(item);
+    k = {
+      ts: getTimestamp(item),
+      dt,
+      day: isNaN(dt) ? NaN : Math.floor(dt / 86400000),   // UTC calendar day (ignores small time differences)
+      seq: extractSequenceValue(extractDocCode(item)),
+    };
+    keyCache.set(item, k);
+  }
+  return k;
+}
+
+function compare(a: any, b: any): number {
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const x = sortKey(a);
+  const y = sortKey(b);
+  const hasTA = !isNaN(x.ts);
+  const hasTB = !isNaN(y.ts);
+
+  // 1. High precision timestamp (createdAt, created_at, etc.) if BOTH have it
+  if (hasTA && hasTB && x.ts !== y.ts) return y.ts - x.ts;
+  // 2. Date field comparison on different days (startDate, createdDate, date, etc.)
+  if (!isNaN(x.dt) && !isNaN(y.dt) && x.day !== y.day) return y.dt - x.dt;
+  // 3. Business document sequence number (PRJ-2026-0013 before PRJ-2026-0010)
+  if (x.seq > 0 && y.seq > 0 && x.seq !== y.seq) return y.seq - x.seq;
+  // 4. Timestamp tie-breaker if only one has it
+  if (hasTA && !hasTB) return -1;
+  if (!hasTA && hasTB) return 1;
+  // 5. Stable fallback: retain array insertion order
+  return 0;
+}
+
 export function sortByLatestDesc<T extends Record<string, any>>(list: T[]): T[] {
   if (!Array.isArray(list) || list.length <= 1) return list ? [...list] : [];
-
-  return [...list].sort((a, b) => {
-    if (!a && !b) return 0;
-    if (!a) return 1;
-    if (!b) return -1;
-
-    // 1. High precision timestamp (createdAt, created_at, etc.) if BOTH have it
-    const tA = getTimestamp(a);
-    const tB = getTimestamp(b);
-    const hasTA = !isNaN(tA);
-    const hasTB = !isNaN(tB);
-
-    if (hasTA && hasTB && tA !== tB) {
-      return tB - tA; // Newest timestamp first
-    }
-
-    // 2. Date field comparison (startDate, createdDate, date, etc.)
-    const dtA = getDate(a);
-    const dtB = getDate(b);
-    const hasDtA = !isNaN(dtA);
-    const hasDtB = !isNaN(dtB);
-
-    if (hasDtA && hasDtB && dtA !== dtB) {
-      // Check if dates are on different days (ignore small timezone jitter)
-      const dayA = new Date(dtA).toISOString().slice(0, 10);
-      const dayB = new Date(dtB).toISOString().slice(0, 10);
-      if (dayA !== dayB) {
-        return dtB - dtA; // Latest date first
-      }
-    }
-
-    // 3. Business Document sequence number comparison (e.g. PRJ-2026-0013 > PRJ-2026-0010)
-    // In ERPs, document codes are sequentially incremented with every new record.
-    const codeA = extractDocCode(a);
-    const codeB = extractDocCode(b);
-    const seqA = extractSequenceValue(codeA);
-    const seqB = extractSequenceValue(codeB);
-
-    if (seqA > 0 && seqB > 0 && seqA !== seqB) {
-      return seqB - seqA; // Highest sequence number first (e.g. 13 before 10 before 1)
-    }
-
-    // 4. Timestamp tie-breaker if one had timestamp and one didn't
-    if (hasTA && !hasTB) return -1;
-    if (!hasTA && hasTB) return 1;
-
-    // 5. Stable fallback: retain array insertion order
-    return 0;
-  });
+  const hit = sortedCache.get(list);
+  if (hit && hit.length === list.length) return hit.sorted as T[];
+  const sorted = [...list].sort(compare);
+  sortedCache.set(list, { length: list.length, sorted });
+  return sorted;
 }
