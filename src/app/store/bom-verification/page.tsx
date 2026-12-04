@@ -48,7 +48,7 @@ const STATUS_UI: Record<ItemStatus, { label: string; pill: string; bar: string; 
 function BOMMaterialVerificationContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { boms, stockBalances, goodsReceipts, itemMasters, purchaseRequisitions, addPurchaseRequisition, projectJobs, currentUser } = useERP();
+  const { boms, stockBalances, itemMasters, purchaseRequisitions, addPurchaseRequisition, projectJobs, currentUser } = useERP();
 
   const [mounted, setMounted] = useState(false);
   const [selectedBomId, setSelectedBomId] = useState('');
@@ -98,57 +98,50 @@ function BOMMaterialVerificationContent() {
     return projectJobs.find((p) => p.id === currentBOM.projectId || p.projectNumber === currentBOM.projectId || p.jobNumber === currentBOM.jobNumber);
   }, [currentBOM, projectJobs]);
 
-  // ---- lower-cased lookup indexes (built once, reused for every BOM) ----
+  // ---- exact lookup indexes (built once, reused for every BOM) ----
+  // Store stock is what the server holds now (summed over warehouses), matched by exact item code, else exact name.
+  // It used to take the biggest of stock / everything ever received on GRNs / the item's own figure, and matched
+  // "code contains this text", so material already issued still showed as in stock (and the wrong item could match).
   const index = useMemo(() => {
-    const stock = (stockBalances || []).map((s: any) => ({
-      s, code: low(s.itemCode || s.item_code), name: low(String(s.itemName || s.item_name || '').split(' (')[0]),
-    }));
-    const masters = (itemMasters || []).map((m: any) => ({
-      m, code: low(m.itemCode || m.id), name: low(m.itemName), desc: low(m.description || m.specification),
-    }));
-    const grnItems = (goodsReceipts || [])
-      .filter((g: any) => g.status === 'Accepted' || g.status === 'Received' || g.directInward)
-      .flatMap((g: any) => g.items || [])
-      .map((gi: any) => ({
-        code: low(gi.itemCode || gi.partNumber), name: low(String(gi.itemName || gi.description || '').split(' (')[0]),
-        qty: Number(gi.acceptedQuantity || gi.acceptedQty || gi.receivedQuantity || gi.receivedQty || gi.quantity || gi.poQuantity || 0),
-      }));
-    return { stock, masters, grnItems };
-  }, [stockBalances, itemMasters, goodsReceipts]);
+    const stockByCode = new Map<string, number>();
+    const stockByName = new Map<string, number>();
+    const firstRow = new Map<string, any>();
+    (stockBalances || []).forEach((s: any) => {
+      const code = low(s.itemCode || s.item_code);
+      const name = low(String(s.itemName || s.item_name || '').split(' (')[0]);
+      const q = Number(s.usableQty ?? s.availableQty ?? s.quantity ?? 0) || 0;
+      if (code) { stockByCode.set(code, (stockByCode.get(code) || 0) + q); if (!firstRow.has(code)) firstRow.set(code, s); }
+      if (name) stockByName.set(name, (stockByName.get(name) || 0) + q);
+    });
+    const masterByCode = new Map<string, any>();
+    const masterByName = new Map<string, any>();
+    (itemMasters || []).forEach((m: any) => {
+      const code = low(m.itemCode || m.id);
+      const name = low(m.itemName);
+      if (code && !masterByCode.has(code)) masterByCode.set(code, m);
+      if (name && !masterByName.has(name)) masterByName.set(name, m);
+    });
+    return { stockByCode, stockByName, firstRow, masterByCode, masterByName };
+  }, [stockBalances, itemMasters]);
 
   const verifyBom = React.useCallback((bom: BOMHeader): VerifiedMaterialItem[] => {
     if (!bom || !bom.items) return [];
     return bom.items.map((bomItem: BOMItem, i: number) => {
-      const pNum = low(bomItem.partNumber || (bomItem as any).part_number);
-      const iName = low(bomItem.itemName || (bomItem as any).partName || (bomItem as any).part_name);
-      const iDesc = low(bomItem.description || bomItem.specification);
+      const pNum = low(bomItem.partNumber || (bomItem as any).part_number || (bomItem as any).itemCode);
+      const iName = low(String(bomItem.itemName || (bomItem as any).partName || (bomItem as any).part_name || '').split(' (')[0]);
 
-      const ms = index.stock.find(({ code, name }) =>
-        (pNum && (code === pNum || code.includes(pNum) || pNum.includes(code))) ||
-        (iName && (name === iName || name.includes(iName) || iName.includes(name))) ||
-        (iDesc && (name.includes(iDesc) || iDesc.includes(name))))?.s as any;
-      const mm = index.masters.find(({ code, name, desc }) =>
-        (pNum && (code === pNum || pNum.includes(code) || code.includes(pNum))) ||
-        (iName && (name === iName || name.includes(iName) || iName.includes(name))) ||
-        (iName && desc && (desc.includes(iName) || iName.includes(desc))) ||
-        (iDesc && (name.includes(iDesc) || iDesc.includes(name))))?.m as any;
-
-      const baseStock = ms ? Number(ms.usableQty ?? (ms.availableQty - (ms.reservedQty || 0))) : 0;
-      const mCode = low(mm?.itemCode);
-      const sCode = low(ms?.itemCode);
-      const grnQty = index.grnItems
-        .filter(({ code, name }) =>
-          (pNum && (code === pNum || code.includes(pNum) || pNum.includes(code))) ||
-          (mCode && code === mCode) || (sCode && code === sCode) ||
-          (iName && (name === iName || name.includes(iName) || iName.includes(name))) ||
-          (iDesc && (name.includes(iDesc) || iDesc.includes(name))))
-        .reduce((a, g) => a + g.qty, 0);
-
-      const usableStock = Math.max(0, baseStock, grnQty, Number(mm?.currentStock ?? 0));
+      const mm: any = (pNum && index.masterByCode.get(pNum)) || (iName && index.masterByName.get(iName)) || undefined;
+      const code = low(mm?.itemCode) || pNum;
+      const name = low(mm?.itemName) || iName;
+      const ms: any = (code && index.firstRow.get(code)) || undefined;
+      const usableStock = Math.max(0,
+        code && index.stockByCode.has(code) ? (index.stockByCode.get(code) as number)
+          : name && index.stockByName.has(name) ? (index.stockByName.get(name) as number)
+            : Number(mm?.currentStock ?? 0) || 0);
       const requiredQty = Number(bomItem.quantity || 1);
       const isAvailable = usableStock >= requiredQty;
       const shortageQty = isAvailable ? 0 : Math.max(0, requiredQty - usableStock);
-      const estimatedRate = Number(bomItem.estimatedRate || mm?.defaultPurchaseRate || ms?.averageRate || 150);
+      const estimatedRate = Number(bomItem.estimatedRate || mm?.defaultPurchaseRate || mm?.standardCost || ms?.averageRate || 0);
 
       const existingPr = (purchaseRequisitions || []).find((pr) => {
         const sameJob = pr.jobId === bom.jobNumber || pr.projectId === bom.projectId || pr.bomId === bom.bomNumber || pr.bomId === bom.id;
@@ -159,8 +152,8 @@ function BOMMaterialVerificationContent() {
       return {
         id: bomItem.id || `VERIF-${i + 1}`,
         itemNo: bomItem.itemNo || i + 1,
-        partNumber: bomItem.partNumber || `PART-${i + 1}`,
-        itemName: bomItem.itemName || 'Engineering Component',
+        partNumber: bomItem.partNumber || mm?.itemCode || '',
+        itemName: bomItem.itemName || mm?.itemName || bomItem.partNumber || '',
         description: bomItem.description || bomItem.specification || '',
         specification: bomItem.specification || bomItem.material || '',
         category: (bomItem.itemType as any) || (bomItem.item_type as any) || 'Raw Material',
@@ -169,7 +162,7 @@ function BOMMaterialVerificationContent() {
         shortageValue: shortageQty * estimatedRate,
         isAvailable, status,
         coverage: Math.min(100, Math.round((usableStock / Math.max(requiredQty, 0.0001)) * 100)),
-        warehouseName: ms?.warehouseName || 'Main Store',
+        warehouseName: ms?.warehouseName || '',
         locationBin: ms?.locationCode || mm?.defaultLocationBin || '-',
         existingPrNumber: isAvailable ? undefined : existingPr?.prNumber,
       };

@@ -12,14 +12,15 @@ export default function ScrapPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Form State
-  const [itemId, setItemId] = useState(itemMasters[0]?.id || '');
-  const [jobId, setJobId] = useState(projectJobs[0]?.id || projectJobs[0]?.jobNumber || '');
+  const [itemId, setItemId] = useState('');
+  const [jobId, setJobId] = useState('');
+  const [saving, setSaving] = useState(false);
   const [qty, setQty] = useState(0);
   const [source, setSource] = useState<'Production Scrap' | 'Purchase Rejection' | 'Damaged Material' | 'Quality Rejection' | 'Expired Material' | 'Other'>('Production Scrap');
   const [reason, setReason] = useState('');
   const [val, setVal] = useState(0);
 
-  const selectedItem = itemMasters.find((i) => i.id === itemId) || itemMasters[0];
+  const selectedItem = itemMasters.find((i) => i.id === itemId);
   const selectedWh = warehouses[0] || null;
 
   const columns = [
@@ -128,30 +129,40 @@ export default function ScrapPage() {
     document.body.removeChild(link);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem || !selectedWh) return;
-
-    addScrapEntry({
-      entryDate: new Date().toISOString().split('T')[0],
-      itemId: selectedItem.id,
-      itemCode: selectedItem.itemCode,
-      itemName: selectedItem.itemName,
-      quantity: qty,
-      uom: selectedItem.uom,
-      source,
-      jobId,
-      reason,
-      warehouseId: selectedWh.id,
-      warehouseName: selectedWh.warehouseName,
-      scrapLocation: 'W5-ZS-B1-F1-S01',
-      estimatedValue: val,
-      disposalStatus: 'Moved to Scrap',
-      remarks: 'Stored in SS scrap yard for quarterly auction sale',
-      createdBy: 'Ramesh Bariya (Scrap Lead)',
-    });
-
-    setIsModalOpen(false);
+    const missing = [!selectedItem && 'item', !(Number(qty) > 0) && 'quantity', !reason.trim() && 'reason'].filter(Boolean);
+    if (missing.length) {
+      toast.warning(`Please fill: ${missing.join(', ')}`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await addScrapEntry({
+        entryDate: new Date().toISOString().split('T')[0],
+        itemId: selectedItem!.id,
+        itemCode: selectedItem!.itemCode,
+        itemName: selectedItem!.itemName,
+        quantity: Number(qty),
+        uom: selectedItem!.uom,
+        source,
+        jobId,
+        reason: reason.trim(),
+        warehouseId: selectedWh?.id || '',
+        warehouseName: (selectedWh as any)?.warehouseName || (selectedWh as any)?.name || 'Scrap Yard',
+        scrapLocation: '',
+        estimatedValue: Number(val) || 0,
+        disposalStatus: 'Moved to Scrap',
+        remarks: '',
+        createdBy: '',
+      });
+      toast.success(`Scrap entry ${saved.scrapNumber} saved`);
+      setIsModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Scrap entry not saved');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -161,7 +172,7 @@ export default function ScrapPage() {
         columns={columns}
         data={scrapEntries}
         addNewLabel="+ Add Scrap Entry"
-        onAddNew={() => setIsModalOpen(true)}
+        onAddNew={() => { setItemId(''); setJobId(''); setQty(0); setVal(0); setReason(''); setIsModalOpen(true); }}
         onExport={handleExport}
         searchPlaceholder="Search scrap entry no, item, reason..."
       />
@@ -193,6 +204,7 @@ export default function ScrapPage() {
                     onChange={(e) => setItemId(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-yellow-500"
                   >
+                    <option value="">Select item…</option>
                     {itemMasters.map((i) => (
                       <option key={i.id} value={i.id}>
                         {i.itemCode} - {i.itemName}
@@ -207,6 +219,7 @@ export default function ScrapPage() {
                     onChange={(e) => setJobId(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-yellow-500 font-mono"
                   >
+                    <option value="">No job / general</option>
                     {projectJobs.map((j) => (
                       <option key={j.id} value={j.jobNumber}>
                         {j.jobNumber} — {j.customerName ? `[${j.customerName}] ` : ''}{j.productName}
@@ -270,9 +283,10 @@ export default function ScrapPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-yellow-600 text-[color:var(--crm-text-primary)] hover:bg-yellow-500 text-xs font-semibold shadow-lg shadow-yellow-600/30"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl bg-yellow-600 text-[color:var(--crm-text-primary)] hover:bg-yellow-500 text-xs font-semibold shadow-lg shadow-yellow-600/30 disabled:opacity-50"
                 >
-                  Confirm Scrap Entry
+                  {saving ? 'Saving…' : 'Confirm Scrap Entry'}
                 </button>
               </div>
             </form>

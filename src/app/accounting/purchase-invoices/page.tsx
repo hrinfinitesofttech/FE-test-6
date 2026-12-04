@@ -16,14 +16,39 @@ export default function PurchaseInvoicesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Form State
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
+  const today = () => new Date().toISOString().split('T')[0];
+  const plusDays = (iso: string, n: number) => { const d = new Date(iso || today()); d.setDate(d.getDate() + n); return d.toISOString().split('T')[0]; };
+  const [supplierId, setSupplierId] = useState('');
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState('');
-  const [poNumber, setPoNumber] = useState(purchaseOrders[0]?.poNumber || '');
-  const [grnNumber, setGrnNumber] = useState(goodsReceipts[0]?.grnNumber || '');
+  const [billDate, setBillDate] = useState(today);
+  const [dueDate, setDueDate] = useState(() => plusDays(today(), 30));
+  const [poNumber, setPoNumber] = useState('');
+  const [grnNumber, setGrnNumber] = useState('');
+  const [description, setDescription] = useState('');
+  const [hsnSac, setHsnSac] = useState('');
   const [subTotal, setSubTotal] = useState<number | string>('');
   const [taxRate, setTaxRate] = useState<number | string>(18);
-  const [tdsSection, setTdsSection] = useState('194C');
-  const [tdsRate, setTdsRate] = useState<number | string>(2);
+  // no TDS by default: a plain purchase of goods has none; pick the section only for job work / services / 194Q buyers
+  const TDS_RATES: Record<string, number> = { '': 0, '194C': 2, '194J': 10, '194Q': 0.1 };
+  const [tdsSection, setTdsSection] = useState('');
+  const [tdsRate, setTdsRate] = useState<number | string>(0);
+
+  const supplier = suppliers.find((s) => s.id === supplierId);
+  // a supplier registered outside Gujarat (24) charges IGST; inside Gujarat, CGST + SGST
+  const interstate = !!(supplier?.gstin && !String(supplier.gstin).trim().startsWith('24'));
+  const calc = (() => {
+    const base = Number(subTotal) || 0;
+    const tax = (base * (Number(taxRate) || 0)) / 100;
+    const tds = (base * (Number(tdsRate) || 0)) / 100;
+    return { base, tax, tds, total: base + tax, net: base + tax - tds };
+  })();
+
+  const openNewBill = () => {
+    setSupplierId(''); setVendorInvoiceNumber(''); setBillDate(today()); setDueDate(plusDays(today(), 30));
+    setPoNumber(''); setGrnNumber(''); setDescription(''); setHsnSac(''); setSubTotal(''); setTaxRate(18);
+    setTdsSection(''); setTdsRate(0);
+    setIsModalOpen(true);
+  };
 
   const filteredInvoices = (purchaseInvoices || []).filter((inv) => {
     const matchesSearch =
@@ -41,23 +66,28 @@ export default function PurchaseInvoicesPage() {
 
   const handleCreatePurchaseInvoice = (e: React.FormEvent) => {
     e.preventDefault();
-    const supp = suppliers.find((s) => s.id === supplierId) || suppliers[0];
+    const supp = supplier;
+    if (!supp) { toast.error('Select the supplier of this bill.'); return; }
+    if (!(Number(subTotal) > 0)) { toast.error('Enter the taxable amount of the bill.'); return; }
+    if (!/^(\d{4}|\d{6}|\d{8})$/.test(hsnSac.trim())) { toast.error('HSN / SAC must be 4, 6 or 8 digits (needed for GST returns).'); return; }
+    if (dueDate && billDate && dueDate < billDate) { toast.error('Due date cannot be before the bill date.'); return; }
 
     const numSubTotal = Number(subTotal) || 0;
     const numTaxRate = Number(taxRate) || 0;
     const numTdsRate = Number(tdsRate) || 0;
 
     const taxAmount = (numSubTotal * numTaxRate) / 100;
-    const cgstAmount = taxAmount / 2;
-    const sgstAmount = taxAmount / 2;
-    const igstAmount = 0;
+    const cgstAmount = interstate ? 0 : taxAmount / 2;
+    const sgstAmount = interstate ? 0 : taxAmount / 2;
+    const igstAmount = interstate ? taxAmount : 0;
 
     const tdsAmount = (numSubTotal * numTdsRate) / 100;
-    const grandTotal = numSubTotal + taxAmount - tdsAmount;
+    // the supplier is credited with the full bill; TDS is withheld later, on the Supplier Payment
+    const grandTotal = numSubTotal + taxAmount;
 
     addPurchaseInvoice({
-      invoiceDate: new Date().toISOString().split('T')[0],
-      dueDate: '2026-10-30',
+      invoiceDate: billDate || today(),
+      dueDate: dueDate || plusDays(billDate, 30),
       supplierId: supp.id,
       supplierName: supp.supplierName || (supp as any).name || 'Unknown Supplier',
       supplierGstin: supp.gstin || '',
@@ -69,10 +99,10 @@ export default function PurchaseInvoicesPage() {
       items: [
         {
           id: 'PITEM-1',
-          description: 'Special Alloy Structural Steel Beams & Plates',
-          hsnSac: '7208',
-          quantity: 25,
-          unitPrice: 58000,
+          description: description.trim() || `Purchase as per bill ${vendorInvoiceNumber}`,
+          hsnSac: hsnSac.trim(),
+          quantity: 1,
+          unitPrice: numSubTotal,
           taxRate: numTaxRate,
           taxAmount,
           totalAmount: numSubTotal + taxAmount,
@@ -83,7 +113,7 @@ export default function PurchaseInvoicesPage() {
       sgstAmount,
       igstAmount,
       taxTotal: taxAmount,
-      tdsSection,
+      tdsSection: numTdsRate > 0 ? tdsSection : '',
       tdsRate: numTdsRate,
       tdsAmount,
       grandTotal,
@@ -172,7 +202,7 @@ export default function PurchaseInvoicesPage() {
     },
     {
       key: 'tds',
-      header: 'TDS (194C)',
+      header: 'TDS (AT PAYMENT)',
       cell: (inv) => {
         const tds = Number(inv.tdsAmount ?? inv.tdsDeducted ?? (inv as any).tds_amount ?? 0);
         return (
@@ -184,7 +214,7 @@ export default function PurchaseInvoicesPage() {
     },
     {
       key: 'grandTotal',
-      header: 'NET PAYABLE',
+      header: 'BILL TOTAL',
       cell: (inv) => {
         const grandTotal = Number(inv.grandTotal ?? (inv as any).grand_total ?? 0);
         return (
@@ -324,7 +354,7 @@ export default function PurchaseInvoicesPage() {
         data={filteredInvoices}
         searchPlaceholder="Search invoice no, vendor bill no, supplier..."
         addNewLabel="New Purchase Invoice"
-        onAddNew={() => setIsModalOpen(true)}
+        onAddNew={openNewBill}
         onExport={() => {
           const csv = [
             'ERP PINV No,Vendor Bill No,Supplier,PO,GRN,Net Payable,Status',
@@ -344,19 +374,21 @@ export default function PurchaseInvoicesPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
             <h3 className="text-base font-bold text-[color:var(--crm-text-primary)] border-b border-[color:var(--crm-border-default)] pb-3">Book Purchase Invoice</h3>
             <form onSubmit={handleCreatePurchaseInvoice} className="space-y-3 text-xs">
               <div>
                 <label className="block text-[color:var(--crm-text-secondary)] mb-1">Supplier</label>
                 <select
                   value={supplierId}
+                  required
                   onChange={(e) => setSupplierId(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)]"
                 >
+                  <option value="">-- Select supplier --</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.supplierName} ({s.gstin})
+                      {s.supplierName}{s.gstin ? ` (${s.gstin})` : ''}
                     </option>
                   ))}
                 </select>
@@ -386,9 +418,34 @@ export default function PurchaseInvoicesPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] mb-1">Bill Date</label>
+                  <input type="date" required value={billDate} onChange={(e) => { setBillDate(e.target.value); setDueDate(plusDays(e.target.value, 30)); }} className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono" />
+                </div>
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] mb-1">Due Date</label>
+                  <input type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] mb-1">What was bought</label>
+                  <input type="text" value={description} placeholder="e.g. SS 304 sheets 3 mm" onChange={(e) => setDescription(e.target.value)} className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)]" />
+                </div>
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] mb-1">HSN / SAC</label>
+                  <input type="text" required inputMode="numeric" value={hsnSac} placeholder="e.g. 7219" onChange={(e) => setHsnSac(e.target.value.replace(/\D/g, '').slice(0, 8))} className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Taxable Amount (₹)</label>
                   <input
                     type="number"
+                    required
+                    min="0.01"
+                    step="any"
                     placeholder="0"
                     value={subTotal}
                     onChange={(e) => setSubTotal(e.target.value === '' ? '' : Number(e.target.value))}
@@ -412,9 +469,10 @@ export default function PurchaseInvoicesPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">TDS Section</label>
                   <select
                     value={tdsSection}
-                    onChange={(e) => setTdsSection(e.target.value)}
+                    onChange={(e) => { setTdsSection(e.target.value); setTdsRate(TDS_RATES[e.target.value] ?? 0); }}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)]"
                   >
+                    <option value="">No TDS</option>
                     <option value="194C">194C - Subcontracting (2%)</option>
                     <option value="194J">194J - Professional Fee (10%)</option>
                     <option value="194Q">194Q - Purchase of Goods (0.1%)</option>
@@ -424,12 +482,26 @@ export default function PurchaseInvoicesPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">TDS Rate (%)</label>
                   <input
                     type="number"
-                    placeholder="2"
+                    placeholder="0"
+                    disabled={!tdsSection}
                     value={tdsRate}
                     onChange={(e) => setTdsRate(e.target.value === '' ? '' : Number(e.target.value))}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"
                   />
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-[color:var(--crm-border-default)] p-3 space-y-1 font-mono">
+                <div className="flex justify-between"><span>Taxable</span><span>₹{calc.base.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></div>
+                {interstate ? (
+                  <div className="flex justify-between"><span>IGST ({Number(taxRate) || 0}%) — supplier outside Gujarat</span><span>₹{calc.tax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></div>
+                ) : (
+                  <div className="flex justify-between"><span>CGST + SGST ({(Number(taxRate) || 0) / 2}% + {(Number(taxRate) || 0) / 2}%)</span><span>₹{calc.tax.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></div>
+                )}
+                <div className="flex justify-between font-bold border-t border-[color:var(--crm-border-default)] pt-1"><span>Bill total (supplier credited)</span><span>₹{calc.total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></div>
+                {calc.tds > 0 && (
+                  <div className="flex justify-between text-[color:var(--crm-text-secondary)]"><span>TDS {tdsSection} ({Number(tdsRate) || 0}%) — deduct on the Supplier Payment; pay ₹{calc.net.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span><span>₹{calc.tds.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span></div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-[color:var(--crm-border-default)]">

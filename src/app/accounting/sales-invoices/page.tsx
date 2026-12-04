@@ -21,22 +21,40 @@ function SalesInvoicesContent() {
   const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState<SalesInvoice | null>(null);
 
   // Form state
-  const [selectedSoId, setSelectedSoId] = useState<string>(salesOrders[0]?.id || salesOrders[0]?.salesOrderNumber || '');
-  const [customerId, setCustomerId] = useState(customers[0]?.id || '');
-  const [salesOrderNumber, setSalesOrderNumber] = useState(salesOrders[0]?.salesOrderNumber || (salesOrders[0] as any)?.salesOrderNo || 'SO-2026-0001');
-  const [dueDate, setDueDate] = useState(() => {
+  const [selectedSoId, setSelectedSoId] = useState<string>('DIRECT_INVOICE');
+  const [customerId, setCustomerId] = useState('');
+  const [salesOrderNumber, setSalesOrderNumber] = useState('');
+  const in30Days = () => {
     const d = new Date();
     d.setDate(d.getDate() + 30);
     return d.toISOString().split('T')[0];
-  });
+  };
+  const [dueDate, setDueDate] = useState(in30Days);
   const [placeOfSupply, setPlaceOfSupply] = useState('Gujarat (24)');
+  // GST type follows the buyer's state: a GSTIN outside Gujarat (24) is an interstate (IGST) sale
+  const placeFor = (c?: { gstin?: string } | null) =>
+    c && c.gstin && !c.gstin.trim().startsWith('24') ? 'Other State (Interstate IGST)' : 'Gujarat (24)';
+  const chooseCustomer = (id: string) => {
+    setCustomerId(id);
+    setPlaceOfSupply(placeFor(customers.find((x) => x.id === id)));
+  };
 
   // Form line items
   const [hsnList, setHsnList] = useState<{ code: string; description: string }[]>([]);
   useEffect(() => { request<any[]>('/accounting/hsn-codes/', {}, true).then((r) => setHsnList((Array.isArray(r) ? r : []).map((h: any) => ({ code: h.code, description: h.description })))).catch(() => {}); }, []);
-  const [items, setItems] = useState<Array<{ description: string; hsnSac: string; qty: number | string; unitPrice: number | string; taxRate: number | string }>>([
-    { description: 'Automated Hydraulic Scrap Baling Press 100-Ton', hsnSac: '8462', qty: 1, unitPrice: 3800000, taxRate: 18 },
-  ]);
+  const blankLine = () => ({ description: '', hsnSac: '', qty: 1, unitPrice: 0, taxRate: 18 });
+  const [items, setItems] = useState<Array<{ description: string; hsnSac: string; qty: number | string; unitPrice: number | string; taxRate: number | string }>>([blankLine()]);
+
+  // Every new invoice starts empty: no sample line, no sample sales order, no customer picked for the user
+  const openNewInvoice = () => {
+    setSelectedSoId('DIRECT_INVOICE');
+    setSalesOrderNumber('');
+    setCustomerId('');
+    setPlaceOfSupply('Gujarat (24)');
+    setDueDate(in30Days());
+    setItems([blankLine()]);
+    setIsModalOpen(true);
+  };
 
   // Handle URL query params from Dispatch (Delivery Challans)
   useEffect(() => {
@@ -55,23 +73,16 @@ function SalesInvoicesContent() {
             c.companyName?.toLowerCase() === custName.toLowerCase() ||
             (c as any).name?.toLowerCase() === custName.toLowerCase()
         );
-        if (matched) {
-          setCustomerId(matched.id);
-          if (matched.gstin && !matched.gstin.startsWith('24')) {
-            setPlaceOfSupply('Other State (Interstate IGST)');
-          } else {
-            setPlaceOfSupply('Gujarat (24)');
-          }
-        }
+        if (matched) chooseCustomer(matched.id);
       }
 
       if (challanNo) {
         setItems([
           {
             description: `Goods Dispatched under Delivery Challan #${challanNo}${custName ? ' (' + custName + ')' : ''}${jobNo ? ' • Job: ' + jobNo : ''}${veh ? ' • Vehicle: ' + veh : ''}`,
-            hsnSac: '8462',
+            hsnSac: '',          // the user enters the real HSN and rate: no guessed price on a real invoice
             qty: 1,
-            unitPrice: 250000,
+            unitPrice: 0,
             taxRate: 18,
           },
         ]);
@@ -103,14 +114,7 @@ function SalesInvoicesContent() {
       const cust = customers.find(
         (c) => c.id === matchedSo.customerId || c.companyName?.toLowerCase() === matchedSo.customerName?.toLowerCase()
       );
-      if (cust) {
-        setCustomerId(cust.id);
-        if (cust.gstin && !cust.gstin.startsWith('24')) {
-          setPlaceOfSupply('Other State (Interstate IGST)');
-        } else {
-          setPlaceOfSupply('Gujarat (24)');
-        }
-      }
+      if (cust) chooseCustomer(cust.id);
 
       // Auto populate items from Sales Order
       if (matchedSo.items && matchedSo.items.length > 0) {
@@ -126,7 +130,7 @@ function SalesInvoicesContent() {
         setItems([
           {
             description: `Sales Order Contract: ${matchedSo.salesOrderNumber}`,
-            hsnSac: '8462',
+            hsnSac: '',
             qty: 1,
             unitPrice: matchedSo.orderValue,
             taxRate: 18,
@@ -165,7 +169,15 @@ function SalesInvoicesContent() {
       toast.error(`Line ${badHsn + 1}: HSN / SAC must be 4, 6 or 8 digits (needed for GST returns, e-invoice and e-way bill).`);
       return;
     }
-    const cust = customers.find((c) => c.id === customerId) || customers[0];
+    const cust = customers.find((c) => c.id === customerId);
+    if (!cust) {
+      toast.error('Select the customer this invoice is for.');
+      return;
+    }
+    if (!items.length || items.some((it) => !String(it.description || '').trim() || !(Number(it.qty) > 0))) {
+      toast.error('Every line needs a description and a quantity above 0.');
+      return;
+    }
 
     let subTotal = 0;
     let cgstAmount = 0;
@@ -398,7 +410,7 @@ function SalesInvoicesContent() {
         data={filteredInvoices}
         searchPlaceholder="Search invoice no, customer, or sales order..."
         addNewLabel="New Sales Invoice"
-        onAddNew={() => setIsModalOpen(true)}
+        onAddNew={openNewInvoice}
         onExport={() => {
           const csv = [
             'Invoice No,Date,Customer,Sales Order,Job,Taxable SubTotal,GST Total,Grand Total,Status,Payment Status',
@@ -456,17 +468,11 @@ function SalesInvoicesContent() {
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1 font-medium">Customer</label>
                   <select
                     value={customerId}
-                    onChange={(e) => {
-                      setCustomerId(e.target.value);
-                      const c = customers.find((x) => x.id === e.target.value);
-                      if (c && c.gstin && !c.gstin.startsWith('24')) {
-                        setPlaceOfSupply('Other State (Interstate IGST)');
-                      } else {
-                        setPlaceOfSupply('Gujarat (24)');
-                      }
-                    }}
+                    onChange={(e) => chooseCustomer(e.target.value)}
+                    required
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)]"
                   >
+                    <option value="">-- Select customer --</option>
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.companyName} {c.gstin ? `(${c.gstin})` : ''}
@@ -795,8 +801,8 @@ function SalesInvoicesContent() {
                       ? selectedInvoiceForPrint.items
                       : [
                           {
-                            description: 'Fabricated Process Equipment / Industrial Tank (MTO)',
-                            hsnSac: '8462',
+                            description: `As per invoice ${selectedInvoiceForPrint.invoiceNumber || ''}`.trim(),
+                            hsnSac: '',
                             quantity: 1,
                             rate: Number(selectedInvoiceForPrint.subTotal ?? (selectedInvoiceForPrint as any).taxable_amount ?? 0),
                             amount: Number(selectedInvoiceForPrint.subTotal ?? (selectedInvoiceForPrint as any).taxable_amount ?? 0),
@@ -806,7 +812,7 @@ function SalesInvoicesContent() {
                       <tr key={idx} className="hover:bg-[#F4F6FA]/50">
                         <td className="p-2.5 text-[color:var(--crm-text-secondary)] font-mono">{idx + 1}</td>
                         <td className="p-2.5 font-semibold text-[color:var(--crm-text-primary)]">{itm.description || itm.item_description || itm.itemName || 'Engineering Equipment'}</td>
-                        <td className="p-2.5 font-mono text-[color:var(--crm-text-secondary)]">{itm.hsnSac || itm.hsn_sac || '8462'}</td>
+                        <td className="p-2.5 font-mono text-[color:var(--crm-text-secondary)]">{itm.hsnSac || itm.hsn_sac || '—'}</td>
                         <td className="p-2.5 text-right font-mono">{itm.quantity ?? itm.qty ?? 1}</td>
                         <td className="p-2.5 text-right font-mono">₹{Number(itm.rate || itm.unitPrice || 0).toLocaleString('en-IN')}</td>
                         <td className="p-2.5 text-right font-mono font-bold text-[color:var(--crm-text-primary)]">

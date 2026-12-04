@@ -54,6 +54,13 @@ export default function JobCostingPage() {
       </div>
 
       <div className="space-y-4">
+        {filtered.length === 0 && (
+          <div className="bg-white p-10 rounded-2xl border border-dashed border-[color:var(--crm-border-default)] text-center text-xs text-[color:var(--crm-text-secondary)]">
+            {jobCostings.length === 0
+              ? 'No job costing yet. A job appears here once its sales order, material issues and production costs are booked.'
+              : `No job matches "${searchTerm}".`}
+          </div>
+        )}
         {filtered.map((job) => {
           const salesVal = job.salesValue ?? job.salesOrderValue ?? 0;
           const actCost = job.actualCost ?? job.totalActualCost ?? 0;

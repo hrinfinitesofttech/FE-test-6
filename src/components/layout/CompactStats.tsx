@@ -93,6 +93,10 @@ const CONTROLS = 'button, a[href], input, select, textarea';
 function trimIntros(root: Element) {
   const path = window.location.pathname;
   if (/\d/.test(path) || path === '/profile') return; // record pages: their heading is real data
+  // A block hidden while the page was still loading may since have received its table / buttons: show it again.
+  root.querySelectorAll<HTMLElement>('[data-page-intro]').forEach((el) => {
+    if (el.querySelector(CONTROLS + ', table, .erp-card, .recharts-wrapper, .erp-listframe')) el.removeAttribute('data-page-intro');
+  });
   root.querySelectorAll<HTMLElement>('h1, h2').forEach((h) => {
     if (h.closest('.erp-listframe, .fixed, form, table, [data-stat], [data-page-intro]') || h.classList.contains('sr-only')) return;
     // the biggest block around the heading that holds only text
@@ -100,6 +104,9 @@ function trimIntros(root: Element) {
     while (block.parentElement && block.parentElement !== root) {
       const up: HTMLElement = block.parentElement;
       if (up.querySelector(CONTROLS + ', table, .erp-card, .recharts-wrapper, .erp-listframe') || (up.textContent || '').trim().length > 420) break;
+      // never the page itself, nor a block with a spinner (its content is still loading and will come in later)
+      if (up.parentElement?.classList.contains('animate-page-enter') || up.classList.contains('animate-page-enter')
+          || up.querySelector('.animate-spin, [role="status"]')) break;
       block = up;
     }
     const around = block === h ? h.parentElement : block;
@@ -119,7 +126,7 @@ function trimIntros(root: Element) {
     }
 
     const holder = block.hasAttribute('data-page-intro') ? block.parentElement : block;
-    if (!holder || holder === root) return;
+    if (!holder || holder === root || holder.parentElement?.classList.contains('animate-page-enter')) return;
     const visible = Array.from(holder.children).filter((c) => !c.hasAttribute('data-page-intro'));
     if (visible.length === 0) holder.setAttribute('data-page-intro', '');
     else if (visible.every((c) => c.matches(CONTROLS) || c.querySelector(CONTROLS)) && !holder.querySelector('table')) holder.setAttribute('data-page-actions', '');

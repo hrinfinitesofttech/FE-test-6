@@ -80,6 +80,13 @@ function MaterialReturnContent() {
     );
   }, [materialIssues, jobId, selectedJob]);
 
+  const alreadyReturned = (issueNumber: string, code: string) =>
+    (materialReturns || [])
+      .filter((r: any) => (r.materialIssueNumber || r.material_issue_number) === issueNumber)
+      .flatMap((r: any) => r.items || [])
+      .filter((x: any) => (x.itemCode || x.itemId) === code)
+      .reduce((a: number, x: any) => a + Number(x.returnQuantity || x.returnQty || 0), 0);
+
   // Available issued items for this job / selected issue
   const issuedItemsList = useMemo(() => {
     const items: Array<{
@@ -103,31 +110,21 @@ function MaterialReturnContent() {
           seen.add(idKey);
           items.push({
             itemId: it.itemId || it.id || idKey,
-            itemCode: it.itemCode || 'ITEM',
-            itemName: it.itemName || 'Raw Material',
+            itemCode: it.itemCode || '',
+            itemName: it.itemName || it.itemCode || '',
             uom: it.uom || 'Kg',
-            issuedQty: Number(it.issuedQuantity || it.requiredQuantity || (it as any).quantity || 100),
-            unitPrice: Number(it.unitPrice || 185),
+            // what can still come back: issued on this slip minus what was already returned against it
+            issuedQty: Math.max(0, Number(it.issuedQuantity || (it as any).quantity || 0) - alreadyReturned(issue.issueNumber, it.itemCode || it.itemId)),
+            unitPrice: Number(it.unitPrice || 0),
             issueNumber: issue.issueNumber,
           });
         }
       });
     });
 
-    // If no specific issues found for job, fallback to itemMasters
-    if (items.length === 0) {
-      return itemMasters.slice(0, 10).map((i) => ({
-        itemId: i.id,
-        itemCode: i.itemCode,
-        itemName: i.itemName,
-        uom: i.uom || 'Kg',
-        issuedQty: 250,
-        unitPrice: Number(i.standardCost || 185),
-      }));
-    }
-
+    // Only material that was issued can come back (there is no fallback to the whole item list any more)
     return items;
-  }, [issueNo, jobIssues, itemMasters]);
+  }, [issueNo, jobIssues, materialReturns]);
 
   // Keep itemId and issueNo valid
   useEffect(() => {
@@ -405,7 +402,11 @@ function MaterialReturnContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItem || !selectedWh) {
-      toast.warning('Please select a valid item and receiving warehouse.');
+      toast.warning(issuedItemsList.length ? 'Please select the item and the receiving warehouse.' : 'No material was issued for this job, so nothing can be returned.');
+      return;
+    }
+    if (!(Number(selectedItem.issuedQty) > 0)) {
+      toast.warning(`Everything issued of ${selectedItem.itemName} on ${selectedItem.issueNumber || issueNo} has already been returned.`);
       return;
     }
 
@@ -414,7 +415,7 @@ function MaterialReturnContent() {
       return;
     }
 
-    const issuedQty = selectedItem.issuedQty || 500;
+    const issuedQty = Number(selectedItem.issuedQty) || 0;
     if (numReturnQty > issuedQty) {
       toast.warning(
         `Invalid Return Quantity: Return quantity (${numReturnQty} ${selectedItem.uom}) cannot exceed issued quantity (${issuedQty} ${selectedItem.uom}). Please enter ${issuedQty} or less.`
@@ -424,19 +425,19 @@ function MaterialReturnContent() {
 
     setIsSubmitting(true);
     try {
-      const unitPrice = selectedItem.unitPrice || 185;
+      const unitPrice = Number(selectedItem.unitPrice) || 0;
       const calculatedValue = numReturnQty * unitPrice;
       const usedQty = Math.max(0, issuedQty - numReturnQty);
 
-      const createdRet = addMaterialReturn({
+      const createdRet = await addMaterialReturn({
         returnDate: new Date().toISOString().split('T')[0],
-        projectId: selectedJob?.id || 'PRJ-2026-0001',
+        projectId: selectedJob?.id || '',
         jobId: selectedJob?.jobNumber || jobId,
-        workOrderNumber: woNo || `WO-2026-${Date.now().toString().slice(-4)}`,
-        materialIssueNumber: issueNo || `ISS-2026-${Date.now().toString().slice(-4)}`,
+        workOrderNumber: woNo || '',
+        materialIssueNumber: selectedItem.issueNumber || issueNo,
         warehouseId: selectedWh.id,
         warehouseName: selectedWh.warehouseName,
-        returnedBy: returnedBy.trim() || 'Shop Floor Supervisor',
+        returnedBy: returnedBy.trim(),
         receivedBy: currentUser?.name || '',
         totalReturnValue: calculatedValue,
         remarks: remarks || `Returned ${numReturnQty} ${selectedItem.uom} ${condition} material back to store stock`,
@@ -454,8 +455,8 @@ function MaterialReturnContent() {
             condition,
             unitPrice,
             totalReturnValue: calculatedValue,
-            locationCode: 'W1-ZA-R1-S1-B01',
-            remarks: remarks || 'Usable offcut marked for flange/bracket fabrication',
+            locationCode: '',
+            remarks: remarks || '',
           },
         ],
       });
@@ -470,7 +471,7 @@ function MaterialReturnContent() {
       setIsModalOpen(false);
     } catch (err: any) {
       console.error('Error creating material return:', err);
-      toast.error('Error creating material return: ' + (err?.message || 'Unknown error'));
+      toast.error(err?.message || 'Material return not saved');
     } finally {
       setIsSubmitting(false);
     }

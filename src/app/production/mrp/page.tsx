@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import type { MRPItemRequirement } from '../../../types/production';
 import { useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
 import { toast } from '../../../context/ToastContext';
@@ -31,7 +32,9 @@ function MRPContent() {
   const initialTab = searchParams.get('tab') || 'mrp';
 
   const {
-    mrpRequirements = [],
+    boms = [],
+    stockBalances = [],
+    purchaseOrders = [],
     workOrders = [],
     materialIssues = [],
     itemMasters = [],
@@ -41,6 +44,81 @@ function MRPContent() {
     openJobModal,
     currentUser,
   } = useERP();
+
+  /**
+   * MRP engine (this list was never filled before, so the tab was always empty).
+   * For every BOM line: still needed = BOM qty - already issued to that job; then
+   * net requirement = still needed - free store stock - open PO qty. Stock and open POs are shared out
+   * over the jobs in turn, so one lot of stock is never counted for two jobs.
+   */
+  const mrpRequirements = useMemo<MRPItemRequirement[]>(() => {
+    const low = (v: any) => String(v ?? '').split(' (')[0].trim().toLowerCase();
+    const free = new Map<string, number>();
+    const reserved = new Map<string, number>();
+    (stockBalances || []).forEach((b: any) => {
+      const k = low(b.itemCode || b.itemName);
+      if (!k) return;
+      free.set(k, (free.get(k) || 0) + Number(b.usableQty ?? b.availableQty ?? 0));
+      reserved.set(k, (reserved.get(k) || 0) + Number(b.reservedQty || 0));
+    });
+    const openPo = new Map<string, number>();
+    (purchaseOrders || []).forEach((po: any) => {
+      if (/received|closed|cancel|reject/i.test(String(po.status || ''))) return;
+      (po.items || []).forEach((it: any) => {
+        const k = low(it.itemCode || it.itemName);
+        const left = Number(it.orderedQuantity || it.quantity || 0) - Number(it.receivedQuantity || 0);
+        if (k && left > 0) openPo.set(k, (openPo.get(k) || 0) + left);
+      });
+    });
+    const issued = new Map<string, number>();
+    (materialIssues || []).forEach((iss: any) => {
+      const job = String(iss.jobId || iss.jobNumber || '');
+      (iss.items || []).forEach((it: any) => {
+        const k = `${job}|${low(it.itemCode || it.itemName)}`;
+        issued.set(k, (issued.get(k) || 0) + Number(it.issuedQuantity || 0));
+      });
+    });
+    const masters = new Map<string, any>();
+    (itemMasters || []).forEach((m: any) => { masters.set(low(m.itemCode), m); masters.set(low(m.itemName), m); });
+    const rows: MRPItemRequirement[] = [];
+    (boms || []).forEach((bom: any) => {
+      const jobNumber = String(bom.jobNumber || bom.projectId || '');
+      (bom.items || []).forEach((it: any, i: number) => {
+        const m = masters.get(low(it.partNumber || it.itemCode)) || masters.get(low(it.itemName));
+        const code = m?.itemCode || it.partNumber || it.itemCode || '';
+        const k = low(code || it.itemName);
+        if (!k) return;
+        const needed = Math.max(0, Number(it.quantity || 0) - (issued.get(`${jobNumber}|${k}`) || 0));
+        const stockFree = Math.max(0, free.get(k) || 0);
+        const fromStock = Math.min(needed, stockFree);
+        free.set(k, stockFree - fromStock);
+        const po = Math.max(0, openPo.get(k) || 0);
+        const fromPo = Math.min(needed - fromStock, po);
+        openPo.set(k, po - fromPo);
+        const net = Math.max(0, needed - fromStock - fromPo);
+        const unitCost = Number(it.estimatedRate || m?.defaultPurchaseRate || m?.standardCost || 0);
+        rows.push({
+          id: `${bom.id || bom.bomNumber}-${it.id || i}`,
+          itemId: m?.id || code,
+          itemCode: code,
+          itemName: it.itemName || m?.itemName || code,
+          category: it.itemType || m?.category || '',
+          uom: it.unit || m?.uom || '',
+          requiredQuantity: needed,
+          availableStockQty: stockFree,
+          reservedStockQty: reserved.get(k) || 0,
+          openPoQty: fromPo,
+          netRequirementQty: net,
+          materialStatus: net <= 0 ? (fromPo > 0 ? 'Reserved' : 'Available') : fromStock + fromPo > 0 ? 'Material Shortage' : 'Purchase Required',
+          unitCost,
+          totalCost: net * unitCost,
+          jobId: jobNumber,
+          jobNumber,
+        });
+      });
+    });
+    return rows;
+  }, [boms, stockBalances, purchaseOrders, materialIssues, itemMasters]);
 
   const [activeTab, setActiveTab] = useState<'mrp' | 'availability' | 'issue'>(
     initialTab === 'availability' ? 'availability' : initialTab === 'issue' ? 'issue' : 'mrp'

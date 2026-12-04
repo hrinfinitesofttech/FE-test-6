@@ -22,7 +22,7 @@ export default function CreateItemMasterPage() {
   const [formData, setFormData] = useState({
     itemCode: initialCode,
     itemName: '',
-    itemType: '',
+    itemType: 'Raw Material',
     category: itemCategories[0]?.categoryName || '',
     description: '',
     currentStock: 0,
@@ -139,6 +139,14 @@ export default function CreateItemMasterPage() {
               { label: 'Carbon Steel Heavy Plates', value: 'Carbon Steel Heavy Plates' },
               { label: 'Industrial Fasteners & Bolts', value: 'Industrial Fasteners & Bolts' },
             ]}
+          />
+
+          <ERPSelect
+            label="Item Type"
+            required
+            value={formData.itemType}
+            onChange={(e) => setFormData({ ...formData, itemType: e.target.value })}
+            options={['Raw Material', 'Sheet', 'Pipe', 'Tube', 'Plate', 'Component', 'Bought-Out Item', 'Consumable', 'Hardware', 'Electrical', 'Pneumatic', 'Finished Good', 'Semi Finished', 'Scrap'].map((t) => ({ label: t, value: t }))}
           />
 
           <ERPSelect

@@ -311,8 +311,16 @@ function GoodsReceiptContent() {
     e.preventDefault();
     if (isSubmitting) return;
 
-    if (inwardItems.length === 0) {
-      toast.warning('Please add at least one item line to inward.');
+    const lines = inwardItems.filter((itm) => String(itm.itemName || itm.itemCode || itm.description || '').trim() || Number(itm.receivedQuantity) > 0);
+    const suppOk = !!(supplierName || supplierId || selectedSupplier);
+    const problems = [
+      !suppOk && 'supplier',
+      !lines.length && 'at least one item line',
+      lines.some((itm) => !String(itm.itemName || itm.itemCode || itm.description || '').trim()) && 'item on every line',
+      lines.some((itm) => !(Number(itm.receivedQuantity) > 0)) && 'received quantity on every line',
+    ].filter(Boolean);
+    if (problems.length) {
+      toast.warning(`Please fill: ${problems.join(', ')}`);
       return;
     }
 
@@ -330,12 +338,12 @@ function GoodsReceiptContent() {
         grnNumberInput.trim() ||
         `GRN\\Process\\${String((goodsReceipts?.length || 0) + 1).padStart(4, '0')}\\${new Date(grnDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.')}`;
 
-      const formattedGrnItems: GRNItem[] = inwardItems.map((itm, idx) => ({
+      const formattedGrnItems: GRNItem[] = lines.map((itm, idx) => ({
         id: `GRNITM-${Date.now()}-${idx + 1}`,
         grnId: finalGrnNumber,
-        itemId: `ITM-${itm.itemCode || idx + 1}`,
-        itemCode: itm.itemCode || `CODE-${idx + 1}`,
-        itemName: itm.itemName || itm.description || `Item #${idx + 1}`,
+        itemId: itm.itemCode || '',
+        itemCode: itm.itemCode || '',
+        itemName: itm.itemName || itm.description || itm.itemCode || '',
         description: itm.description || itm.itemName,
         specification: itm.description,
         makeBrand: itm.makeBrand,
@@ -363,12 +371,12 @@ function GoodsReceiptContent() {
 
       // the GRN belongs to the project / job of its purchase order (it was always saved against a fixed sample project)
       const linkedPo: any = purchaseOrders.find((p) => p.id === poId || p.poNumber === poNumber || (poNumber && p.poNumber === poNumber));
-      addGRN({
+      await addGRN({
         grnDate: grnDate,
         supplierId: finalSuppId,
         supplierName: finalSuppName,
         supplierAddress: supplierAddress || '',
-        gateEntryNumber: gateEntryNo || `0040/17-18/Process-[${grnDate}]`,
+        gateEntryNumber: gateEntryNo || '',
         gateEntryDate: gateEntryDate,
         deliveryChallanNumber: dcNo || '',
         challanDate: challanDate,
@@ -399,12 +407,15 @@ function GoodsReceiptContent() {
         storeManager: storeManager,
         hod: hod,
         accountManager: accountManager,
-        remarks: remarks || 'Received in good sealed condition as per supplier delivery challan.',
+        remarks: remarks || '',
       });
 
       setIsModalOpen(false);
-      toast.success(`GRN ${finalGrnNumber} created successfully! Stock register updated.`);
-      setSuccessMessage(`GRN ${finalGrnNumber} created successfully! Stock register updated.`);
+      const msg = directInward
+        ? `GRN ${finalGrnNumber} saved. Stock added.`
+        : `GRN ${finalGrnNumber} saved. Stock will be added when QC accepts the material.`;
+      toast.success(msg);
+      setSuccessMessage(msg);
       if (directInward) {
         setStockAddedBanner(true);
       }

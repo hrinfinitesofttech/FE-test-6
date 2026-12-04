@@ -364,11 +364,12 @@ function MaterialIssueContent() {
     );
   };
 
+  // all warehouses of the item together (the server takes an issue from any of them)
   const getItemUsableStock = (itemIdOrCode: string) => {
-    const stock = stockBalances.find(
-      (s) => s.itemId === itemIdOrCode || s.itemCode?.toLowerCase() === itemIdOrCode?.toLowerCase()
-    );
-    return stock?.usableQty ?? stock?.availableQty ?? 0;
+    const key = String(itemIdOrCode || '').trim().toLowerCase();
+    return stockBalances
+      .filter((s) => (s.itemCode || '').trim().toLowerCase() === key || String(s.itemId || '').trim().toLowerCase() === key)
+      .reduce((sum, s) => sum + (Number(s.usableQty ?? s.availableQty ?? 0) || 0), 0);
   };
 
   const defaultWarehouse: any = {
@@ -467,6 +468,11 @@ function MaterialIssueContent() {
     const validLines = issueLines.filter((l) => Number(l.issueQty) > 0);
     if (validLines.length === 0) {
       toast.warning('Invalid Issue Quantity', 'Please enter an issue quantity greater than 0 for at least one item.');
+      return;
+    }
+    const short = validLines.filter((l) => Number(l.issueQty) > getItemUsableStock(l.itemCode || l.itemId));
+    if (short.length) {
+      toast.error(`Not enough stock: ${short.map((l) => `${l.itemName} needs ${l.issueQty}, in stock ${getItemUsableStock(l.itemCode || l.itemId)}`).join('; ')}`);
       return;
     }
 

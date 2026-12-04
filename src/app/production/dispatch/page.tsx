@@ -163,7 +163,7 @@ function DispatchPageContent() {
   const [formCustomerName, setFormCustomerName] = useState('');
   const [formCustomerAddress, setFormCustomerAddress] = useState('');
   const [formDestinationCity, setFormDestinationCity] = useState('');
-  const [formVehicleNumber, setFormVehicleNumber] = useState('GJ-02.AT.3826');
+  const [formVehicleNumber, setFormVehicleNumber] = useState('');
   const [formTransporterName, setFormTransporterName] = useState('');
   const [formLrNumber, setFormLrNumber] = useState('');
   const [formDriverName, setFormDriverName] = useState('');
@@ -249,19 +249,11 @@ function DispatchPageContent() {
     setFormDate(new Date().toISOString().split('T')[0]);
     setFormCopyNo('1');
 
-    // Default to first customer if available
-    const cust = customers[0];
-    if (cust) {
-      setFormCustomerName(cust.companyName);
-      setFormCustomerAddress(cust.shippingAddress || cust.billingAddress || `${cust.city}, Gujarat`);
-      setFormDestinationCity(cust.city || 'Ahmedabad');
-    } else {
-      setFormCustomerName('UMA Food');
-      setFormCustomerAddress('GIDC Industrial Estate, Rajpur Road, Kadi - 382715');
-      setFormDestinationCity('Kadi');
-    }
-
-    setFormVehicleNumber('GJ-02.AT.3826');
+    // A new challan starts empty: the user picks the customer (the list below suggests the ones in CRM)
+    setFormCustomerName('');
+    setFormCustomerAddress('');
+    setFormDestinationCity('');
+    setFormVehicleNumber('');
     setFormTransporterName('');
     setFormLrNumber('');
     setFormDriverName('');
@@ -275,7 +267,7 @@ function DispatchPageContent() {
     setFormItems([
       {
         srNo: 1,
-        particulars: 'Industrial Equipment Scope / Job Parts',
+        particulars: '',
         quantity: '1',
         unitOrAmount: '1 Nos',
         notes: '',
@@ -393,20 +385,32 @@ function DispatchPageContent() {
   // Submit / Save Challan to Database
   const handleSaveChallan = async (e: React.FormEvent) => {
     e.preventDefault();
+    const lines = formItems.filter((it) => String(it.particulars || '').trim());
+    const missing = [
+      !formCustomerName.trim() && 'customer name',
+      !formCustomerAddress.trim() && 'delivery address',
+      !formVehicleNumber.trim() && 'vehicle number',
+      !lines.length && 'at least one item (particulars)',
+      lines.some((it) => !(parseFloat(String(it.quantity).replace(/[^0-9.]/g, '')) > 0)) && 'quantity for every item',
+    ].filter(Boolean);
+    if (missing.length) {
+      toast.error(`Please fill: ${missing.join(', ')}`);
+      return;
+    }
 
     const payload = {
       dispatch_number: formChallanNo || generateNextChallanNo(),
       challan_number: formChallanNo || generateNextChallanNo(),
       copy_number: formCopyNo || '1',
       dispatch_date: formDate,
-      customer_name: formCustomerName || 'M/s Customer',
-      customer_address: formCustomerAddress || 'Customer Site Address',
+      customer_name: formCustomerName.trim(),
+      customer_address: formCustomerAddress.trim(),
       destination_city: formDestinationCity,
       job_id: formJobNumber,
       job_number: formJobNumber,
       work_order_number: formJobNumber,
       qc_report_no: formQcReportNo,
-      product_name: formItems[0]?.particulars || 'Fabrication Equipment',
+      product_name: lines[0]?.particulars || '',
       specification: `Challan #${formChallanNo} - Vehicle: ${formVehicleNumber}`,
       quantity: parseFloat(calculatedTotalQuantity) || 1,
       uom: formItems[0]?.unitOrAmount || 'NOS',
@@ -416,7 +420,7 @@ function DispatchPageContent() {
       driver_name: formDriverName,
       driver_mobile: formDriverMobile,
       e_way_bill_number: formEWayBillNumber,
-      items: formItems,
+      items: lines.map((it, i) => ({ ...it, srNo: i + 1 })),
       total_quantity_text: calculatedTotalQuantity,
       total_amount_text: calculatedTotalQuantity,
       department: formDepartment || 'Dispatch / Logistics',
@@ -949,10 +953,22 @@ function DispatchPageContent() {
                     type="text"
                     required
                     value={formCustomerName}
-                    onChange={(e) => setFormCustomerName(e.target.value)}
-                    placeholder="e.g. UMA Food / Ananth Chem"
+                    list="dc-customer-list"
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setFormCustomerName(v);
+                      const c = customers.find((x) => (x.companyName || '').toLowerCase() === v.trim().toLowerCase());
+                      if (c) {
+                        if (!formCustomerAddress.trim()) setFormCustomerAddress(c.shippingAddress || c.billingAddress || c.city || '');
+                        if (!formDestinationCity.trim() && c.city) setFormDestinationCity(c.city);
+                      }
+                    }}
+                    placeholder="Type or pick the customer"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
                   />
+                  <datalist id="dc-customer-list">
+                    {customers.map((c) => <option key={`dc-c-${c.id}`} value={c.companyName} />)}
+                  </datalist>
                 </div>
 
                 {/* Delivery Address */}
@@ -965,7 +981,7 @@ function DispatchPageContent() {
                     required
                     value={formCustomerAddress}
                     onChange={(e) => setFormCustomerAddress(e.target.value)}
-                    placeholder="e.g. GIDC Industrial Estate, Rajpur Road, Kadi - 382715"
+                    placeholder="Delivery site address"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-amber-500"
                   />
                 </div>

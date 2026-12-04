@@ -162,57 +162,28 @@ export default function ItemMasterListPage() {
     code: (s.itemCode || (s as any).item_code || '').trim().toLowerCase(),
     name: (s.itemName || (s as any).item_name || '').split(' (')[0].trim().toLowerCase(),
   })), [stockBalances]);
-  const stockByCode = useMemo(() => {
-    const m = new Map<string, number>();
-    stockIndex.forEach((x, i) => { if (x.code && !m.has(x.code)) m.set(x.code, i); });
-    return m;
+  // Stock of an item = all its stock rows (one per warehouse) added up, matched by the EXACT code (else exact name).
+  // It used to take the first row whose name merely CONTAINED the item name, or the GRN receipts (which never go
+  // down) -- so material issues never showed as less stock here.
+  const stockTotals = useMemo(() => {
+    const byCode = new Map<string, number>();
+    const byName = new Map<string, number>();
+    stockIndex.forEach(({ s, code, name }) => {
+      const q = Number((s as any).availableQty ?? (s as any).quantity ?? 0) || 0;
+      if (code) byCode.set(code, (byCode.get(code) || 0) + q);
+      if (name) byName.set(name, (byName.get(name) || 0) + q);
+    });
+    return { byCode, byName };
   }, [stockIndex]);
-  const grnIndex = useMemo(() => (goodsReceipts || [])
-    .filter((g) => g.status === 'Accepted' || g.status === 'Received' || (g as any).directInward)
-    .flatMap((g) => g.items || [])
-    .map((gitm: any) => ({
-      code: (gitm.itemCode || gitm.partNumber || '').trim().toLowerCase(),
-      name: (gitm.itemName || gitm.description || '').split(' (')[0].trim().toLowerCase(),
-      qty: Number(gitm.acceptedQuantity || gitm.acceptedQty || gitm.receivedQuantity || gitm.receivedQty || gitm.quantity || gitm.poQuantity || 0),
-    })), [goodsReceipts]);
 
   // Helper to extract stock/quantity
   const getItemQuantity = useCallback((item: ItemMaster) => {
-    const cleanName = (item.itemName || '').trim().toLowerCase();
     const cleanCode = (item.itemCode || item.id || '').trim().toLowerCase();
-
-    // 1. Check matching stock balances for live available quantity (same rule as before: first row that matches by code or name)
-    let hit = -1;
-    const byCode = cleanCode ? stockByCode.get(cleanCode) : undefined;
-    for (let i = 0; i < stockIndex.length; i++) {
-      if (byCode !== undefined && i > byCode) break;           // nothing before the code match can win after it
-      const x = stockIndex[i];
-      if ((cleanCode && x.code === cleanCode) || (cleanName && (x.name === cleanName || x.name.includes(cleanName) || cleanName.includes(x.name)))) { hit = i; break; }
-    }
-    const matchedStock = hit >= 0 ? stockIndex[hit].s : undefined;
-    if (matchedStock && typeof matchedStock.availableQty === 'number') {
-      return matchedStock.availableQty;
-    }
-    if (matchedStock && typeof (matchedStock as any).quantity === 'number') {
-      return (matchedStock as any).quantity;
-    }
-
-    // 2. Check received or accepted GRNs for actual inwarded quantity
-    let grnInwardQty = 0;
-    for (const g of grnIndex) {
-      if ((cleanCode && (g.code === cleanCode || g.code.includes(cleanCode) || cleanCode.includes(g.code))) ||
-          (cleanName && (g.name === cleanName || g.name.includes(cleanName) || cleanName.includes(g.name)))) grnInwardQty += g.qty;
-    }
-    if (grnInwardQty > 0) {
-      return grnInwardQty;
-    }
-
-    if (item.currentStock !== undefined && item.currentStock !== null) {
-      return Number(item.currentStock);
-    }
-
-    return Number((item as any).quantity ?? 0);
-  }, [stockIndex, stockByCode, grnIndex]);
+    const cleanName = (item.itemName || '').split(' (')[0].trim().toLowerCase();
+    if (cleanCode && stockTotals.byCode.has(cleanCode)) return stockTotals.byCode.get(cleanCode) as number;
+    if (cleanName && stockTotals.byName.has(cleanName)) return stockTotals.byName.get(cleanName) as number;
+    return Number(item.currentStock ?? (item as any).quantity ?? 0) || 0;
+  }, [stockTotals]);
 
   // Helper to extract description
   const getItemDescription = (item: ItemMaster) => {

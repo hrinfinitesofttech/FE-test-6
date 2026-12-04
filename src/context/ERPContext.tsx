@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from './ToastContext';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getModule, getPageGrants, matchPageByLabel, normalizeModuleId } from '../lib/pageRegistry';
 import { usePathname } from 'next/navigation';
@@ -197,6 +198,8 @@ import {
   PayrollStatusType,
 } from '../types/hr';
 import {
+
+
   mockDesignations,
   mockEmployeeDocuments,
   mockEmployeeOnboardings,
@@ -387,6 +390,7 @@ import {
   PayableAging,
 } from '../types/accounting';
 import {
+
   INITIAL_FINANCIAL_YEARS,
   INITIAL_CHART_OF_ACCOUNTS,
   INITIAL_ACCOUNT_GROUPS,
@@ -417,6 +421,72 @@ import {
 } from '../lib/projectPlanningHelper';
 import { sortByLatestDesc } from '../lib/sortHelper';
 import { triggerNotificationAlert } from '../lib/notificationAudio';
+
+// A record the server refused only lives in this browser and vanishes on refresh: tell the user why, plainly.
+/** A store scrap entry from the API (camelCase or snake_case) in the shape the Scrap & Rejection page uses. */
+function normalizeScrapEntry(x: any): ScrapEntry {
+  return {
+    id: String(x.id),
+    scrapNumber: x.scrapNumber || x.scrap_number || String(x.id),
+    entryDate: x.entryDate || x.date || '',
+    itemId: x.itemId || x.item_id || '',
+    itemCode: x.itemCode || x.item_code || '',
+    itemName: x.itemName || x.item_name || '',
+    quantity: Number(x.quantity || 0),
+    uom: x.uom || '',
+    source: x.source || 'Other',
+    jobId: x.jobId || x.job_id || '',
+    reason: x.reason || '',
+    warehouseId: x.warehouseId || x.warehouse_id || '',
+    warehouseName: x.warehouseName || x.warehouse_name || '',
+    scrapLocation: x.scrapLocation || x.scrap_location || '',
+    estimatedValue: Number(x.estimatedValue ?? x.estimated_value ?? 0),
+    disposalStatus: x.disposalStatus || x.status || 'Moved to Scrap',
+    remarks: x.remarks || '',
+    createdBy: x.createdBy || x.created_by || '',
+    createdAt: x.createdAt || x.created_at || '',
+  } as ScrapEntry;
+}
+
+function saveFailed(what: string, err: any) {
+  console.warn(`Failed to save ${what}:`, err);
+  const d = err?.data;
+  const detail = d && typeof d === 'object'
+    ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ')
+    : (err?.message || '');
+  toast.error(`${what} was NOT saved on the server — it will disappear on refresh. ${detail}`.trim());
+}
+
+// One stock row from the server, in the shape the screens use (on-hand quantity = availableQty).
+function normalizeStockRow(s: any): StockBalance {
+  const available = Number(s.availableQty ?? s.quantity ?? s.available_quantity ?? s.availableQuantity ?? s.currentQuantity ?? 0);
+  const reserved = Number(s.reservedQty ?? s.reserved_quantity ?? s.reservedQuantity ?? 0);
+  const usable = Number(s.usableQty ?? s.usable_quantity ?? (available - reserved));
+  const rate = Number(s.averageRate ?? s.average_unit_cost ?? s.unit_rate ?? s.unitRate ?? s.rate ?? s.standardCost ?? 0);
+  const valuation = Number(s.stockValue ?? s.total_value ?? s.totalValue ?? (usable * rate));
+  return {
+    ...s,
+    id: String(s.id || s.item_id || s.itemCode || `stk-${Math.random().toString(36).slice(2, 6)}`),
+    itemId: s.itemId || s.item_id || '',
+    itemCode: s.itemCode || s.item_code || '',
+    itemName: s.itemName || s.item_name || '',
+    category: s.category || s.category_name || '',
+    warehouseId: s.warehouseId || s.warehouse_id || '',
+    warehouseName: s.warehouseName || s.warehouse_name || 'Main Raw Material & Plate Yard',
+    locationCode: s.locationCode || s.location_code || s.bin_location || 'W1-ZA-R1-S1-B01',
+    batchLot: s.batchLot || s.batch_lot || s.heat_number || s.lot_number || '-',
+    availableQty: isNaN(available) ? 0 : available,
+    reservedQty: isNaN(reserved) ? 0 : reserved,
+    allocatedQty: Number(s.allocatedQty ?? s.allocated_quantity ?? 0),
+    inTransitQty: Number(s.inTransitQty ?? s.in_transit_quantity ?? 0),
+    damagedQty: Number(s.damagedQty ?? s.damaged_quantity ?? 0),
+    rejectedQty: Number(s.rejectedQty ?? s.rejected_quantity ?? 0),
+    usableQty: isNaN(usable) ? 0 : usable,
+    averageRate: isNaN(rate) ? 0 : rate,
+    stockValue: isNaN(valuation) ? 0 : valuation,
+    lastUpdatedDate: s.lastUpdatedDate || s.last_updated_date || s.updated_at || s.updatedAt || new Date().toISOString().split('T')[0],
+  } as StockBalance;
+}
 
 export interface QuotationFullUpdate {
   revisionNumber: string;
@@ -761,7 +831,7 @@ interface ERPContextType {
   openingStocks: OpeningStock[];
   addOpeningStock: (stock: Omit<OpeningStock, 'id'>) => void;
   goodsReceipts: GoodsReceiptNote[];
-  addGRN: (grn: Omit<GoodsReceiptNote, 'id' | 'grnNumber' | 'createdAt'>) => void;
+  addGRN: (grn: Omit<GoodsReceiptNote, 'id' | 'grnNumber' | 'createdAt'>) => Promise<any>;
   inwardGRNToStock: (grnIdOrNumber: string) => void;
   qcInspections: QCInspection[];
   addQCInspection: (qc: Omit<QCInspection, 'id' | 'inspectionNumber'>) => void;
@@ -784,13 +854,13 @@ interface ERPContextType {
   materialIssues: MaterialIssue[];
   addMaterialIssue: (issue: Omit<MaterialIssue, 'id' | 'issueNumber' | 'createdAt'>) => Promise<MaterialIssue> | void;
   materialReturns: MaterialReturn[];
-  addMaterialReturn: (ret: Omit<MaterialReturn, 'id' | 'returnNumber' | 'createdAt'>) => MaterialReturn;
+  addMaterialReturn: (ret: Omit<MaterialReturn, 'id' | 'returnNumber' | 'createdAt'>) => Promise<MaterialReturn>;
   stockTransfers: StockTransfer[];
   addStockTransfer: (transfer: Omit<StockTransfer, 'id' | 'transferNumber' | 'createdAt'>) => void;
   stockAdjustments: StockAdjustment[];
   addStockAdjustment: (adj: Omit<StockAdjustment, 'id' | 'adjustmentNumber' | 'createdAt'>) => void;
   scrapEntries: ScrapEntry[];
-  addScrapEntry: (scrap: Omit<ScrapEntry, 'id' | 'scrapNumber' | 'createdAt'>) => void;
+  addScrapEntry: (scrap: Omit<ScrapEntry, 'id' | 'scrapNumber' | 'createdAt'>) => Promise<ScrapEntry>;
   physicalStockCounts: PhysicalStockCount[];
   addPhysicalStockCount: (count: Omit<PhysicalStockCount, 'id' | 'countNumber'>) => void;
   stockLedgers: StockLedgerEntry[];
@@ -4233,6 +4303,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         api.store.materialIssues.list(),
         api.store.materialReturns.list(),
         api.store.qcInspections(),
+        api.store.scrap(),
       ]);
 
       const rawItems = val<any[]>(results[0]);
@@ -4325,35 +4396,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
       const rawStock = val<any[]>(results[5]);
       if (rawStock && Array.isArray(rawStock)) {
-        const normalizedStock: StockBalance[] = rawStock.map((s: any) => {
-          const available = Number(s.availableQty ?? s.available_quantity ?? s.quantity ?? s.currentQuantity ?? 0);
-          const reserved = Number(s.reservedQty ?? s.reserved_quantity ?? 0);
-          const usable = Number(s.usableQty ?? s.usable_quantity ?? (available - reserved));
-          const rate = Number(s.averageRate ?? s.average_unit_cost ?? s.unit_rate ?? s.rate ?? s.standardCost ?? 0);
-          const valuation = Number(s.stockValue ?? s.total_value ?? (usable * rate));
-          return {
-            ...s,
-            id: String(s.id || s.item_id || s.itemCode || `stk-${Math.random().toString(36).slice(2, 6)}`),
-            itemId: s.itemId || s.item_id || '',
-            itemCode: s.itemCode || s.item_code || '',
-            itemName: s.itemName || s.item_name || '',
-            category: s.category || s.category_name || '',
-            warehouseId: s.warehouseId || s.warehouse_id || '',
-            warehouseName: s.warehouseName || s.warehouse_name || 'Main Raw Material & Plate Yard',
-            locationCode: s.locationCode || s.location_code || s.bin_location || 'W1-ZA-R1-S1-B01',
-            batchLot: s.batchLot || s.batch_lot || s.heat_number || s.lot_number || '-',
-            availableQty: isNaN(available) ? 0 : available,
-            reservedQty: isNaN(reserved) ? 0 : reserved,
-            allocatedQty: Number(s.allocatedQty ?? s.allocated_quantity ?? 0),
-            inTransitQty: Number(s.inTransitQty ?? s.in_transit_quantity ?? 0),
-            damagedQty: Number(s.damagedQty ?? s.damaged_quantity ?? 0),
-            rejectedQty: Number(s.rejectedQty ?? s.rejected_quantity ?? 0),
-            usableQty: isNaN(usable) ? 0 : usable,
-            averageRate: isNaN(rate) ? 0 : rate,
-            stockValue: isNaN(valuation) ? 0 : valuation,
-            lastUpdatedDate: s.lastUpdatedDate || s.last_updated_date || s.updated_at || new Date().toISOString().split('T')[0],
-          };
-        });
+        const normalizedStock: StockBalance[] = rawStock.map(normalizeStockRow);
         setStockBalances(normalizedStock);
         if (typeof window !== 'undefined') {
           try { if (normalizedStock.length <= 400) localStorage.setItem('UMA_ERP_stockBalances', JSON.stringify(normalizedStock)); } catch (_) {}
@@ -4444,6 +4487,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         if (typeof window !== 'undefined') {
           try { localStorage.setItem('UMA_ERP_qcInspections', JSON.stringify(normalizedQc)); } catch (_) {}
         }
+      }
+
+      // Scrap & Rejection register (it was never loaded before, so entries vanished on refresh)
+      const rawScrapEntries = val<any[]>(results[9]);
+      if (rawScrapEntries && Array.isArray(rawScrapEntries)) {
+        setScrapEntries(rawScrapEntries.map(normalizeScrapEntry));
       }
 
       lastSyncTimes.current['store'] = Date.now();
@@ -5134,6 +5183,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     else if (p.startsWith('/purchase') || p.startsWith('/procurement')) keys.push('purchase', 'store', 'projects', 'designer');
     else if (p.startsWith('/store/bom-verification')) keys.push('store', 'designer', 'projects', 'purchase'); // BOMs, project names, existing PRs
     else if (p.startsWith('/store') || p.startsWith('/inventory') || p.startsWith('/warehouse')) keys.push('store', 'purchase', 'projects');
+    else if (p.startsWith('/production/mrp')) keys.push('production', 'designer', 'store', 'purchase', 'projects'); // BOMs, stock, open POs
     else if (p.startsWith('/production') || p.startsWith('/manufacturing')) keys.push('production', 'projects', 'store', 'designer');
     else if (p.startsWith('/maintenance') || p.startsWith('/service')) keys.push('maintenance', 'crm', 'projects');
     else if (p.startsWith('/accounting') || p.startsWith('/accounts') || p.startsWith('/finance')) keys.push('accounting', 'crm', 'purchase');
@@ -6507,7 +6557,20 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return updated;
         });
       }
-    }).catch((err) => console.warn('Failed to sync customer to backend:', err));
+    }).catch((err) => {
+      // the server refused it: take the customer off the list again and say why, instead of looking saved
+      console.warn('Failed to sync customer to backend:', err);
+      setCustomers((prev) => {
+        const updated = prev.filter((c) => c.id !== custId);
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_customers', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+      const d = (err as any)?.data;
+      const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join(' · ') : (err as any)?.message || '';
+      toast.error(`Customer "${newCust.companyName}" was NOT saved. ${detail}`.trim());
+    });
     return newCust;
   };
 
@@ -6520,7 +6583,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('UPDATE', 'CRM', 'Customers', id, `Updated Customer ${id}`);
-    api.crm.customers.update(id, custData).catch((err) => console.warn('Failed to update customer on backend:', err));
+    api.crm.customers.update(id, custData).catch((err) => { console.warn('Failed to update customer on backend:', err); toast.error('Customer changes were NOT saved on the server. Please check the fields and save again.'); });
   };
 
   const deleteCustomer = (id: string) => {
@@ -10529,7 +10592,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return next;
         });
       }
-    }).catch((err) => console.warn('Failed to sync supplier to backend:', err));
+    }).catch((err) => saveFailed('Supplier', err));
   };
 
   const updateSupplier = (id: string, updates: Partial<Supplier>) => {
@@ -11149,7 +11212,20 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return updated;
         });
       }
-    }).catch((err) => console.warn('Failed to sync item to backend:', err));
+    }).catch((err: any) => {
+      // the item was NOT saved: take it off the screen again and say why, instead of letting it vanish on the next refresh
+      console.warn('Failed to sync item to backend:', err);
+      setItemMasters((prev) => {
+        const updated = prev.filter((i) => i.id !== id);
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_itemMasters', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+      const d = err?.data;
+      const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
+      toast.error(`Item "${data.itemName}" was NOT saved. ${detail}`);
+    });
   };
 
   const updateItemMaster = (id: string, updates: Partial<ItemMaster>) => {
@@ -11162,7 +11238,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('UPDATE', 'Store', 'Item Master', id, `Updated item ${id}`);
     // Sync to PythonAnywhere backend
-    api.store.items.update(id, updates).catch((err) => console.warn('Failed to update item on backend:', err));
+    api.store.items.update(id, updates).catch((err: any) => {
+      console.warn('Failed to update item on backend:', err);
+      toast.error(`Item ${id}: changes were NOT saved on the server. ${err?.message || ''}`);
+    });
   };
 
   const deleteItemMaster = (id: string) => {
@@ -11275,6 +11354,32 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   };
 
+  // After any stock document is saved, take the stock from the server: it is the only place that knows the truth
+  // (issues / returns / transfers / adjustments / QC acceptance are all applied there).
+  const refreshStock = async () => {
+    try {
+      const raw: any = await request<any[]>('/stock/', {}, true);
+      const rows: StockBalance[] = (Array.isArray(raw) ? raw : raw?.results || []).map(normalizeStockRow);
+      setStockBalances(rows);
+      const byCode = new Map<string, number>();
+      rows.forEach((r) => {
+        const k = String(r.itemCode || '').trim().toLowerCase();
+        if (k) byCode.set(k, (byCode.get(k) || 0) + Number(r.availableQty || 0));
+      });
+      setItemMasters((prev) => {
+        const updated = prev.map((it) => {
+          const k = String(it.itemCode || '').trim().toLowerCase();
+          return byCode.has(k) ? { ...it, currentStock: byCode.get(k) as number } : it;
+        });
+        try { localStorage.setItem('UMA_ERP_itemMasters', JSON.stringify(updated)); } catch (_) {}
+        return updated;
+      });
+      try { if (rows.length <= 400) localStorage.setItem('UMA_ERP_stockBalances', JSON.stringify(rows)); } catch (_) {}
+    } catch (err) {
+      console.warn('Could not refresh stock from the server:', err);
+    }
+  };
+
   const addGRN = (data: Omit<GoodsReceiptNote, 'id' | 'grnNumber' | 'createdAt'>) => {
     const grnNumber = `GRN-${new Date().getFullYear()}-${String((goodsReceipts?.length || 0) + 1).padStart(4, '0')}`;
     const isDirectInward = (data as any).directInward === true || (data as any).status === 'Accepted';
@@ -11289,211 +11394,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const updated = [newGrn, ...(prev || [])];
       try { localStorage.setItem('UMA_ERP_goodsReceipts', JSON.stringify(updated)); } catch (_) {}
       return updated;
-    });
-
-    // If direct inward is chosen, immediately credit store room stock balances and item masters
-    if (isDirectInward && newGrn.items && newGrn.items.length > 0) {
-      setStockBalances((prev) => {
-        let updated = [...(prev || [])];
-        newGrn.items.forEach((itm: any) => {
-          const qty = Number(itm.acceptedQuantity || itm.acceptedQty || itm.receivedQuantity || itm.receivedQty || itm.quantity || itm.poQuantity || 1);
-          const rawCode = String(itm.itemCode || itm.partNumber || '').trim();
-          const itmCode = rawCode.toLowerCase();
-          const rawName = String(itm.itemName || itm.description || '').split(' (')[0].trim();
-          const itmName = rawName.toLowerCase();
-          const rate = Number(itm.unitPrice || itm.unitRate || 150);
-
-          const matchIdx = updated.findIndex((s) => {
-            const sCode = String(s.itemCode || (s as any).item_code || '').trim().toLowerCase();
-            const sName = String(s.itemName || (s as any).item_name || '').split(' (')[0].trim().toLowerCase();
-            return (
-              (itmCode && sCode === itmCode) ||
-              (itmCode && (sCode.includes(itmCode) || itmCode.includes(sCode))) ||
-              (itmName && sName === itmName) ||
-              (itmName && (sName.includes(itmName) || itmName.includes(sName)))
-            );
-          });
-
-          if (matchIdx >= 0) {
-            const existing = updated[matchIdx];
-            const newAvail = (existing.availableQty || 0) + qty;
-            const newUsable = (existing.usableQty || 0) + qty;
-            updated[matchIdx] = {
-              ...existing,
-              availableQty: newAvail,
-              usableQty: newUsable,
-              stockValue: newUsable * (existing.averageRate || rate),
-              lastUpdatedDate: new Date().toISOString().split('T')[0],
-            };
-          } else {
-            updated.push({
-              id: `STK-${rawCode || Date.now()}`,
-              itemId: itm.itemId || itm.id || `ITM-${Date.now().toString().slice(-4)}`,
-              itemCode: rawCode || 'INWARD-ITEM',
-              itemName: rawName || 'Received Material',
-              category: itm.category || 'Raw Material',
-              warehouseId: newGrn.warehouseId || 'wh-main',
-              warehouseName: newGrn.warehouseName || 'Main Raw Material Warehouse',
-              locationCode: itm.locationCode || 'WH-MAIN-BAY-01',
-              availableQty: qty,
-              reservedQty: 0,
-              allocatedQty: 0,
-              inTransitQty: 0,
-              damagedQty: 0,
-              rejectedQty: 0,
-              usableQty: qty,
-              averageRate: rate,
-              stockValue: qty * rate,
-              lastUpdatedDate: new Date().toISOString().split('T')[0],
-            });
-          }
-        });
-
-        try { localStorage.setItem('UMA_ERP_stockBalances', JSON.stringify(updated)); } catch (_) {}
-        return updated;
-      });
-
-      // ALSO update / add itemMasters for Store Items page (/store/items)
-      setItemMasters((prev) => {
-        let updatedItems = [...(prev || [])];
-        newGrn.items.forEach((itm: any) => {
-          const qty = Number(itm.acceptedQuantity || itm.acceptedQty || itm.receivedQuantity || itm.receivedQty || itm.quantity || itm.poQuantity || 1);
-          const rawCode = String(itm.itemCode || itm.partNumber || '').trim();
-          const rawName = String(itm.itemName || itm.description || '').split(' (')[0].trim();
-          const codeLower = rawCode.toLowerCase();
-          const nameLower = rawName.toLowerCase();
-          const rate = Number(itm.unitPrice || itm.unitRate || 150);
-
-          const idx = updatedItems.findIndex((m) => {
-            const mCode = String(m.itemCode || m.id || '').trim().toLowerCase();
-            const mName = String(m.itemName || '').trim().toLowerCase();
-            return (codeLower && mCode === codeLower) || (nameLower && mName === nameLower);
-          });
-
-          if (idx >= 0) {
-            const existing = updatedItems[idx];
-            updatedItems[idx] = {
-              ...existing,
-              currentStock: (existing.currentStock || 0) + qty,
-              updatedAt: new Date().toISOString().split('T')[0],
-            };
-          } else {
-            const newItemObj: ItemMaster = {
-              id: rawCode || `ITM-${Date.now().toString().slice(-4)}`,
-              itemCode: rawCode || `ITM-${Date.now().toString().slice(-4)}`,
-              itemName: rawName || 'Inward Material',
-              itemType: 'Plate',
-              category: 'Fasteners, Flanges & Hardware',
-              description: itm.description || rawName,
-              specification: itm.specification || 'As per Purchase Order',
-              brandMake: newGrn.supplierName || 'Jindal Stainless',
-              uom: itm.uom || 'PCS',
-              hsnCode: '7318',
-              defaultPurchaseRate: rate,
-              currentStock: qty,
-              minimumStock: 0,
-              reorderLevel: 5,
-              maximumStock: 100,
-              defaultWarehouse: newGrn.warehouseName || 'Main Store',
-              defaultLocationBin: 'BIN-01',
-              inspectionRequired: false,
-              status: 'Active',
-              createdAt: new Date().toISOString().split('T')[0],
-            } as any;
-            updatedItems.push(newItemObj);
-            api.store.items.create(newItemObj).catch(() => {});
-          }
-        });
-        if (typeof window !== 'undefined') {
-          try { localStorage.setItem('UMA_ERP_itemMasters', JSON.stringify(updatedItems)); } catch (_) {}
-        }
-        return updatedItems;
-      });
-    }
-
-    // Update Purchase Order status to 'Received'
-    if (newGrn.poNumber || (newGrn as any).poId) {
-      const targetPoNum = newGrn.poNumber || (newGrn as any).poId;
-      setPurchaseOrders((prev) => {
-        const updated = prev.map((po) => {
-          if (po.poNumber === targetPoNum || po.id === targetPoNum) {
-            return { ...po, status: 'Received' as any, updatedAt: new Date().toISOString().split('T')[0] };
-          }
-          return po;
-        });
-        if (typeof window !== 'undefined') {
-          try { localStorage.setItem('UMA_ERP_purchaseOrders', JSON.stringify(updated)); } catch (_) {}
-        }
-        return updated;
-      });
-      api.purchase.orders.update(targetPoNum, { status: 'Received' }).catch(() => {});
-    }
-
-    // Auto-generate QC Inspection items for the received GRN
-    const itemsToInspect = (newGrn.items && newGrn.items.length > 0) ? newGrn.items : [
-      {
-        id: `GRNITM-${Date.now().toString().slice(-4)}-1`,
-        grnId: grnNumber,
-        itemId: 'ITM-001',
-        itemCode: 'RAW-MAT',
-        itemName: 'Inward Material',
-        poQuantity: 1,
-        receivedQuantity: 1,
-        acceptedQuantity: 0,
-        rejectedQuantity: 0,
-        shortQuantity: 0,
-        uom: 'Nos',
-        unitPrice: 0,
-        totalAmount: 0,
-        locationCode: 'WH-MAIN-BAY-01',
-      }
-    ];
-
-    const autoQcList: QCInspection[] = itemsToInspect.map((itm: any, idx: number) => {
-      const qcNumber = `QC-${new Date().getFullYear()}-${String(qcInspections.length + idx + 1).padStart(4, '0')}`;
-      return {
-        id: qcNumber,
-        inspectionNumber: qcNumber,
-        inspectionDate: new Date().toISOString().split('T')[0],
-        grnId: grnNumber,
-        grnNumber: grnNumber,
-        itemId: itm.itemId || itm.id || 'ITM-001',
-        itemCode: itm.itemCode || 'RAW-MAT',
-        itemName: itm.itemName || itm.description || 'Raw Material',
-        jobId: newGrn.jobId || 'General Stock',
-        supplierName: newGrn.supplierName || 'Supplier',
-        requiredSpecification: 'Standard Technical Delivery Conditions (TDC)',
-        actualSpecification: 'Awaiting Lab / Dimension Verification',
-        inspectionParameters: 'Dimension check, Spectro PMI Chemical, Visual & MTC Verification',
-        sampleQuantity: Number(itm.receivedQuantity || itm.poQuantity || 1),
-        acceptedQuantity: 0,
-        rejectedQuantity: 0,
-        qcResult: 'Pending' as any,
-        inspectorName: '',
-        remarks: 'Auto-generated on GRN creation. Ready for QC inspection clearance.',
-      };
-    });
-
-    setQcInspections((prev) => {
-      const updated = [...autoQcList, ...prev];
-      if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_qcInspections', JSON.stringify(updated)); } catch (_) {}
-      }
-      return updated;
-    });
-
-    if (newGrn.jobId) {
-      updateJobStatus(newGrn.jobId, 'step-6', 'in_progress');
-    }
-
-    logAction('CREATE', 'Store', 'Goods Receipt', newGrn.id, `Received GRN ${newGrn.grnNumber} from ${newGrn.supplierName}`);
-    sendNotification({
-      title: `GRN Created: ${newGrn.grnNumber}`,
-      message: `Goods received from ${newGrn.supplierName} for PO ${newGrn.poNumber}. Auto-generated QC inspection.`,
-      type: 'info',
-      department: 'store',
-      priority: 'normal',
-      linkUrl: `/store/grn`,
     });
 
     const grnPayload = {
@@ -11539,7 +11439,78 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       items: newGrn.items || [],
       status: (newGrn as any).status || 'received',
     };
-    api.store.grns.create(grnPayload).then((res) => {
+    const afterSaved = () => {
+      // Update Purchase Order status to 'Received'
+      if (newGrn.poNumber || (newGrn as any).poId) {
+        const targetPoNum = newGrn.poNumber || (newGrn as any).poId;
+        setPurchaseOrders((prev) => {
+          const updated = prev.map((po) => {
+            if (po.poNumber === targetPoNum || po.id === targetPoNum) {
+              return { ...po, status: 'Received' as any, updatedAt: new Date().toISOString().split('T')[0] };
+            }
+            return po;
+          });
+          if (typeof window !== 'undefined') {
+            try { localStorage.setItem('UMA_ERP_purchaseOrders', JSON.stringify(updated)); } catch (_) {}
+          }
+          return updated;
+        });
+        api.purchase.orders.update(targetPoNum, { status: 'Received' }).catch(() => {});
+      }
+
+      // Auto-generate QC Inspection items for the received GRN
+      const itemsToInspect = (newGrn.items && newGrn.items.length > 0 && !isDirectInward) ? newGrn.items : [];
+
+      const autoQcList: QCInspection[] = itemsToInspect.map((itm: any, idx: number) => {
+        const qcNumber = `QC-${new Date().getFullYear()}-${String(qcInspections.length + idx + 1).padStart(4, '0')}`;
+        return {
+          id: qcNumber,
+          inspectionNumber: qcNumber,
+          inspectionDate: new Date().toISOString().split('T')[0],
+          grnId: grnNumber,
+          grnNumber: grnNumber,
+          itemId: itm.itemId || itm.id || 'ITM-001',
+          itemCode: itm.itemCode || 'RAW-MAT',
+          itemName: itm.itemName || itm.description || 'Raw Material',
+          jobId: newGrn.jobId || 'General Stock',
+          supplierName: newGrn.supplierName || 'Supplier',
+          requiredSpecification: 'Standard Technical Delivery Conditions (TDC)',
+          actualSpecification: 'Awaiting Lab / Dimension Verification',
+          inspectionParameters: 'Dimension check, Spectro PMI Chemical, Visual & MTC Verification',
+          sampleQuantity: Number(itm.receivedQuantity || itm.poQuantity || 1),
+          acceptedQuantity: 0,
+          rejectedQuantity: 0,
+          qcResult: 'Pending' as any,
+          inspectorName: '',
+          remarks: 'Auto-generated on GRN creation. Ready for QC inspection clearance.',
+        };
+      });
+
+      setQcInspections((prev) => {
+        const updated = [...autoQcList, ...prev];
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_qcInspections', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+
+      if (newGrn.jobId) {
+        updateJobStatus(newGrn.jobId, 'step-6', 'in_progress');
+      }
+
+      logAction('CREATE', 'Store', 'Goods Receipt', newGrn.id, `Received GRN ${newGrn.grnNumber} from ${newGrn.supplierName}`);
+      sendNotification({
+        title: `GRN Created: ${newGrn.grnNumber}`,
+        message: `Goods received from ${newGrn.supplierName} for PO ${newGrn.poNumber}. Auto-generated QC inspection.`,
+        type: 'info',
+        department: 'store',
+        priority: 'normal',
+        linkUrl: `/store/grn`,
+      });
+
+    };
+    // The GRN is saved on the server first; PO status, QC entries, stock and new items follow only once it is accepted.
+    return api.store.grns.create(grnPayload).then((res) => {
       if (res && res.id) {
         setGoodsReceipts((prev) => {
           const synced = prev.map((g) => (g.id === grnNumber ? { ...g, ...res } : g));
@@ -11547,7 +11518,20 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return synced;
         });
       }
-    }).catch((err) => console.warn('Failed to sync GRN to backend:', err));
+      afterSaved();
+      refreshStock();
+      if (isDirectInward) syncStore(true).catch(() => {});   // items the server created for this GRN
+      return res;
+    }).catch((err) => {
+      setGoodsReceipts((prev) => {
+        const kept = prev.filter((g) => g.id !== grnNumber);
+        try { localStorage.setItem('UMA_ERP_goodsReceipts', JSON.stringify(kept)); } catch (_) {}
+        return kept;
+      });
+      const d = err?.data;
+      const why = (d && (d.error || d.detail || Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; '))) || err?.message || 'the server refused it';
+      throw new Error(`GRN NOT saved, stock unchanged. ${why}`);
+    });
   };
 
   const inwardGRNToStock = (grnIdOrNumber: string) => {
@@ -11688,7 +11672,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
             createdAt: new Date().toISOString().split('T')[0],
           } as any;
           updatedItems.push(newItemObj);
-          api.store.items.create(newItemObj).catch(() => {});
+          api.store.items.create({ ...newItemObj, currentStock: 0 }).catch(() => {});   // the GRN itself brings the stock
         }
       });
       if (typeof window !== 'undefined') {
@@ -11697,6 +11681,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updatedItems;
     });
 
+    api.post(`/grns/${encodeURIComponent(targetGrn.id || targetGrn.grnNumber)}/inward/`, {})
+      .then(() => refreshStock())
+      .catch((err: any) => saveFailed(`Stock inward for ${targetGrn!.grnNumber}`, err));
     logAction('UPDATE', 'Store', 'Goods Receipt', targetGrn.id, `Direct Inward: Stock added for ${targetGrn.grnNumber}`);
     sendNotification({
       title: `Stock Balance Updated: ${targetGrn.grnNumber}`,
@@ -11890,7 +11877,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         rejectedQuantity: rejectedQty,
         supplierName: targetQc.supplierName,
       }],
-    }).catch((err) => console.warn('Failed to update QC inspection on backend:', err));
+    }).then(() => refreshStock()).catch((err: any) => saveFailed(`QC inspection ${targetQc.inspectionNumber}`, err));
   };
 
   const updateStockBalance = (id: string, updates: Partial<StockBalance>) => {
@@ -11940,36 +11927,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return combined;
     });
 
-    // Reduce usable stock balance
-    if (newIssue.items && newIssue.items.length > 0) {
-      newIssue.items.forEach((it) => {
-        const qty = Number(it.issuedQuantity || it.requiredQuantity || 0);
-        if (qty > 0) {
-          const itmCode = (it.itemCode || (it as any).partNumber || '').trim().toLowerCase();
-          const itmName = (it.itemName || '').trim().toLowerCase();
-          setStockBalances((prev) => {
-            const updated = (prev || []).map((s) => {
-              const sCode = (s.itemCode || (s as any).item_code || '').trim().toLowerCase();
-              const sName = (s.itemName || (s as any).item_name || '').trim().toLowerCase();
-              const isMatch = (s.id === it.itemId) ||
-                (itmCode && (sCode === itmCode || sCode.includes(itmCode) || itmCode.includes(sCode))) ||
-                (itmName && (sName === itmName || sName.includes(itmName) || itmName.includes(sName)));
-              if (isMatch) {
-                const newAvail = Math.max(0, (s.availableQty || 0) - qty);
-                const newUsable = Math.max(0, (s.usableQty || 0) - qty);
-                return { ...s, availableQty: newAvail, usableQty: newUsable, stockValue: newUsable * (s.averageRate || 150) };
-              }
-              return s;
-            });
-            if (typeof window !== 'undefined') {
-              try { localStorage.setItem('UMA_ERP_stockBalances', JSON.stringify(updated)); } catch (_) {}
-            }
-            return updated;
-          });
-        }
-      });
-    }
-
     if (newIssue.jobId) {
       updateJobStatus(newIssue.jobId, 'step-6', 'completed');
       updateJobStatus(newIssue.jobId, 'step-7', 'in_progress');
@@ -12010,17 +11967,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    logAction('CREATE', 'Store', 'Material Issue', newIssue.id, `Issued material slip ${newIssue.issueNumber} for Job ${newIssue.jobId}`);
-    sendNotification({
-      title: `Material Dispatched: ${newIssue.issueNumber}`,
-      message: `Issued raw materials for Job ${newIssue.jobId}. Stock balance deducted.`,
-      type: 'success',
-      department: 'store',
-      priority: 'high',
-      linkUrl: '/store/material-issue',
-    });
-
-    const issuePayload = {
+    // the server numbers the slip (a number counted in this browser could already exist there and be refused)
+    const ownNumber = !!(data as any).issueNumber;
+    const issuePayload: any = {
       ...newIssue,
       id: issueNumber,
       issue_number: issueNumber,
@@ -12056,65 +12005,72 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       items: newIssue.items || [],
     };
 
+    if (!ownNumber) { delete issuePayload.id; delete issuePayload.issue_number; delete issuePayload.issueNumber; }
     try {
       const res = await api.store.materialIssues.create(issuePayload);
       if (res && (res.id || res.issue_number)) {
+        const serverNo = res.issueNumber || res.issue_number || res.id;
+        newIssue.id = String(res.id || serverNo);
+        newIssue.issueNumber = String(serverNo);
         setMaterialIssues((prev) => {
-          const synced = prev.map((item) => (item.id === newIssue.id ? { ...item, ...res } : item));
+          const synced = prev.map((item) => (item.id === issueNumber || item.id === newIssue.id ? { ...item, ...res, id: newIssue.id, issueNumber: newIssue.issueNumber } : item));
           if (typeof window !== 'undefined') {
             try { localStorage.setItem('UMA_ERP_materialIssues', JSON.stringify(synced)); } catch (_) {}
           }
           return synced;
         });
       }
-    } catch (err) {
-      console.warn('Failed to sync material issue to backend:', err);
+    } catch (err: any) {
+      // the server refused the issue (usually: not enough stock): take the slip off the screen and say why
+      setMaterialIssues((prev) => {
+        const kept = prev.filter((item) => item.id !== issueNumber);
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_materialIssues', JSON.stringify(kept)); } catch (_) {}
+        }
+        return kept;
+      });
+      const d = err?.data;
+      const why = (d && (d.error || (Array.isArray(d.shortages) && d.shortages.join('; ')))) || err?.message || 'the server refused it';
+      throw new Error(`Material issue NOT saved, stock unchanged. ${why}`);
     }
+    refreshStock();
+    logAction('CREATE', 'Store', 'Material Issue', newIssue.id, `Issued material slip ${newIssue.issueNumber} for Job ${newIssue.jobId}`);
+    sendNotification({
+      title: `Material Dispatched: ${newIssue.issueNumber}`,
+      message: `Issued raw materials for Job ${newIssue.jobId}. Stock balance deducted.`,
+      type: 'success',
+      department: 'store',
+      priority: 'high',
+      linkUrl: '/store/material-issue',
+    });
 
-    api.production.materialRequests.create(issuePayload).catch(() => {});
+
+    // the production copy of the slip carries the number the server gave the issue
+    api.production.materialRequests.create({ ...issuePayload, id: newIssue.issueNumber, issueNumber: newIssue.issueNumber, requestNumber: newIssue.issueNumber }).catch(() => {});
     return newIssue;
   };
 
-  const addMaterialReturn = (data: Omit<MaterialReturn, 'id' | 'returnNumber' | 'createdAt'>) => {
-    const returnNumber = (data as any).returnNumber || `RET-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
-    const newRet: MaterialReturn = {
-      ...data,
-      id: (data as any).id || returnNumber,
-      returnNumber,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setMaterialReturns((prev) => {
-      const updated = [newRet, ...prev];
-      if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_materialReturns', JSON.stringify(updated)); } catch (_) {}
-      }
-      return updated;
-    });
-
-    // Inward stock back to Store Inventory
-    if (newRet.items && newRet.items.length > 0) {
-      setItemMasters((prevItems) => {
-        const updatedItems = prevItems.map((itm) => {
-          const match = newRet.items.find((ri) => ri.itemId === itm.id || ri.itemCode === itm.itemCode);
-          if (match && Number(match.returnQuantity) > 0) {
-            const retQty = Number(match.returnQuantity);
-            return {
-              ...itm,
-              currentStock: (Number(itm.currentStock) || 0) + retQty,
-            };
-          }
-          return itm;
-        });
+  /** Saved on the server first (it checks the issue slip and adds the stock); shown only once accepted. */
+  const addMaterialReturn = async (data: Omit<MaterialReturn, 'id' | 'returnNumber' | 'createdAt'>) => {
+    try {
+      const res: any = await api.post('/material-returns/', { ...data });
+      const returnNumber = res?.returnNumber || res?.return_number || res?.id;
+      const newRet: MaterialReturn = { ...data, ...(res || {}), id: String(res?.id || returnNumber), returnNumber, createdAt: new Date().toISOString().split('T')[0] } as any;
+      setMaterialReturns((prev) => {
+        const updated = [newRet, ...prev.filter((r) => r.id !== newRet.id)];
         if (typeof window !== 'undefined') {
-          try { localStorage.setItem('UMA_ERP_itemMasters', JSON.stringify(updatedItems)); } catch (_) {}
+          try { localStorage.setItem('UMA_ERP_materialReturns', JSON.stringify(updated)); } catch (_) {}
         }
-        return updatedItems;
+        return updated;
       });
+      logAction('CREATE', 'Store', 'Material Return', newRet.id, `Returned material ${newRet.returnNumber} from Job ${newRet.jobId} into warehouse stock`);
+      refreshStock();
+      return newRet;
+    } catch (err: any) {
+      const d = err?.data;
+      const why = (d && (d.error || d.detail || Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; '))) || err?.message || 'the server refused it';
+      throw new Error(`Material return NOT saved, stock unchanged. ${why}`);
     }
-
-    logAction('CREATE', 'Store', 'Material Return', newRet.id, `Returned material ${newRet.returnNumber} from Job ${newRet.jobId} into warehouse stock`);
-    api.post('/material-returns/', newRet).catch((err) => console.warn('Failed to add material return:', err));
-    return newRet;
   };
 
 
@@ -12134,7 +12090,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('CREATE', 'Store', 'Stock Transfer', newTrn.id, `Transferred items from ${data.fromWarehouseName} to ${data.toWarehouseName}`);
-    api.post('/stock-transfers/', newTrn).catch((err) => console.warn('Failed to add stock transfer:', err));
+    api.post('/stock-transfers/', newTrn).then(() => refreshStock()).catch((err: any) => saveFailed(`Stock transfer ${newTrn.transferNumber}`, err));
   };
 
   const addStockAdjustment = (data: Omit<StockAdjustment, 'id' | 'adjustmentNumber' | 'createdAt'>) => {
@@ -12153,20 +12109,28 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('CREATE', 'Store', 'Stock Adjustment', newAdj.id, `Adjusted stock for ${data.itemName}: diff ${data.differenceQuantity}`);
-    api.post('/stock-adjustments/', newAdj).catch((err) => console.warn('Failed to add stock adjustment:', err));
+    api.post('/stock-adjustments/', newAdj).then(() => refreshStock()).catch((err: any) => saveFailed(`Stock adjustment ${newAdj.adjustmentNumber}`, err));
   };
 
-  const addScrapEntry = (data: Omit<ScrapEntry, 'id' | 'scrapNumber' | 'createdAt'>) => {
-    const scrapNumber = `SCR-${new Date().getFullYear()}-${String(scrapEntries.length + 1).padStart(4, '0')}`;
-    const newScrap: ScrapEntry = {
+  /** Saved on the server first; the register shows it only once the server has accepted (and numbered) it. */
+  const addScrapEntry = async (data: Omit<ScrapEntry, 'id' | 'scrapNumber' | 'createdAt'>) => {
+    const payload = {
       ...data,
-      id: scrapNumber,
-      scrapNumber,
-      createdAt: new Date().toISOString().split('T')[0],
+      date: data.entryDate,
+      status: data.disposalStatus,
+      createdBy: data.createdBy || (currentUser ? `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() : ''),
     };
-    setScrapEntries((prev) => [newScrap, ...prev]);
-    logAction('CREATE', 'Store', 'Scrap Entry', newScrap.id, `Added scrap entry ${newScrap.scrapNumber}`);
-    api.post('/scrap/', newScrap).catch((err) => console.warn('Failed to add scrap entry:', err));
+    try {
+      const res = await api.post('/scrap/', payload);
+      const saved = normalizeScrapEntry({ ...payload, ...(res || {}) });
+      setScrapEntries((prev) => [saved, ...prev.filter((x) => x.id !== saved.id)]);
+      logAction('CREATE', 'Store', 'Scrap Entry', saved.id, `Added scrap entry ${saved.scrapNumber}`);
+      return saved;
+    } catch (err: any) {
+      const d = err?.data;
+      const why = (d && (d.error || d.detail || Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; '))) || err?.message || 'the server refused it';
+      throw new Error(`Scrap entry NOT saved. ${why}`);
+    }
   };
 
   const addPhysicalStockCount = (data: Omit<PhysicalStockCount, 'id' | 'countNumber'>) => {
@@ -12835,7 +12799,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       priority: 'normal',
       linkUrl: '/accounting/sales-invoices',
     });
-    api.accounting.salesInvoices.create(newInv).catch((err) => console.warn('Failed to add sales invoice:', err));
+    api.accounting.salesInvoices.create(newInv).catch((err) => saveFailed(`Sales invoice ${newInv.invoiceNumber || ''}`, err));
   };
 
   const approveSalesInvoice = (id: string) => {
@@ -12936,7 +12900,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     logAction('CREATE', 'Purchase', 'Purchase Bills', newInv.id, `Created Purchase Bill ${newInv.invoiceNumber} for ₹${newInv.grandTotal?.toLocaleString()}`);
     api.purchase.bills.create(newInv).catch(() => {
-      api.accounting.purchaseInvoices.create(newInv).catch((err) => console.warn('Failed to add purchase invoice:', err));
+      api.accounting.purchaseInvoices.create(newInv).catch((err) => saveFailed(`Purchase invoice ${newInv.invoiceNumber || ''}`, err));
     });
   };
 
@@ -13071,7 +13035,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('CREATE', 'Accounting', 'Credit Notes', newCN.id, `Issued Credit Note ${newCN.creditNoteNumber} for ₹${newCN.totalAmount?.toLocaleString()}`);
     // Sync to PythonAnywhere backend
-    api.accounting.creditNotes.create(newCN).catch((err) => console.warn('Failed to sync credit note to backend:', err));
+    api.accounting.creditNotes.create(newCN).catch((err) => saveFailed('Credit note', err));
   };
 
   const updateCreditNote = (id: string, cn: Partial<CreditNote>) => {
@@ -13109,7 +13073,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('CREATE', 'Accounting', 'Debit Notes', newDN.id, `Issued Debit Note ${newDN.debitNoteNumber} for ₹${newDN.totalAmount?.toLocaleString()}`);
     // Sync to PythonAnywhere backend
-    api.accounting.debitNotes.create(newDN).catch((err) => console.warn('Failed to sync debit note to backend:', err));
+    api.accounting.debitNotes.create(newDN).catch((err) => saveFailed('Debit note', err));
   };
 
   const updateDebitNote = (id: string, dn: Partial<DebitNote>) => {
@@ -13195,7 +13159,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       priority: 'high',
       linkUrl: '/accounting/receipts',
     });
-    api.accounting.customerReceipts.create(newRec).catch((err) => console.warn('Failed to add customer receipt:', err));
+    api.accounting.customerReceipts.create(newRec).catch((err) => saveFailed('Customer receipt', err));
   };
 
   const deleteCustomerReceipt = (id: string) => {
@@ -13307,7 +13271,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       priority: 'normal',
       linkUrl: '/accounting/payments',
     });
-    api.accounting.supplierPayments.create(newPay).catch((err) => console.warn('Failed to add supplier payment:', err));
+    api.accounting.supplierPayments.create(newPay).catch((err) => saveFailed('Supplier payment', err));
   };
 
   const deleteSupplierPayment = (id: string) => {
@@ -13372,7 +13336,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('CREATE', 'Accounting', 'Journal Entries', newJV.id, `Created JV ${newJV.journalNumber}: Debit ₹${newJV.totalDebit?.toLocaleString()} = Credit ₹${newJV.totalCredit?.toLocaleString()}`);
     // Sync to PythonAnywhere backend
-    api.accounting.journalEntries.create(newJV).catch((err) => console.warn('Failed to sync journal entry to backend:', err));
+    api.accounting.journalEntries.create(newJV).catch((err) => saveFailed('Journal entry', err));
   };
 
   const deleteJournalEntry = (id: string) => {

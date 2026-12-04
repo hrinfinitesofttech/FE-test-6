@@ -86,24 +86,23 @@ export default function PurchaseRequisitionPage() {
   };
 
   // Form State for Create PR Modal
-  const [newProjectId, setNewProjectId] = useState(
-    projects[0]?.projectNumber || projects[0]?.id || projectJobs[0]?.jobNumber || ''
-  );
-  const [newPriority, setNewPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('High');
-  const [newRequiredDate, setNewRequiredDate] = useState('2026-10-15');
+  const weekAhead = () => { const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().split('T')[0]; };
+  const blankLine = (): Partial<PRItem> => ({ itemCode: '', itemName: '', specification: '', category: 'Raw Material', unitOfMeasure: 'Kg', requiredQuantity: '' as any, requiredByDate: '' });
+  const [newProjectId, setNewProjectId] = useState('');
+  const [newPriority, setNewPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [newRequiredDate, setNewRequiredDate] = useState(weekAhead);
   const [newRemarks, setNewRemarks] = useState('');
 
-  const [itemsList, setItemsList] = useState<Partial<PRItem>[]>([
-    {
-      itemCode: 'ITM-2026-001',
-      itemName: 'SS 304 Plate 10mm',
-      specification: 'ASTM A240 Gr. 304',
-      category: 'Raw Material',
-      unitOfMeasure: 'Kg',
-      requiredQuantity: 500,
-      requiredByDate: '2026-10-25',
-    },
-  ]);
+  const [itemsList, setItemsList] = useState<Partial<PRItem>[]>([blankLine()]);
+  // every new requisition starts empty (no sample material is ever submitted by mistake)
+  const openCreate = () => {
+    setNewProjectId('');
+    setNewPriority('Medium');
+    setNewRequiredDate(weekAhead());
+    setNewRemarks('');
+    setItemsList([blankLine()]);
+    setShowCreateModal(true);
+  };
 
   // Flatten Purchase Requisitions into Item-wise rows for purchase visibility
   const allRequisitionItems = useMemo<RequisitionLineItemRow[]>(() => {
@@ -175,7 +174,7 @@ export default function PurchaseRequisitionPage() {
         specification: '',
         category: 'Raw Material',
         unitOfMeasure: 'Kg',
-        requiredQuantity: 100,
+        requiredQuantity: '' as any,
         requiredByDate: newRequiredDate,
       },
     ]);
@@ -195,8 +194,15 @@ export default function PurchaseRequisitionPage() {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (itemsList.length === 0) {
-      toast.warning('Please add at least one line item.');
+    const lines = itemsList.filter((it) => String(it.itemName || it.itemCode || '').trim() || Number(it.requiredQuantity) > 0);
+    const problems = [
+      !newProjectId && 'project reference',
+      !lines.length && 'at least one material line',
+      lines.some((it) => !String(it.itemName || it.itemCode || '').trim()) && 'item name on every line',
+      lines.some((it) => !(Number(it.requiredQuantity) > 0)) && 'quantity on every line',
+    ].filter(Boolean);
+    if (problems.length) {
+      toast.warning(`Please fill: ${problems.join(', ')}`);
       return;
     }
 
@@ -210,18 +216,17 @@ export default function PurchaseRequisitionPage() {
       selectedProj?.projectNumber ||
       selectedProj?.id ||
       selectedJob?.projectId ||
-      newProjectId ||
-      'PRJ-2026-0001';
+      newProjectId;
 
-    const validItems: PRItem[] = itemsList.map((item, idx) => ({
+    const validItems: PRItem[] = lines.map((item, idx) => ({
       id: `PR-ITEM-${Date.now()}-${idx}`,
       prId: '',
-      itemCode: item.itemCode || `ITM-${idx + 1}`,
-      itemName: item.itemName || 'Specified Material',
+      itemCode: String(item.itemCode || '').trim(),
+      itemName: String(item.itemName || item.itemCode || '').trim(),
       specification: item.specification || '',
       category: item.category || 'Raw Material',
       unitOfMeasure: item.unitOfMeasure || 'Kg',
-      requiredQuantity: Number(item.requiredQuantity) || 1,
+      requiredQuantity: Number(item.requiredQuantity),
       estimatedUnitPrice: 0,
       estimatedTotalPrice: 0,
       requiredByDate: item.requiredByDate || newRequiredDate,
@@ -233,7 +238,7 @@ export default function PurchaseRequisitionPage() {
       projectId: projCode,
       jobId: projCode,
       jobNumber: projCode,
-      customerName: selectedProj?.customerName || selectedJob?.customerName || 'Client Project',
+      customerName: selectedProj?.customerName || selectedJob?.customerName || '',
       requisitionDate: new Date().toISOString().split('T')[0],
       requiredByDate: newRequiredDate,
       requestedBy: currentUser
@@ -550,7 +555,7 @@ export default function PurchaseRequisitionPage() {
 
         <button
           type="button"
-          onClick={() => setShowCreateModal(true)}
+          onClick={openCreate}
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white transition shadow-xs cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -565,7 +570,7 @@ export default function PurchaseRequisitionPage() {
           data={allRequisitionItems}
           columns={itemColumns}
           searchPlaceholder="Search Item Name, Code, Project Reference or PR #..."
-          onAddNew={() => setShowCreateModal(true)}
+          onAddNew={openCreate}
           addNewLabel="Create Purchase Requisition"
           onView={(row) => handleViewItem(row)}
           isLoading={isInitialLoading}
@@ -579,7 +584,7 @@ export default function PurchaseRequisitionPage() {
           data={purchaseRequisitions}
           columns={dossierColumns}
           searchPlaceholder="Search PR #, project reference or requester..."
-          onAddNew={() => setShowCreateModal(true)}
+          onAddNew={openCreate}
           addNewLabel="Create Purchase Requisition"
           onView={(pr) => handleViewPR(pr)}
           isLoading={isInitialLoading}

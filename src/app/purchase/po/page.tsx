@@ -115,7 +115,7 @@ function PurchaseOrdersHubContent() {
   );
 
   // From Quotation State
-  const [selectedQuoteId, setSelectedQuoteId] = useState(supplierQuotations[0]?.id || '');
+  const [selectedQuoteId, setSelectedQuoteId] = useState(''); // chosen by the user, never the first one silently
 
   // Direct Entry State (matching Vendor Quotation Entry fields)
   const [selectedRfqId, setSelectedRfqId] = useState('');
@@ -149,7 +149,7 @@ function PurchaseOrdersHubContent() {
   >([
     {
       id: `poi-${Date.now()}-1`,
-      itemCode: 'ITEM-01',
+      itemCode: '',
       itemName: '',
       specification: '',
       unit: 'KG',
@@ -178,7 +178,7 @@ function PurchaseOrdersHubContent() {
       ...prev,
       {
         id: `poi-${Date.now()}-${prev.length + 1}`,
-        itemCode: `ITEM-0${prev.length + 1}`,
+        itemCode: '',
         itemName: '',
         specification: '',
         unit: 'KG',
@@ -237,7 +237,7 @@ function PurchaseOrdersHubContent() {
       if (rfq.items && rfq.items.length > 0) {
         const mapped = rfq.items.map((it, idx) => ({
           id: `poi-${Date.now()}-${idx + 1}`,
-          itemCode: it.itemCode || `ITEM-0${idx + 1}`,
+          itemCode: it.itemCode || "",
           itemName: it.itemName || it.materialName || it.description || 'Material Item',
           specification: it.specification || it.dimensions || `${it.thk ? it.thk + ' THK' : ''}`,
           unit: it.unit || it.unitOfMeasure || 'KG',
@@ -306,8 +306,8 @@ function PurchaseOrdersHubContent() {
         rfqNumber: quote.rfqNumber,
         prNumber: quote.prNumber,
         projectId: quote.projectId || '',
-        jobId: quote.jobId || directJobId || 'JOB-2026-001',
-        jobNumber: quote.jobNumber || quote.jobId || directJobId || 'JOB-2026-001',
+        jobId: quote.jobId || directJobId || '',
+        jobNumber: quote.jobNumber || quote.jobId || directJobId || '',
         status: 'Submitted',
         expectedDeliveryDate: newDeliveryDate,
         paymentTerms: newPaymentTerms || quote.paymentTerms || '30 Days Credit',
@@ -334,7 +334,12 @@ function PurchaseOrdersHubContent() {
         return;
       }
       const sup = suppliers.find((s) => s.id === selectedSupplierId);
-      const supplierName = sup?.supplierName || sup?.name || 'Selected Supplier';
+      const supplierName = sup?.supplierName || sup?.name || '';
+      const badLine = directItems.findIndex((it) => !String(it.itemName || '').trim() || !(Number(it.orderedQuantity) > 0) || !(Number(it.unitPrice) > 0));
+      if (!directItems.length || badLine >= 0) {
+        showToast(`Line ${badLine + 1}: enter the item name, quantity and rate.`);
+        return;
+      }
 
       const poItems: POItem[] = directItems.map((it, idx) => {
         const qty = Number(it.orderedQuantity) || 0;
@@ -342,8 +347,8 @@ function PurchaseOrdersHubContent() {
         const itemTotal = qty * rate;
         return {
           id: `POI-${Date.now()}-${idx}`,
-          itemCode: it.itemCode || `ITEM-0${idx + 1}`,
-          itemName: it.itemName || 'Material Item',
+          itemCode: it.itemCode || '',
+          itemName: String(it.itemName).trim(),
           specification: it.specification || '',
           category: 'Raw Material',
           orderedQuantity: qty,
@@ -1009,7 +1014,7 @@ function PurchaseOrdersHubContent() {
               data={filteredPOs}
               searchPlaceholder="Search by PO #, supplier, or job..."
               addNewLabel="Create Purchase Order"
-              onAddNew={() => setShowCreateModal(true)}
+              onAddNew={() => { setSelectedQuoteId(''); setShowCreateModal(true); }}
               onExport={() => {
                 const csv = [
                   'PO Number,Date,Supplier,Job,Delivery Date,Items,Grand Total,Status',

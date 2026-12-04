@@ -63,13 +63,16 @@ function EWayBillPageContent() {
   const [selectedInvoiceNo, setSelectedInvoiceNo] = useState('');
   const [deliveryChallanNo, setDeliveryChallanNo] = useState('');
   const [customerNameInput, setCustomerNameInput] = useState('');
-  const [customerGstinInput, setCustomerGstinInput] = useState('24AAACX0000X1Z1');
-  const [consignmentValueInput, setConsignmentValueInput] = useState<number | string>(150000);
-  const [transporterName, setTransporterName] = useState('V-Trans India Ltd');
-  const [transporterId, setTransporterId] = useState('24AAACV1234F1Z0');
-  const [vehicleNumber, setVehicleNumber] = useState('GJ-01-BX-4455');
-  const [distanceKm, setDistanceKm] = useState<number | string>(180);
-  const [destinationPincode, setDestinationPincode] = useState('382415');
+  const [customerGstinInput, setCustomerGstinInput] = useState('');
+  const [consignmentValueInput, setConsignmentValueInput] = useState<number | string>('');
+  const [transporterName, setTransporterName] = useState('');
+  const [transporterId, setTransporterId] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [distanceKm, setDistanceKm] = useState<number | string>('');
+  const [destinationPincode, setDestinationPincode] = useState('');
+  // the 12-digit number the e-way bill portal gave (needed for a challan, or when the GST API is not switched on)
+  const [portalEwbNo, setPortalEwbNo] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Fetch real E-Way Bills from database
   const fetchEWayBills = async () => {
@@ -80,16 +83,16 @@ function EWayBillPageContent() {
       const mapped: EWayBillRecord[] = data.map((b: any) => ({
         id: String(b.id || b.ewayBillNo || b.eway_bill_no),
         ewayBillNo: String(b.ewayBillNo || b.eway_bill_no || b.id),
-        invoiceNumber: b.invoiceNumber || b.invoice_number || b.deliveryChallanNumber || b.delivery_challan_number || 'INV-001',
+        invoiceNumber: b.invoiceNumber || b.invoice_number || b.deliveryChallanNumber || b.delivery_challan_number || '',
         invoiceDate: b.invoiceDate || b.invoice_date || (b.validFrom ? String(b.validFrom).split('T')[0] : new Date().toISOString().split('T')[0]),
         deliveryChallanNumber: b.deliveryChallanNumber || b.delivery_challan_number || '',
-        customerName: b.customerName || b.customer_name || 'Customer Ltd',
-        customerGstin: b.customerGstin || b.customer_gstin || '24AAACX0000X1Z1',
-        deliveryPincode: b.deliveryPincode || b.delivery_pincode || '382415',
-        transporterName: b.transporterName || b.transporter_name || 'V-Trans Logistics',
-        transporterId: b.transporterId || b.transporter_id || '24AAACV1234F1Z0',
-        vehicleNumber: b.vehicleNumber || b.vehicle_number || 'GJ-01-AX-9999',
-        distanceKm: Number(b.distanceKm || b.distance_km || 150),
+        customerName: b.customerName || b.customer_name || '',
+        customerGstin: b.customerGstin || b.customer_gstin || '',
+        deliveryPincode: b.deliveryPincode || b.delivery_pincode || '',
+        transporterName: b.transporterName || b.transporter_name || '',
+        transporterId: b.transporterId || b.transporter_id || '',
+        vehicleNumber: b.vehicleNumber || b.vehicle_number || '',
+        distanceKm: Number(b.distanceKm || b.distance_km || 0),
         consignmentValue: Number(b.consignmentValue || b.consignment_value || 0),
         validUpto: b.validUpto || b.valid_upto ? String(b.validUpto || b.valid_upto).split('T')[0] : new Date().toISOString().split('T')[0],
         status: b.status || 'Active',
@@ -155,7 +158,7 @@ function EWayBillPageContent() {
     if (eligibleInvoices.length > 0 && docType === 'Invoice') {
       setSelectedInvoiceNo(eligibleInvoices[0].invoiceNumber || eligibleInvoices[0].id);
       setCustomerNameInput(eligibleInvoices[0].customerName || '');
-      setConsignmentValueInput(Number(eligibleInvoices[0].grandTotal || 150000));
+      setConsignmentValueInput(Number(eligibleInvoices[0].grandTotal || 0));
       const cust = customers.find((c) => c.id === eligibleInvoices[0].customerId);
       if (cust && (cust as any).pincode) {
         setDestinationPincode((cust as any).pincode);
@@ -164,73 +167,58 @@ function EWayBillPageContent() {
     setIsModalOpen(true);
   };
 
+  /**
+   * No e-way bill number is ever made up here. An invoice goes to the GST API (when it is switched on in API Settings);
+   * otherwise - and always for a delivery challan - the user enters the 12-digit number the e-way bill portal gave.
+   */
   const handleGenerateEWayBill = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    let matchedInv = salesInvoices.find(
-      (inv) => inv.invoiceNumber === selectedInvoiceNo || inv.id === selectedInvoiceNo
-    );
-
-    const val = Number(
-      consignmentValueInput ||
-      matchedInv?.grandTotal ||
-      (matchedInv as any)?.grand_total ||
-      150000
-    );
-    const dist = Number(distanceKm) || 150;
-    const daysValid = Math.max(1, Math.ceil(dist / 200));
-    const validDate = new Date();
-    validDate.setDate(validDate.getDate() + daysValid);
-
-    const random12Digit = `24${Math.floor(1000000000 + Math.random() * 9000000000)}`;
-    const finalDocNo = docType === 'Challan' ? (deliveryChallanNo || 'CH-547') : (selectedInvoiceNo || 'INV-2026-0001');
-    const finalCustName = customerNameInput || matchedInv?.customerName || 'Customer Ltd';
-
-    const payload = {
-      eway_bill_no: random12Digit,
-      invoice_number: docType === 'Invoice' ? finalDocNo : '',
-      delivery_challan_number: docType === 'Challan' ? finalDocNo : '',
-      invoice_date: matchedInv?.invoiceDate || new Date().toISOString().split('T')[0],
-      customer_name: finalCustName,
-      customer_gstin: customerGstinInput || (matchedInv as any)?.customerGstin || '24AAACX0000X1Z1',
-      delivery_pincode: destinationPincode || '382415',
-      transporter_name: transporterName || 'V-Trans Logistics',
-      transporter_id: transporterId || '24AAACV1234F1Z0',
-      vehicle_number: vehicleNumber || 'GJ-01-AX-9999',
-      distance_km: dist,
-      consignment_value: val,
-      valid_upto: validDate.toISOString(),
-      status: 'Active',
-    };
-
+    const matchedInv = salesInvoices.find((inv) => inv.invoiceNumber === selectedInvoiceNo || inv.id === selectedInvoiceNo);
+    const ewb = portalEwbNo.replace(/\D/g, '');
+    const docNo = (docType === 'Challan' ? deliveryChallanNo : selectedInvoiceNo).trim();
+    const val = Number(consignmentValueInput || matchedInv?.grandTotal || 0);
+    const missing = [
+      !docNo && (docType === 'Challan' ? 'delivery challan number' : 'sales invoice'),
+      !customerNameInput.trim() && 'customer name',
+      !(val > 0) && 'consignment value',
+      !vehicleNumber.trim() && !transporterId.trim() && 'vehicle number or transporter ID',
+      destinationPincode && !/^\d{6}$/.test(destinationPincode.trim()) && 'a 6-digit destination PIN',
+      (docType === 'Challan' || portalEwbNo) && ewb.length !== 12 && 'the 12-digit e-way bill number from the portal',
+    ].filter(Boolean);
+    if (missing.length) {
+      toast.error(`Please fill: ${missing.join(', ')}`);
+      return;
+    }
+    const transport = { mode: '1', vehicle_no: vehicleNumber.trim().toUpperCase(), distance_km: Number(distanceKm) || 0, transporter_id: transporterId.trim().toUpperCase(), transporter_name: transporterName.trim() };
+    setIsSaving(true);
     try {
-      const created = await api.accounting.ewayBills.create(payload);
-      toast.success(`E-Way Bill #${random12Digit} generated and saved to database!`);
+      let no = ewb;
+      if (docType === 'Invoice' && !ewb) {
+        const r: any = await api.post('/gst-tools/eway/generate/', { invoice_number: docNo, transport });
+        no = String(r?.ewayBillNo || r?.eway_bill_no || '');
+      } else if (docType === 'Invoice') {
+        await api.post('/gst-tools/eway/record/', { eway_bill_no: ewb, invoice_number: docNo, ...transport });
+      } else {
+        const days = Math.max(1, Math.ceil((Number(distanceKm) || 1) / 200));
+        const valid = new Date();
+        valid.setDate(valid.getDate() + days);
+        await api.accounting.ewayBills.create({
+          id: ewb, eway_bill_no: ewb, invoice_number: '', delivery_challan_number: docNo, invoice_date: new Date().toISOString().split('T')[0],
+          customer_name: customerNameInput.trim(), customer_gstin: customerGstinInput.trim().toUpperCase(), delivery_pincode: destinationPincode.trim(),
+          transporter_name: transport.transporter_name, transporter_id: transport.transporter_id, vehicle_number: transport.vehicle_no,
+          distance_km: transport.distance_km, consignment_value: val, valid_upto: valid.toISOString(), status: 'Active',
+        });
+      }
+      toast.success(`E-Way Bill ${no} saved`);
+      setPortalEwbNo('');
       await fetchEWayBills();
       setIsModalOpen(false);
-
-      const printRecord: EWayBillRecord = {
-        id: created.id || random12Digit,
-        ewayBillNo: random12Digit,
-        invoiceNumber: finalDocNo,
-        invoiceDate: new Date().toISOString().split('T')[0],
-        deliveryChallanNumber: docType === 'Challan' ? finalDocNo : '',
-        customerName: finalCustName,
-        customerGstin: payload.customer_gstin,
-        deliveryPincode: payload.delivery_pincode,
-        transporterName: payload.transporter_name,
-        transporterId: payload.transporter_id,
-        vehicleNumber: payload.vehicle_number,
-        distanceKm: dist,
-        consignmentValue: val,
-        validUpto: validDate.toISOString().split('T')[0],
-        status: 'Active',
-        generatedDate: new Date().toISOString().split('T')[0],
-      };
-      setSelectedBillForPrint(printRecord);
-    } catch (err) {
-      console.error('Failed to create E-Way Bill:', err);
-      toast.error('Failed to generate E-Way Bill in database.');
+    } catch (err: any) {
+      const d = err?.data;
+      const why = (d && (d.error || d.detail || (Array.isArray(d.problems) && d.problems.join('; ')))) || err?.message || 'the server refused it';
+      toast.error(`E-Way Bill not saved: ${why}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -548,7 +536,7 @@ function EWayBillPageContent() {
                         const inv = salesInvoices.find((i) => (i.invoiceNumber || i.id) === val);
                         if (inv) {
                           setCustomerNameInput(inv.customerName || '');
-                          setConsignmentValueInput(Number(inv.grandTotal || 150000));
+                          setConsignmentValueInput(Number(inv.grandTotal || 0));
                         }
                       }}
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold focus:ring-2 focus:ring-sky-500"
@@ -622,7 +610,6 @@ function EWayBillPageContent() {
                   </label>
                   <input
                     type="text"
-                    required
                     value={transporterName}
                     onChange={(e) => setTransporterName(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-semibold focus:ring-2 focus:ring-sky-500"
@@ -634,7 +621,6 @@ function EWayBillPageContent() {
                   </label>
                   <input
                     type="text"
-                    required
                     value={transporterId}
                     onChange={(e) => setTransporterId(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-mono uppercase focus:ring-2 focus:ring-sky-500"
@@ -649,7 +635,6 @@ function EWayBillPageContent() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="GJ-01-AB-1234"
                     value={vehicleNumber}
                     onChange={(e) => setVehicleNumber(e.target.value)}
@@ -662,8 +647,8 @@ function EWayBillPageContent() {
                   </label>
                   <input
                     type="number"
-                    required
-                    min={1}
+                    min={0}
+                    placeholder="0 = from PIN codes"
                     value={distanceKm}
                     onChange={(e) => setDistanceKm(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-mono focus:ring-2 focus:ring-sky-500"
@@ -675,13 +660,27 @@ function EWayBillPageContent() {
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={6}
                     value={destinationPincode}
                     onChange={(e) => setDestinationPincode(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-mono focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-800 mb-1">
+                  E-Way Bill No. from the portal {docType === 'Challan' ? <span className="text-rose-500">*</span> : <span className="font-normal text-slate-500">(leave empty to generate through the GST API)</span>}
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={14}
+                  placeholder="12 digits, from ewaybillgst.gov.in"
+                  value={portalEwbNo}
+                  onChange={(e) => setPortalEwbNo(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-mono font-bold focus:ring-2 focus:ring-sky-500"
+                />
               </div>
 
               <div className="bg-sky-50 border border-sky-200 p-3 rounded-xl flex items-start gap-2 text-sky-800">
@@ -701,9 +700,10 @@ function EWayBillPageContent() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-xs active:scale-95 transition cursor-pointer"
+                  disabled={isSaving}
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-xs active:scale-95 transition cursor-pointer disabled:opacity-50"
                 >
-                  Generate E-Way Bill
+                  {isSaving ? 'Saving…' : docType === 'Challan' || portalEwbNo ? 'Save E-Way Bill' : 'Generate E-Way Bill'}
                 </button>
               </div>
             </form>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
+import { toast } from '../../../context/ToastContext';
 import { CreditCard, Plus, Search, FileText } from 'lucide-react';
 
 export default function DebitNotesPage() {
@@ -9,8 +10,9 @@ export default function DebitNotesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
-  const [invoiceNumber, setInvoiceNumber] = useState(purchaseInvoices[0]?.invoiceNumber || 'PINV-2026-0001');
+  const [supplierId, setSupplierId] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const supplierBills = purchaseInvoices.filter((p: any) => p.supplierId === supplierId);
   const [reason, setReason] = useState('Material Rejection / Return');
   const [taxableAmount, setTaxableAmount] = useState<number | string>('');
   const [taxAmount, setTaxAmount] = useState<number | string>('');
@@ -27,7 +29,9 @@ export default function DebitNotesPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const supp = suppliers.find((s) => s.id === supplierId) || suppliers[0];
+    const supp = suppliers.find((s) => s.id === supplierId);
+    if (!supp) { toast.error('Select the supplier the debit note is for.'); return; }
+    if (!(Number(taxableAmount) > 0)) { toast.error('Enter the taxable amount being debited.'); return; }
     const numTaxable = Number(taxableAmount) || 0;
     const numTax = Number(taxAmount) || 0;
 
@@ -61,7 +65,7 @@ export default function DebitNotesPage() {
         </div>
 
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => { setSupplierId(''); setInvoiceNumber(''); setReason('Material Rejection / Return'); setTaxableAmount(''); setTaxAmount(''); setIsModalOpen(true); }}
           className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -140,9 +144,11 @@ export default function DebitNotesPage() {
                 <label className="block text-[color:var(--crm-text-secondary)] mb-1">Supplier</label>
                 <select
                   value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
+                  required
+                  onChange={(e) => { setSupplierId(e.target.value); setInvoiceNumber(''); }}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)]"
                 >
+                  <option value="">-- Select supplier --</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.supplierName}
@@ -155,10 +161,15 @@ export default function DebitNotesPage() {
                 <input
                   type="text"
                   required
+                  list="debit-note-bills"
+                  placeholder={supplierBills.length ? 'Pick or type the bill number' : 'Bill number'}
                   value={invoiceNumber}
                   onChange={(e) => setInvoiceNumber(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"
                 />
+                <datalist id="debit-note-bills">
+                  {supplierBills.map((p: any) => <option key={p.id || p.invoiceNumber} value={p.invoiceNumber}>{p.vendorInvoiceNumber || ''}</option>)}
+                </datalist>
               </div>
               <div>
                 <label className="block text-[color:var(--crm-text-secondary)] mb-1">Reason</label>
