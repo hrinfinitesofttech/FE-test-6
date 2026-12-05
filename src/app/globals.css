@@ -649,6 +649,12 @@ table .badge {
   flex-shrink: 0;
 }
 
+/* Text marked "truncate" must be able to shrink and end in "..." instead of running into the next column */
+table .truncate {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 /* Allow explicit wrapping only if specifically designated or when printing */
 table .allow-wrap,
 table .whitespace-normal,

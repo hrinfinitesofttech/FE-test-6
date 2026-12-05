@@ -301,7 +301,7 @@ export default function ProjectListPage() {
       cell: (p) => {
         const pct = p.progressPercent || 0;
         return (
-          <div className="w-36 space-y-1">
+          <div className="w-56 space-y-1">
             <div className="flex items-center justify-between gap-2 text-[10px]">
               <span className="text-slate-500 font-medium truncate min-w-0" title={p.currentStage || p.status || 'Planning'}>
                 {p.currentStage || p.status || 'Planning'}
