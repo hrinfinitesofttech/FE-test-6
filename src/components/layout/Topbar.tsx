@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
 import {
-  Search,
   Bell,
   UserCheck,
   ShieldCheck,
@@ -35,6 +34,7 @@ import {
 import { formatDateTime } from '../../lib/utils';
 import { AppearanceMenu } from './AppearanceMenu';
 import { AccountMenu } from './AccountMenu';
+import { GlobalSearch } from '../search/GlobalSearchModal';
 import {
   isSoundEnabled,
   setSoundEnabled,
@@ -49,7 +49,6 @@ export function Topbar() {
     currentUser,
     setCurrentUser,
     availableEmployees,
-    setIsSearchOpen,
     openJobModal,
     salesOrders,
     notifications,
@@ -105,7 +104,7 @@ export function Topbar() {
 
   return (
     <header className="erp-appbar glass min-h-[54px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap lg:flex-nowrap flex-shrink-0 relative z-40">
-      {/* Left: menu · breadcrumb · search */}
+      {/* Left: menu · search (company name sits beside the logo in the sidebar) */}
       <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
           onClick={toggleMenu}
@@ -115,22 +114,7 @@ export function Topbar() {
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className="hidden sm:block leading-tight min-w-0 mr-2">
-          <div className="text-[14px] font-bold text-[color:var(--ink)] truncate">UMA Techno Fab</div>
-          <div className="text-[11.5px] text-[color:var(--muted)] truncate">Current Company</div>
-        </div>
-
-        <button
-          onClick={() => setIsSearchOpen(true)}
-          className="flex items-center gap-2 px-3 min-h-[40px] w-10 sm:w-full max-w-[360px] mx-auto justify-center sm:justify-start bg-[color:var(--hover)] border border-[color:var(--line)] rounded-xl text-[14px] text-[color:var(--muted)] transition-colors text-left group cursor-pointer"
-          aria-label="Search anything"
-        >
-          <Search className="w-[18px] h-[18px] flex-shrink-0" />
-          <span className="flex-1 truncate hidden sm:inline">Search anything…</span>
-          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[11px] font-semibold text-[color:var(--muted)] border border-[color:var(--line)] rounded">
-            Ctrl K
-          </kbd>
-        </button>
+        <GlobalSearch />
       </div>
 
       {/* Right Controls: + New Lead + Notifications + User Avatar */}

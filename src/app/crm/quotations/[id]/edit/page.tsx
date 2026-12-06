@@ -193,9 +193,6 @@ function EditQuotationContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4 text-xs pb-10">
-      <Link href="/crm/quotations" className="inline-flex items-center gap-1.5 text-crm-brand-700 hover:underline font-semibold">
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Quotations
-      </Link>
 
       <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 shadow-sm space-y-6">
         <div className="border-b border-[color:var(--crm-border-default)] pb-4 flex items-center justify-between gap-3 flex-wrap">

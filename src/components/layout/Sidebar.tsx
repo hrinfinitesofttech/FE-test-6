@@ -323,38 +323,38 @@ export function Sidebar() {
       )}
     >
       {/* Brand header */}
-      <div className="h-14 flex items-center justify-between px-3 border-b border-[color:var(--line)] flex-shrink-0">
+      <div className={cn('relative flex items-center border-b border-[color:var(--line)] flex-shrink-0', sidebarCollapsed ? 'h-14 px-2 justify-center' : 'h-16 pl-2 pr-9')}>
         {!sidebarCollapsed ? (
           <Link
             href="/"
             onClick={() => setSidebarMobileOpen(false)}
-            className="flex items-center gap-2.5 overflow-hidden"
+            className="flex items-center gap-2 min-w-0"
           >
-            <div className="w-10 h-10 rounded-xl bg-[color:var(--acc)] p-1.5 flex items-center justify-center flex-shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-full h-full object-contain select-none rounded-md bg-white" />
-            </div>
-            <div className="leading-tight truncate">
-              <span className="font-bold text-[color:var(--ink)] text-[14px] block whitespace-nowrap">UMA TECHNO FAB</span>
-              <span className="text-[12px] text-[color:var(--muted)] block whitespace-nowrap">Manufacturing ERP</span>
-            </div>
+            <span className="flex-shrink-0 rounded-lg px-1 py-0.5 dark:bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/login/uma-logo.png" alt="Uma Techno Fab" className="h-11 w-auto object-contain select-none mix-blend-multiply dark:mix-blend-normal" />
+            </span>
+            <span className="leading-tight min-w-0">
+              <span className="block text-[13.5px] font-bold text-[color:var(--ink)] truncate">UMA Techno Fab</span>
+              <span className="block text-[11.5px] text-[color:var(--muted)] truncate">Current Company</span>
+            </span>
           </Link>
         ) : (
           <Link
             href="/"
             onClick={() => setSidebarMobileOpen(false)}
             title="UMA Techno Fab"
-            className="mx-auto w-11 h-11 rounded-xl bg-[color:var(--acc)] p-1.5 flex items-center justify-center"
+            className="mx-auto w-12 h-11 rounded-xl !bg-white border border-[color:var(--line)] p-0.5 flex items-center justify-center"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-full h-full object-contain select-none" />
+            <img src="/login/uma-logo.png" alt="Uma Techno Fab" className="w-full h-full object-contain select-none" />
           </Link>
         )}
 
         {/* Mobile close (< 1024px) */}
         <button
           onClick={() => setSidebarMobileOpen(false)}
-          className="p-2 rounded-lg hover:bg-[color:var(--hover)] lg:hidden flex transition min-w-[40px] min-h-[40px] items-center justify-center cursor-pointer"
+          className="absolute right-1 top-1 p-2 rounded-lg hover:bg-[color:var(--hover)] lg:hidden flex transition min-w-[40px] min-h-[40px] items-center justify-center cursor-pointer"
           aria-label="Close navigation drawer"
         >
           <X className="w-5 h-5" />
@@ -364,7 +364,7 @@ export function Sidebar() {
         {!sidebarCollapsed && (
           <button
             onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="p-1.5 rounded-md hover:bg-[color:var(--hover)] hidden lg:flex transition cursor-pointer"
+            className="absolute right-2 top-2 p-1.5 rounded-md hover:bg-[color:var(--hover)] hidden lg:flex transition cursor-pointer"
             aria-label="Collapse sidebar"
             title="Collapse sidebar"
           >
@@ -2057,17 +2057,22 @@ export function Sidebar() {
         )}
       </div>
 
-      {/* Footer */}
-      <div className="p-2 border-t border-[color:var(--line)] flex-shrink-0">
+      {/* Footer: Nirghos ERP logo */}
+      <div className="px-2 py-1.5 border-t border-[color:var(--line)] flex-shrink-0">
         {!sidebarCollapsed ? (
-          <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-[color:var(--hover)] border border-[color:var(--line)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" aria-hidden />
-            <div className="text-[13px] text-[color:var(--muted)] truncate">
-              Quality · Innovation · Partnership
+          <div className="flex items-center justify-center gap-1.5">
+            <span className="text-[9px] font-semibold uppercase tracking-wide whitespace-nowrap text-[color:var(--muted)]">Powered by</span>
+            <div className="rounded dark:bg-white dark:px-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/login/nirghos-logo.png" alt="Nirghos ERP" className="w-[108px] h-auto select-none mix-blend-multiply dark:mix-blend-normal" />
             </div>
           </div>
         ) : (
-          <div className="w-2 h-2 mx-auto rounded-full bg-emerald-400" aria-hidden />
+          <div className="mx-auto w-11 h-10 rounded-lg overflow-hidden bg-white" title="Nirghos ERP">
+            {/* only the leading N fits in the narrow sidebar */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/login/nirghos-logo.png" alt="Nirghos ERP" className="w-full h-full object-cover object-left select-none" />
+          </div>
         )}
       </div>
     </aside>

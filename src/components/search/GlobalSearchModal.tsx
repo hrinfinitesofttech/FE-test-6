@@ -867,7 +867,7 @@ function UploadCloudIcon(props: any) {
   return <Database {...props} />;
 }
 
-export function GlobalSearchModal() {
+export function GlobalSearch() {
   const router = useRouter();
   const {
     isSearchOpen,
@@ -884,54 +884,46 @@ export function GlobalSearchModal() {
   } = useERP();
 
   const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Keyboard shortcut: Ctrl+K / Cmd+K to toggle modal anywhere
+  // Ctrl+K / Cmd+K puts the cursor in the search box from anywhere
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
-      }
-      if (e.key === 'Escape') {
-        setIsSearchOpen(false);
+        inputRef.current?.focus();
+        inputRef.current?.select();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [setIsSearchOpen]);
 
-  // Focus input on open
+  // On phones the box is hidden until opened, so focus it once it is on screen
   useEffect(() => {
-    if (isSearchOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-      setSelectedIndex(0);
-    } else {
-      setQuery('');
-      setSelectedCategory('All');
-    }
+    if (isSearchOpen) inputRef.current?.focus();
   }, [isSearchOpen]);
 
   const cleanQuery = query.trim().toLowerCase();
+  const showResults = isSearchOpen && cleanQuery !== '';
 
   // 1. Filter Pages
   const matchedPages = useMemo(() => {
     return ERP_PAGES_MASTER.filter((page) => {
-      if (selectedCategory !== 'All' && selectedCategory !== 'Pages' && page.category !== selectedCategory) {
-        return false;
-      }
-      if (!cleanQuery) return true;
+      if (!cleanQuery) return false;
       return (
         page.title.toLowerCase().includes(cleanQuery) ||
         page.path.toLowerCase().includes(cleanQuery) ||
         page.description.toLowerCase().includes(cleanQuery) ||
         page.keywords.some((kw) => kw.toLowerCase().includes(cleanQuery))
       );
-    });
-  }, [cleanQuery, selectedCategory]);
+    }).sort(
+      (a, b) => Number(b.title.toLowerCase().includes(cleanQuery)) - Number(a.title.toLowerCase().includes(cleanQuery))
+    );
+  }, [cleanQuery]);
 
   // 2. Filter Live Records
   const matchedRecords = useMemo(() => {
@@ -962,7 +954,6 @@ export function GlobalSearchModal() {
           badge: j.currentStatus,
           type: 'job',
           action: () => {
-            setIsSearchOpen(false);
             openJobModal(j.jobNumber);
           },
         });
@@ -986,7 +977,6 @@ export function GlobalSearchModal() {
           badge: l.status,
           type: 'lead',
           action: () => {
-            setIsSearchOpen(false);
             router.push(`/crm/leads/${l.id}`);
           },
         });
@@ -1008,7 +998,6 @@ export function GlobalSearchModal() {
           tag: 'Customer',
           type: 'customer',
           action: () => {
-            setIsSearchOpen(false);
             router.push('/crm/customers');
           },
         });
@@ -1029,7 +1018,6 @@ export function GlobalSearchModal() {
           tag: 'Store Item',
           type: 'item',
           action: () => {
-            setIsSearchOpen(false);
             router.push('/store/items');
           },
         });
@@ -1053,261 +1041,231 @@ export function GlobalSearchModal() {
           tag: 'Employee',
           type: 'employee',
           action: () => {
-            setIsSearchOpen(false);
             router.push('/hr/employees');
           },
         });
       }
     });
 
+    // Filter Quotations, Sales Orders and Purchase Orders
+    const has = (...values: unknown[]) => values.some((v) => String(v ?? '').toLowerCase().includes(cleanQuery));
+
+    quotations?.forEach((q) => {
+      if (has(q.quotationNumber, q.customerName, q.contactPerson, q.latestSummary?.machineProduct)) {
+        results.push({
+          id: `qt-${q.id}`,
+          title: `${q.quotationNumber}: ${q.customerName}`,
+          subtitle: `${q.latestSummary?.machineProduct || '-'} • ${formatCurrency(q.latestSummary?.grandTotal || 0)}`,
+          tag: 'Quotation',
+          badge: q.latestSummary?.status,
+          type: 'quotation',
+          action: () => router.push(`/crm/quotations/${q.id}`),
+        });
+      }
+    });
+
+    salesOrders?.forEach((so) => {
+      if (has(so.salesOrderNumber, so.customerName, so.customerPoNumber, so.jobNumber)) {
+        results.push({
+          id: `so-${so.id}`,
+          title: `${so.salesOrderNumber}: ${so.customerName}`,
+          subtitle: `Customer PO: ${so.customerPoNumber || '-'} • Job: ${so.jobNumber || '-'} • ${formatCurrency(so.orderValue || 0)}`,
+          tag: 'Sales Order',
+          badge: so.status,
+          type: 'so',
+          action: () => (so.jobNumber ? openJobModal(so.jobNumber) : router.push('/crm/customer-po')),
+        });
+      }
+    });
+
+    purchaseOrders?.forEach((po) => {
+      if (has(po.poNumber, po.supplierName, po.jobNumber, po.prNumber)) {
+        results.push({
+          id: `po-${po.id}`,
+          title: `${po.poNumber}: ${po.supplierName}`,
+          subtitle: `Job: ${po.jobNumber || '-'} • PR: ${po.prNumber || '-'}`,
+          tag: 'Purchase Order',
+          badge: po.status,
+          type: 'po',
+          action: () => router.push('/purchase/po'),
+        });
+      }
+    });
+
     return results;
-  }, [cleanQuery, jobs, leads, customers, itemMasters, employees, openJobModal, router, setIsSearchOpen]);
+  }, [cleanQuery, jobs, leads, customers, itemMasters, employees, quotations, salesOrders, purchaseOrders, openJobModal, router]);
 
-  // Combined flat list for keyboard arrow navigation
-  const allNavigableItems = useMemo(() => {
-    const list: Array<{ type: 'page' | 'record'; item: any }> = [];
-    matchedPages.slice(0, 40).forEach((p) => list.push({ type: 'page', item: p }));
-    matchedRecords.slice(0, 20).forEach((r) => list.push({ type: 'record', item: r }));
-    return list;
-  }, [matchedPages, matchedRecords]);
+  const shownRecords = matchedRecords.slice(0, 15);
+  const shownPages = matchedPages.slice(0, 8);
+  const total = shownRecords.length + shownPages.length;
 
-  // Keyboard navigation inside list
+  const finish = () => {
+    setIsSearchOpen(false);
+    setQuery('');
+    setSelectedIndex(0);
+    inputRef.current?.blur();
+  };
+
+  const openRecord = (rec: (typeof matchedRecords)[number]) => {
+    finish();
+    rec.action();
+  };
+
+  const openPage = (path: string) => {
+    finish();
+    router.push(path);
+  };
+
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'Escape') {
+      finish();
+      return;
+    }
+    if (!showResults || total === 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev < allNavigableItems.length - 1 ? prev + 1 : 0));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : allNavigableItems.length - 1));
+      const next = (selectedIndex + (e.key === 'ArrowDown' ? 1 : total - 1)) % total;
+      setSelectedIndex(next);
+      listRef.current?.querySelector(`[data-index="${next}"]`)?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (allNavigableItems[selectedIndex]) {
-        const sel = allNavigableItems[selectedIndex];
-        if (sel.type === 'page') {
-          setIsSearchOpen(false);
-          router.push(sel.item.path);
-        } else {
-          sel.item.action();
-        }
-      }
+      if (selectedIndex < shownRecords.length) openRecord(shownRecords[selectedIndex]);
+      else if (shownPages[selectedIndex - shownRecords.length]) openPage(shownPages[selectedIndex - shownRecords.length].path);
     }
   };
 
-  if (!isSearchOpen) return null;
-
-  const categoriesList = ['All', 'Pages', 'CRM', 'Projects', 'Design', 'Purchase', 'Store', 'Production', 'Accounts', 'HR', 'Maintenance', 'Admin'];
+  const rowClass = (index: number) =>
+    `w-full text-left px-3 py-2 rounded-lg flex items-center gap-3 cursor-pointer ${
+      selectedIndex === index ? 'bg-[color:var(--crm-brand-50)]' : 'bg-white'
+    }`;
+  const headingClass = 'px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-[color:var(--crm-brand-700)]';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-16 p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) setIsSearchOpen(false);
+      className={`flex-shrink-0 sm:flex-1 sm:min-w-0 sm:max-w-[360px] mx-auto lg:relative ${isSearchOpen ? 'max-sm:absolute max-sm:inset-x-2 max-sm:top-2 max-sm:z-10' : ''}`}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsSearchOpen(false);
       }}
     >
-      <div className="bg-white border border-[color:var(--crm-border-default)] rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col my-auto max-h-[85vh] animate-in zoom-in-95 duration-150">
-        {/* Search Bar Input Header */}
-        <div className="p-4 sm:p-5 border-b border-[color:var(--crm-border-default)] bg-gradient-to-r from-[color:var(--crm-bg-app)] via-[color:var(--crm-brand-50)] to-[#EDF1FA] flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-white border border-[#D0D6E5] text-[color:var(--crm-brand-700)] flex items-center justify-center shadow-xs flex-shrink-0">
-            <Search className="w-5 h-5" />
-          </div>
+      {/* Phones: icon that reveals the search box */}
+      <button
+        type="button"
+        onClick={() => setIsSearchOpen(true)}
+        className={`${isSearchOpen ? 'hidden' : 'flex sm:hidden'} w-10 h-10 items-center justify-center rounded-xl bg-[color:var(--hover)] border border-[color:var(--line)] text-[color:var(--muted)] cursor-pointer`}
+        aria-label="Search anything"
+      >
+        <Search className="w-[18px] h-[18px]" />
+      </button>
 
-          <div className="flex-1 min-w-0">
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setSelectedIndex(0);
-              }}
-              onKeyDown={handleInputKeyDown}
-              placeholder="Search any page, module, project #, lead, customer, stock, PO..."
-              className="w-full text-base sm:text-lg font-bold bg-transparent text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none"
-            />
-            <div className="text-[11px] text-[color:var(--crm-text-secondary)] truncate">
-              {cleanQuery
-                ? `Found ${matchedPages.length} Pages • ${matchedRecords.length} Live Records`
-                : 'Type anything to instantly find and jump to any page in the entire ERP'}
-            </div>
-          </div>
-
+      <div
+        className={`${isSearchOpen ? 'flex' : 'hidden sm:flex'} items-center gap-2 px-3 min-h-[40px] w-full rounded-xl border border-[color:var(--line)] text-[color:var(--muted)] focus-within:border-[color:var(--crm-brand-600)] max-sm:bg-white sm:bg-[color:var(--hover)]`}
+      >
+        <Search className="w-[18px] h-[18px] flex-shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-expanded={showResults}
+          aria-controls="global-search-results"
+          aria-label="Search anything"
+          autoComplete="off"
+          value={query}
+          onFocus={() => setIsSearchOpen(true)}
+          onClick={() => setIsSearchOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelectedIndex(0);
+            setIsSearchOpen(true);
+          }}
+          onKeyDown={handleInputKeyDown}
+          placeholder="Search anything…"
+          className="flex-1 min-w-0 !p-0 !border-0 !bg-transparent !shadow-none !outline-none text-[14px] text-[color:var(--ink)]"
+        />
+        {query ? (
           <button
-            onClick={() => setIsSearchOpen(false)}
-            className="p-2 rounded-xl text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] hover:bg-white border border-[#D0D6E5] transition cursor-pointer flex-shrink-0"
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQuery('');
+              setSelectedIndex(0);
+              inputRef.current?.focus();
+            }}
+            className="flex-shrink-0 cursor-pointer"
+            aria-label="Clear search"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
-        </div>
-
-        {/* Category Filter Chips */}
-        <div className="px-4 py-2 bg-[#FCFAF7] border-b border-[#DFE4EE] flex items-center gap-1.5 overflow-x-auto scrollbar-none text-xs">
-          {categoriesList.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => {
-                setSelectedCategory(cat);
-                setSelectedIndex(0);
-              }}
-              className={`px-3 py-1 rounded-full font-bold text-[11px] whitespace-nowrap transition cursor-pointer ${
-                selectedCategory === cat
-                  ? 'bg-crm-brand-700 hover:bg-crm-brand-800 text-white shadow-xs'
-                  : 'bg-white text-[color:var(--crm-text-secondary)] hover:bg-[#E6E9F1] border border-[#D0D6E5]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {/* Results Container */}
-        <div ref={listRef} className="flex-1 overflow-y-auto p-3 space-y-4 text-xs divide-y divide-[#DFE4EE]">
-          {/* 1. MATCHED ERP PAGES */}
-          {matchedPages.length > 0 && (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between px-2 text-[11px] font-bold text-[color:var(--crm-brand-700)] uppercase tracking-wider">
-                <span className="flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5" />
-                  ERP Pages & Modules ({matchedPages.length})
-                </span>
-                <span className="text-[color:var(--crm-text-tertiary)] font-mono lowercase text-[10px]">Jump to page</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {matchedPages.slice(0, 30).map((page, idx) => {
-                  const Icon = page.icon || FileText;
-                  const isSelected = selectedIndex === idx;
-                  return (
-                    <button
-                      key={page.id}
-                      onClick={() => {
-                        setIsSearchOpen(false);
-                        router.push(page.path);
-                      }}
-                      className={`text-left p-3 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer group ${
-                        isSelected
-                          ? 'bg-[color:var(--crm-brand-50)] border-crm-brand-700 shadow-sm ring-1 ring-crm-brand-700'
-                          : 'bg-white hover:bg-[color:var(--crm-bg-app)] border-[#D8DDEA]'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-[#F1F4FA] text-crm-brand-700 border border-[color:var(--crm-border-default)] flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform mt-0.5">
-                        <Icon className="w-4 h-4" />
-                      </div>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-[color:var(--crm-text-primary)] text-xs truncate group-hover:text-crm-brand-700 transition-colors">
-                            {page.title}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-md bg-[#F1F4FA] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)] flex-shrink-0">
-                            {page.category}
-                          </span>
-                        </div>
-                        <p className="text-[color:var(--crm-text-secondary)] text-[11px] leading-tight line-clamp-1 mt-0.5">
-                          {page.description}
-                        </p>
-                        <span className="font-mono text-[10px] text-[color:var(--crm-text-tertiary)] truncate block mt-0.5">
-                          {page.path}
-                        </span>
-                      </div>
-
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[color:var(--crm-text-tertiary)] group-hover:text-crm-brand-700 transition-colors flex-shrink-0 mt-1" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 2. MATCHED LIVE RECORDS */}
-          {matchedRecords.length > 0 && (
-            <div className="space-y-2 pt-3">
-              <div className="flex items-center justify-between px-2 text-[11px] font-bold text-[#0E91B2] uppercase tracking-wider">
-                <span className="flex items-center gap-1.5">
-                  <Database className="w-3.5 h-3.5" />
-                  Live Records Found ({matchedRecords.length})
-                </span>
-                <span className="text-[color:var(--crm-text-tertiary)] font-mono lowercase text-[10px]">Open Record</span>
-              </div>
-
-              <div className="space-y-1.5">
-                {matchedRecords.slice(0, 15).map((rec, rIdx) => {
-                  const overallIdx = matchedPages.slice(0, 30).length + rIdx;
-                  const isSelected = selectedIndex === overallIdx;
-                  return (
-                    <button
-                      key={rec.id}
-                      onClick={rec.action}
-                      className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer group ${
-                        isSelected
-                          ? 'bg-[#E0F2FE] border-[#0E91B2] shadow-sm ring-1 ring-[#0E91B2]'
-                          : 'bg-white hover:bg-[color:var(--crm-bg-app)] border-[#D8DDEA]'
-                      }`}
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-[color:var(--crm-text-primary)] text-xs truncate">
-                            {rec.title}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#F1F4FA] text-crm-brand-700 font-mono text-[9px] font-bold border border-[color:var(--crm-border-default)]">
-                            {rec.tag}
-                          </span>
-                          {rec.badge && (
-                            <span className="px-2 py-0.5 rounded-md bg-[#E0F2FE] text-[#0E91B2] font-mono text-[9px] font-bold border border-[#BAE6FD]">
-                              {rec.badge}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[color:var(--crm-text-secondary)] text-[11px] truncate">
-                          {rec.subtitle}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-1 text-[#0E91B2] font-bold text-[11px] flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
-                        <span>Open</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* EMPTY STATE */}
-          {matchedPages.length === 0 && matchedRecords.length === 0 && (
-            <div className="py-16 text-center text-[color:var(--crm-text-tertiary)] space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[#F1F4FA] text-crm-brand-700 flex items-center justify-center mx-auto border border-[color:var(--crm-border-default)]">
-                <Search className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-sm text-[color:var(--crm-text-primary)]">No Matching Pages or Records</h3>
-              <p className="text-xs text-[color:var(--crm-text-secondary)] max-w-sm mx-auto">
-                We couldn&apos;t find any page or record matching &ldquo;{query}&rdquo;. Try searching by keyword like &ldquo;leads&rdquo;, &ldquo;store&rdquo;, &ldquo;po&rdquo;, &ldquo;payroll&rdquo;, or &ldquo;production&rdquo;.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Modal Footer Keybind Info */}
-        <div className="px-5 py-3 bg-[color:var(--crm-bg-app)] border-t border-[color:var(--crm-border-default)] text-[11px] text-[color:var(--crm-text-secondary)] flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-white border border-[color:var(--crm-border-default)] font-mono text-[10px] font-bold shadow-2xs">↑</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-white border border-[color:var(--crm-border-default)] font-mono text-[10px] font-bold shadow-2xs">↓</kbd> to navigate
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-white border border-[color:var(--crm-border-default)] font-mono text-[10px] font-bold shadow-2xs">Enter</kbd> to select
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-white border border-[color:var(--crm-border-default)] font-mono text-[10px] font-bold shadow-2xs">Esc</kbd> to close
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 font-bold text-[color:var(--crm-brand-700)]">
-            <Sparkles className="w-3.5 h-3.5 text-crm-brand-600" />
-            <span>Uma Techno Fab Spotlight Search (Ctrl+K)</span>
-          </div>
-        </div>
+        ) : (
+          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[11px] font-semibold border border-[color:var(--line)] rounded">
+            Ctrl K
+          </kbd>
+        )}
       </div>
+
+      {showResults && (
+        <div
+          ref={listRef}
+          id="global-search-results"
+          // keeps the cursor in the box while the list is clicked or scrolled
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute top-full left-2 right-2 lg:left-0 lg:right-auto lg:w-[520px] mt-1.5 max-h-[min(70vh,460px)] overflow-y-auto bg-white border border-[color:var(--crm-border-default)] rounded-xl shadow-2xl p-1.5 z-50 text-xs"
+        >
+          {shownRecords.length > 0 && (
+            <div>
+              <div className={headingClass}>Records ({matchedRecords.length})</div>
+              {shownRecords.map((rec, index) => (
+                <button
+                  key={rec.id}
+                  type="button"
+                  data-index={index}
+                  onMouseEnter={() => setSelectedIndex(index)}
+                  onClick={() => openRecord(rec)}
+                  className={rowClass(index)}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-[color:var(--crm-text-primary)] truncate">{rec.title}</div>
+                    <div className="text-[11px] text-[color:var(--crm-text-secondary)] truncate">{rec.subtitle}</div>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#F1F4FA] text-crm-brand-700 text-[10px] font-bold flex-shrink-0">{rec.tag}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {shownPages.length > 0 && (
+            <div>
+              <div className={headingClass}>Pages ({matchedPages.length})</div>
+              {shownPages.map((page, pageIndex) => {
+                const Icon = page.icon || FileText;
+                const index = shownRecords.length + pageIndex;
+                return (
+                  <button
+                    key={page.id}
+                    type="button"
+                    data-index={index}
+                    onMouseEnter={() => setSelectedIndex(index)}
+                    onClick={() => openPage(page.path)}
+                    className={rowClass(index)}
+                  >
+                    <Icon className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-[color:var(--crm-text-primary)] truncate">{page.title}</div>
+                      <div className="text-[11px] text-[color:var(--crm-text-secondary)] truncate">{page.description}</div>
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#F1F4FA] text-crm-brand-700 text-[10px] font-bold flex-shrink-0">{page.category}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {total === 0 && (
+            <div className="py-6 text-center text-[color:var(--crm-text-secondary)]">
+              No results for &ldquo;{query}&rdquo;
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

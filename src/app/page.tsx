@@ -1180,9 +1180,15 @@ export default function DashboardPage() {
                     { module: 'store', label: 'Stock Matrix', href: '/store/stock', icon: 'Box' },
                     { module: 'designer', label: 'Designer BOM', href: '/designer/bom', icon: 'Palette' },
                     { module: 'purchase', label: 'Indent / PR', href: '/purchase/requisition', icon: 'ShoppingCart' },
-                    { module: 'hr', label: 'My Attendance', href: '/hr/attendance', icon: 'Clock' },
+                    { module: 'my', label: 'My Attendance', href: '/my/attendance', icon: 'Clock' },
                   ]
-              ).map((sc: any, idx: number) => (
+              ).filter((sc: any) => {
+                // show only what this person can really open
+                if (isSuperAdmin || sc.module === 'my') return true;
+                const granted: string[] = (currentUser?.effectivePermissions?.allowedModules || currentUser?.assignedModules || []).map((m: string) => String(m).toLowerCase().trim());
+                const need = String(sc.module || '').toLowerCase();
+                return granted.some((m) => m === 'all' || m === need || m.includes(need) || need.includes(m));
+              }).map((sc: any, idx: number) => (
                 <Link
                   key={sc.module || idx}
                   href={sc.href}

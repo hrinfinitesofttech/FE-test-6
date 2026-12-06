@@ -288,6 +288,16 @@ export default function QuotationDetailPage() {
     }
   };
 
+  // Print the official PDF itself, so print, download and email are identical
+  const handlePrint = async () => {
+    try {
+      await api.crm.quotations.printPdf(quotation.id, currentRev.revisionNumber);
+    } catch (err: any) {
+      console.warn('PDF print fallback to on-screen sheet:', err);
+      printContent('printable-quotation-sheet', { title: `Quotation_${quotation.quotationNumber}_${currentRev.revisionNumber}` });
+    }
+  };
+
   const handleCustomerAccept = () => {
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'accepted');
     setShowPoModal(true);
@@ -334,10 +344,7 @@ export default function QuotationDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4 text-xs pb-10">
-      <div className="flex items-center justify-between print:hidden">
-        <Link href="/crm/quotations" className="inline-flex items-center gap-1.5 text-crm-brand-700 hover:underline font-semibold">
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Quotations Master
-        </Link>
+      <div className="flex items-center justify-end print:hidden">
         <div className="flex items-center gap-2">
           <button
             onClick={handleDownloadPdf}
@@ -353,7 +360,7 @@ export default function QuotationDetailPage() {
             <span>Download PDF</span>
           </button>
           <button
-            onClick={() => printContent('printable-quotation-sheet', { title: `Quotation_${quotation.quotationNumber}_${currentRev.revisionNumber}` })}
+            onClick={handlePrint}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[color:var(--crm-bg-app)] text-slate-700 dark:text-[color:var(--crm-text-secondary)] rounded-lg font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -531,6 +538,7 @@ export default function QuotationDetailPage() {
               }
               target="_blank"
               rel="noopener noreferrer"
+              onClick={handleDownloadPdf} // WhatsApp links cannot carry a file: download the PDF so it can be attached
               title={
                 quotation.contactMobile
                   ? `Share quotation via WhatsApp (+91 ${quotation.contactMobile.slice(-10)})`
@@ -567,55 +575,51 @@ export default function QuotationDetailPage() {
       </div>
 
       {/* Quotation Document Sheet Preview (Formal Letterhead) */}
-      <div id="printable-quotation-sheet" className="bg-white dark:bg-white border border-slate-200 dark:border-[color:var(--crm-border-default)] rounded-2xl p-6 shadow-sm space-y-6 print:border-none print:shadow-none print:p-0 print:m-0 max-w-full overflow-hidden">
-        {/* Letterhead Header */}
-        <div className="flex justify-between items-start border-b-2 border-[color:var(--crm-border-default)] dark:border-slate-100 pb-4">
-          <div>
-            <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-[color:var(--crm-text-primary)]">UMA TECHNO FAB PVT. LTD.</h2>
-            <p className="text-[color:var(--crm-text-secondary)] text-[11px]">Plot No. 48/B, GIDC Industrial Estate, Makarpura, Vadodara - 390010</p>
-            <span className="text-[10px] text-[color:var(--crm-text-secondary)] font-mono">GSTIN: 24AABCU9821R1ZX • PAN: AABCU9821R</span>
+      {/* Mirrors the official PDF (apps/crm/quotation_pdf.py): keep the two in step */}
+      <div id="printable-quotation-sheet" className="bg-white dark:bg-white text-slate-800 border border-slate-200 shadow-sm w-full max-w-[794px] min-h-[1123px] mx-auto p-6 sm:p-[52px] flex flex-col gap-4 print:border-none print:shadow-none print:p-0 overflow-hidden">
+        {/* Letterhead: colour logo, company, quotation number */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-b-[3px] border-[#E97C39] pb-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/uma-logo.png" alt="Uma Techno Fab" className="w-[112px] h-auto flex-shrink-0 self-start sm:self-center" />
+          <div className="flex-1 min-w-0 text-[10px] leading-snug text-slate-500">
+            <h2 className="text-[17px] font-black text-[#174373] leading-tight">UMA TECHNO FAB PVT. LTD.</h2>
+            <p className="font-bold text-slate-700">Designers &amp; Manufacturers of Industrial &amp; Process Equipment</p>
+            <p>Plot No. 48/B, GIDC Industrial Estate, Makarpura, Vadodara - 390010, Gujarat, India</p>
+            <p>GSTIN: 24AABCU9821R1ZX • PAN: AABCU9821R • CIN: U28112GJ2015PTC084221</p>
+            <p>Email: sales@umatechnofab.com • Web: www.umatechnofab.com</p>
           </div>
-          <div className="text-right">
-            <span className="text-sm font-bold font-mono text-crm-brand-700 block">{quotation.quotationNumber}</span>
-            <span className="font-mono text-crm-brand-800 font-bold">{currentRev.revisionNumber}</span>
-            <span className="text-[color:var(--crm-text-secondary)] text-[11px] block mt-0.5">Date: {formatDate(currentRev.date)}</span>
+          <div className="sm:text-right text-[11px] flex-shrink-0">
+            <span className="block font-bold text-[13px] text-[#174373]">COMMERCIAL QUOTATION</span>
+            <span className="block"><b>Quotation No:</b> {quotation.quotationNumber}</span>
+            <span className="block"><b>Revision:</b> {currentRev.revisionNumber}</span>
+            <span className="block"><b>Date:</b> {formatDate(currentRev.date)}</span>
+            <span className="block"><b>Valid Until:</b> {formatDate(quotation.validUntil)}</span>
           </div>
         </div>
 
-        {/* Customer Box */}
-        <div className="p-3 bg-slate-50 dark:bg-[#F4F6FA]/60 rounded-xl grid grid-cols-2 gap-3 text-[11px]">
-          <div>
-            <span className="text-[color:var(--crm-text-secondary)] block font-semibold">Quotation Addressed To:</span>
-            <strong className="text-slate-900 dark:text-[color:var(--crm-text-primary)] block text-xs">{quotation.customerName}</strong>
-            <span className="text-slate-600 dark:text-[color:var(--crm-text-secondary)] block">Attn: {quotation.contactPerson || linkedLead?.contactPerson || 'Purchase Head'}</span>
-            <div className="mt-0.5">
-              {quotation.contactEmail || resolvedEmail ? (
-                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-600 font-medium font-mono text-xs">
-                  <Mail className="w-3 h-3" />
-                  {quotation.contactEmail || resolvedEmail}
-                  {!quotation.contactEmail && linkedLead?.email && (
-                    <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1 rounded font-sans">from Lead</span>
-                  )}
-                </span>
-              ) : (
-                <span className="text-amber-600 text-[10px] flex items-center gap-1">
-                  <Mail className="w-3 h-3" /> No email linked
-                </span>
-              )}
-            </div>
+        {/* Customer and proposal details */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 bg-[#F4F6FA] border border-[#D8DDEA] divide-y sm:divide-y-0 sm:divide-x divide-[#D8DDEA] text-[11px]">
+          <div className="p-3">
+            <span className="block font-bold uppercase text-[#174373]">Quotation Addressed To</span>
+            <strong className="block text-[13px]">{quotation.customerName}</strong>
+            <span className="block">Attn: <b>{quotation.contactPerson || linkedLead?.contactPerson || quotation.customerName}</b></span>
+            <span className="block text-slate-500 break-all">Email: {quotation.contactEmail || resolvedEmail || 'N/A'}</span>
+            <span className="block text-slate-500">Phone / Mobile: {quotation.contactMobile || 'N/A'}</span>
           </div>
-          <div className="text-right">
-            <span className="text-[color:var(--crm-text-secondary)] block font-semibold">Prepared By:</span>
-            <strong className="text-slate-900 dark:text-[color:var(--crm-text-primary)] block">{currentRev.preparedBy}</strong>
-            <span className="text-[color:var(--crm-text-secondary)] block">Validity: {formatDate(quotation.validUntil)}</span>
+          <div className="p-3">
+            <span className="block font-bold uppercase text-[#174373]">Proposal Information</span>
+            <span className="block">Equipment Scope: <b>{currentRev.items?.[0]?.productName || 'Industrial Fabrication Equipment'}</b></span>
+            <span className="block">Prepared By: <b>{currentRev.preparedBy || 'Sales & Engineering Division'}</b></span>
+            <span className="block">Approval Status: <b>{currentRev.approvedBy ? 'Approved' : 'Official Proposal'}</b></span>
+            <span className="block text-slate-500">Linked Enquiry: {quotation.enquiryId || 'Direct Commercial'}</span>
           </div>
         </div>
 
         {/* Items Table */}
         <div className="space-y-2 overflow-x-auto">
-          <h3 className="font-bold text-sm text-slate-800 dark:text-[color:var(--crm-text-secondary)]">Bill of Quantities & Pricing</h3>
+          <h3 className="font-bold text-[13px] uppercase text-[#174373]">Bill of Quantities &amp; Pricing</h3>
           <table className="w-full table-fixed text-left border-collapse border border-slate-200 dark:border-[color:var(--crm-border-default)]">
-            <thead className="bg-slate-100 dark:bg-[color:var(--crm-bg-app)] text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold text-[11px]">
+            <thead className="bg-[#174373] text-white font-bold text-[11px]">
               <tr>
                 <th className="p-2 border w-10 text-center">#</th>
                 <th className="p-2 border">Equipment Description & Specifications</th>
@@ -711,7 +715,7 @@ export default function QuotationDetailPage() {
               </tr>
               <tr className="bg-slate-100 dark:bg-[color:var(--crm-bg-app)] text-xs">
                 <td colSpan={editing ? 6 : 5} className="p-2 border text-right font-black">Grand Total (INR):</td>
-                <td className="p-2 border text-right font-mono font-black text-emerald-600 whitespace-nowrap">
+                <td className="p-2 border text-right font-mono font-black text-emerald-700 whitespace-nowrap">
                   {formatCurrency(editing ? draftTotals.grandTotal : currentRev.grandTotal)}
                 </td>
               </tr>
@@ -719,30 +723,27 @@ export default function QuotationDetailPage() {
           </table>
         </div>
 
-        {/* Terms & Conditions (Only Terms & Conditions) */}
-        {(() => {
-          const termsText = currentRev.termsAndConditions || DEFAULT_TERMS.join('\n');
-          const termsArray = termsText
-            .split('\n')
-            .map((t: string) => t.trim().replace(/^[•\s\-\*\d+\.]+/g, '').trim())
-            .filter(Boolean);
-          if (termsArray.length === 0) return null;
-
-          return (
-            <div className="space-y-2 pt-4 border-t border-slate-200 dark:border-[color:var(--crm-border-default)] text-[11px]">
-              <h3 className="font-bold text-sm text-slate-800 dark:text-[color:var(--crm-text-secondary)]">Terms & Conditions</h3>
-              <div className="p-3.5 bg-slate-50 dark:bg-[#F4F6FA]/60 rounded-xl border border-slate-200 dark:border-[color:var(--crm-border-default)]">
-                <ol className="list-decimal list-inside space-y-1.5 text-slate-700 dark:text-[color:var(--crm-text-secondary)]">
+        {/* Footer: terms stay at the bottom of the A4 sheet */}
+        <div className="mt-auto pt-4 space-y-3 text-[11px]">
+          {(() => {
+            const termsArray = (currentRev.termsAndConditions || DEFAULT_TERMS.join('\n'))
+              .split('\n')
+              .map((t: string) => t.trim().replace(/^(\d+[.)]\s+|[•\-*]\s*)/, '').trim())
+              .filter(Boolean);
+            if (termsArray.length === 0) return null;
+            return (
+              <div className="space-y-1.5">
+                <h3 className="font-bold text-[13px] uppercase text-[#174373]">Terms &amp; Conditions</h3>
+                <ol className="list-decimal list-inside space-y-0.5 p-3 bg-[#F4F6FA] border border-[#D8DDEA]">
                   {termsArray.map((t: string, idx: number) => (
-                    <li key={idx} className="leading-relaxed">
-                      {t}
-                    </li>
+                    <li key={idx} className="leading-snug">{t}</li>
                   ))}
                 </ol>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
+          <p className="text-center italic text-[9px] text-slate-500 border-t border-[#D8DDEA] pt-2">This is an official computer-generated quotation proposal issued by UMA ERP on behalf of UMA TECHNO FAB PVT. LTD.</p>
+        </div>
       </div>
 
       {/* Customer PO Inward Modal */}

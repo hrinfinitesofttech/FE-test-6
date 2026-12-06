@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { JobTraceabilityModal } from '../traceability/JobTraceabilityModal';
-import { GlobalSearchModal } from '../search/GlobalSearchModal';
 import { PageTransition } from './PageTransition';
 import { PageLoader } from './PageLoader';
 import { DataPreloader } from './DataPreloader';
@@ -346,9 +345,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* 360° Job Traceability Modal Dialog */}
       <JobTraceabilityModal />
-
-      {/* Global Search Dialog (Ctrl+K) */}
-      <GlobalSearchModal />
     </div>
   );
 }

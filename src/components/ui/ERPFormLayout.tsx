@@ -328,15 +328,6 @@ export function ERPFormLayout({
             {titleCase(String(actionTitle))} {titleCase(pageName)}
           </h1>
         </div>
-        {backHref && (
-          <Link
-            href={backHref}
-            className="flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-crm-brand-700 transition flex-shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to list</span>
-          </Link>
-        )}
       </div>
 
       {/* Notifications */}

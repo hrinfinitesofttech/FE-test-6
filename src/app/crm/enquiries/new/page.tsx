@@ -282,19 +282,9 @@ function EnquiryFormContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 animate-in fade-in">
-      {/* Back Link */}
-      <div>
-        <Link
-          href="/crm/enquiries"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Technical Enquiries</span>
-        </Link>
-      </div>
 
       {/* Main Form Container */}
-      <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-8">
+      <div className="erp-form-card bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-8">
         {/* Header */}
         <div className="flex items-start gap-3 border-b border-[color:var(--crm-border-default)] pb-6">
           <div className="w-10 h-10 rounded-xl bg-[color:var(--crm-brand-50)] border border-[color:var(--crm-border-default)] flex items-center justify-center text-[#47536E] shrink-0 mt-0.5">

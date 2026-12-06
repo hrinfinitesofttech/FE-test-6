@@ -635,16 +635,8 @@ export default function ProjectPlanningPage() {
       {mode === 'form' && (
         <form onSubmit={handleSavePlanning} className="space-y-4">
           {/* Header Card */}
-          <div className="bg-white p-4 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs flex flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleCancelOrBackToList}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
-                title="Back to Planning List"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
               <div>
                 <h2 className="text-base font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2">
                   <Workflow className="w-5 h-5 text-crm-brand-700" />

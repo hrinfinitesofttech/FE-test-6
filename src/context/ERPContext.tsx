@@ -2998,18 +2998,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const knownNotificationIdsRef = useRef<Set<string>>(new Set());
   const initialNotifLoadedRef = useRef<boolean>(false);
 
-  // Keyboard shortcut for Global Search (Ctrl+K or Cmd+K)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'k') {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   // Immediate LocalStorage Hydration for 0ms load & refresh persistence
   useEffect(() => {
     if (typeof window === 'undefined') return;

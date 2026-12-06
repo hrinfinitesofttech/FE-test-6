@@ -214,13 +214,7 @@ export default function ProjectDetailPage() {
   return (
     <div className="space-y-6 text-xs pb-12">
       {/* Top Header Navigation */}
-      <div className="flex items-center justify-between print:hidden">
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-1.5 text-[color:var(--crm-text-secondary)] hover:text-slate-900 dark:hover:text-[color:var(--crm-text-primary)] font-semibold transition"
-        >
-          <ChevronLeft className="w-4 h-4" /> Back to Projects
-        </button>
+      <div className="flex items-center justify-end print:hidden">
 
         <div className="flex items-center gap-2">
           <button

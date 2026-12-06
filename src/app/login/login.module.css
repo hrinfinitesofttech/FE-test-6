@@ -15,7 +15,8 @@
 .art { position: absolute; left: calc(-400 * var(--u)); top: calc(-200 * var(--u)); width: calc(2400 * var(--u)); height: calc(1300 * var(--u)); max-width: none; display: block; user-select: none; }
 .nirghos {
   position: absolute;
-  left: calc(47 * var(--u));
+  /* measured from the screen's left edge, not the artboard's: on screens wider than 16:9 the artboard is centred */
+  left: calc(28 * var(--u) - (100vw - 1600 * var(--u)) / 2);
   top: calc(70 * var(--u));
   width: calc(314 * var(--u));
   max-width: none;

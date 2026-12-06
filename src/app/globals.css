@@ -1814,3 +1814,82 @@ aside.erp-sidebar a[data-module] + div > a:hover::before { transform: scale(0.75
 aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"] { box-shadow: 0 9px 18px -11px color-mix(in srgb, var(--acc) 85%, transparent); transform: none; }
 aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { transform: scale(1); left: -17px; }
 @media (prefers-reduced-motion: reduce) { aside.erp-sidebar a[data-module] + div, .erp-tip.is-open, .erp-flyout.is-open { animation-duration: 0.01ms; } }
+
+/* ==========================================================================
+   ONE FORM AND TABLE THEME FOR THE WHOLE ERP
+   Reference: Create Customer Master (components/ui/ERPFormLayout.tsx).
+   Printable documents (#printable-*) are left alone.
+   ========================================================================== */
+@media screen {
+  /* solid surfaces, so nothing shows through fields, pop-ups or tables in the glass theme */
+  :root { --form-surface: #ffffff; }
+  html.dark { --form-surface: #1b2334; }
+
+  /* fields */
+  :is(main form, main .fixed.inset-0, body .fixed.inset-0)
+    :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]), select, textarea):not([class*="bg-transparent"], [class*="border-0"], [id^="printable"] *) {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    min-height: 36px;
+    background-color: var(--form-surface);
+    color: var(--ink);
+  }
+  html.dark :is(main form, body .fixed.inset-0) :is(input, select, textarea):not([class*="bg-transparent"], [class*="border-0"]) { border-color: var(--line); }
+  :is(main form, body .fixed.inset-0) table :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 32px; }
+  :is(main form, body .fixed.inset-0) :is(input, select, textarea):not([class*="bg-transparent"], [class*="border-0"]):focus {
+    border-color: var(--acc) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent) !important;
+    outline: none;
+  }
+  :is(main form, body .fixed.inset-0) :is(input, select, textarea):disabled { background-color: var(--hover); cursor: not-allowed; }
+  :is(main form, body .fixed.inset-0) label:not(:has(input[type="checkbox"], input[type="radio"])) { font-size: 12px !important; font-weight: 500 !important; color: var(--muted); }
+
+  /* section cards inside forms */
+  main form :is(div, section, fieldset).bg-white[class*="rounded"]:not(.sticky, .absolute, [id^="printable"] *) {
+    border: 1px solid var(--line);
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  :is(main form, body .fixed.inset-0) :is(h2, h3):not([class*="text-xl"], [class*="text-2xl"]) { font-size: 14px !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+
+  /* pop-up forms: themed frame and a tinted page behind the fields, not plain white */
+  body .fixed.inset-0 > :is(div, form).bg-white:has(input, select, textarea) {
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--acc);
+    border-radius: 14px !important;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 9%, var(--form-surface)) 0, var(--form-surface) 96px) !important;
+  }
+
+  /* save buttons */
+  :is(main form, body .fixed.inset-0) button[type="submit"]:not([class*="bg-rose"], [class*="bg-red"]) {
+    min-height: 36px;
+    border-radius: 8px !important;
+    background-color: var(--acc) !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+  :is(main form, body .fixed.inset-0) button[type="submit"]:not([class*="bg-rose"], [class*="bg-red"]) * { color: #fff !important; }
+
+  /* tables */
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) { --head: color-mix(in srgb, var(--acc) 9%, var(--form-surface)); }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > thead > tr > th {
+    background: var(--head) !important;
+    color: var(--ink) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    padding: 9px 12px !important;
+    border-bottom: 1px solid var(--line);
+  }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > tbody > tr > td { font-size: 13px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > tbody > tr:hover > td { background-color: var(--hover); }
+}
+
+/* Page-level entry forms: themed frame and tinted heading area instead of a plain white sheet */
+main .erp-form-card {
+  border-top: 4px solid var(--acc) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 10%, var(--form-surface, #fff)) 0, var(--form-surface, #fff) 150px) !important;
+}

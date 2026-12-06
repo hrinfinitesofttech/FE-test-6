@@ -308,14 +308,7 @@ export default function EmployeeAttendanceDetailPage() {
       {/* ============================================================== */}
       {/* 1. TOP NAVIGATION & BACK BUTTON (Hidden on Print)               */}
       {/* ============================================================== */}
-      <div className="flex items-center justify-between gap-4 print:hidden">
-        <Link
-          href="/hr/attendance"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs transition"
-        >
-          <ArrowLeft className="w-4 h-4 text-slate-500" />
-          <span>Back to Attendance Directory</span>
-        </Link>
+      <div className="flex items-center justify-end gap-4 print:hidden">
 
         <div className="flex items-center gap-2">
           <button

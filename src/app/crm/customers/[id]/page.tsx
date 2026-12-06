@@ -119,9 +119,6 @@ export default function Customer360Page() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4 text-xs pb-10">
-      <Link href="/crm/customers" className="inline-flex items-center gap-1.5 text-crm-brand-700 hover:underline font-semibold">
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Customers Master
-      </Link>
 
       {/* Top 360° Header */}
       <div className="bg-white dark:bg-white border border-slate-200 dark:border-[color:var(--crm-border-default)] rounded-2xl p-6 shadow-sm space-y-4">

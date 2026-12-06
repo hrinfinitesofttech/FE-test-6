@@ -186,19 +186,9 @@ function NewLeadForm() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
-      {/* Back Link */}
-      <div>
-        <Link
-          href={expoIdParam ? `/crm/exhibitions?view=${encodeURIComponent(expoIdParam)}` : '/crm/leads'}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{expoIdParam ? 'Back to Exhibition' : 'Back to Leads'}</span>
-        </Link>
-      </div>
 
       {/* Main Form Container Matching erp-test-1.vercel.app */}
-      <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-8">
+      <div className="erp-form-card bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-8">
         {/* Header */}
         <div className="flex items-start gap-3 border-b border-[color:var(--crm-border-default)] pb-6">
           <div className="w-10 h-10 rounded-xl bg-[color:var(--crm-brand-50)] border border-[color:var(--crm-border-default)] flex items-center justify-center text-[#47536E] shrink-0 mt-0.5">

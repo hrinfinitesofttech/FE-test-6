@@ -1343,6 +1343,25 @@ export const api = {
         request<any>(`/quotations/${id}/send-email/`, { method: 'POST', body: JSON.stringify({ recipientEmail, quotation: quotationPayload }) }),
       getPdfUrl: (id: string, revision?: string) =>
         `${API_BASE_URL}/quotations/${encodeURIComponent(id)}/pdf/${revision ? `?revision=${encodeURIComponent(revision)}` : ''}`,
+      printPdf: async (id: string, revision?: string) => {
+        const token = await getOrRefreshToken();
+        const headers: Record<string, string> = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const url = `${API_BASE_URL}/quotations/${encodeURIComponent(id)}/pdf/${revision ? `?revision=${encodeURIComponent(revision)}` : ''}`;
+        const res = await fetch(url, { headers });
+        if (!res.ok) throw new Error('Failed to load quotation PDF');
+        const blobUrl = URL.createObjectURL(await res.blob());
+        document.getElementById('erp-pdf-print-frame')?.remove();
+        const frame = document.createElement('iframe');
+        frame.id = 'erp-pdf-print-frame';
+        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        frame.onload = () => {
+          frame.contentWindow?.focus();
+          frame.contentWindow?.print();
+        };
+        frame.src = blobUrl;
+        document.body.appendChild(frame);
+      },
       downloadPdf: async (id: string, revision?: string, filename?: string) => {
         const token = await getOrRefreshToken();
         const headers: Record<string, string> = {};

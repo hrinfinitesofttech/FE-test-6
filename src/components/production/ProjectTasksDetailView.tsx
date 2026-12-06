@@ -249,15 +249,6 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
   if (!currentPlan) {
     return (
       <div className="space-y-4">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
-          <button
-            onClick={() => router.push('/production/planning')}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center gap-2 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>← Back to Production Planning</span>
-          </button>
-        </div>
 
         <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
           <Workflow className="w-12 h-12 mx-auto text-slate-300" />
@@ -301,15 +292,8 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
           DASHBOARD / PRODUCTION &amp; SHOP FLOOR / PRODUCTION PLANNING / {currentPlan.projectNumber}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-1">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push('/production/planning')}
-              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center gap-2 cursor-pointer shadow-xs active:scale-95"
-            >
-              <ArrowLeft className="w-4 h-4 text-slate-600" />
-              <span>← Back to Production Planning</span>
-            </button>
 
             <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 

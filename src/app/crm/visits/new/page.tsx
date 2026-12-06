@@ -466,19 +466,9 @@ function VisitFormContent() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12 animate-in fade-in">
-      {/* Back Link */}
-      <div>
-        <Link
-          href="/crm/visits"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Site Visits Log</span>
-        </Link>
-      </div>
 
       {/* Main Container */}
-      <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
+      <div className="erp-form-card bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
         {/* Header with Title and Stepper */}
         <div className="border-b border-[color:var(--crm-border-default)] pb-6 space-y-4">
           <div className="flex items-start justify-between flex-wrap gap-4">
@@ -503,7 +493,7 @@ function VisitFormContent() {
                 onClick={() => setCurrentStep(1)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                   currentStep === 1
-                    ? 'bg-emerald-700 text-white shadow-2xs'
+                    ? 'bg-crm-brand-700 text-white shadow-2xs'
                     : 'text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)]'
                 }`}
               >
@@ -518,7 +508,7 @@ function VisitFormContent() {
                 onClick={handleProceedToStep2}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                   currentStep === 2
-                    ? 'bg-emerald-700 text-white shadow-2xs'
+                    ? 'bg-crm-brand-700 text-white shadow-2xs'
                     : 'text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)]'
                 }`}
               >
@@ -548,7 +538,7 @@ function VisitFormContent() {
               {/* Select Customer / Lead */}
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     1
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -558,14 +548,14 @@ function VisitFormContent() {
 
                 <div>
                   <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <Building2 className="w-3.5 h-3.5 text-crm-brand-700" />
                     <span>Select Customer / Lead <span className="text-rose-500">*</span></span>
                   </label>
                   <select
                     required
                     value={selectedRecordKey}
                     onChange={(e) => handleRecordSelect(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600 transition"
+                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700 transition"
                   >
                     <option value="">-- Select Customer / Lead / Plant Site --</option>
                     {leads.length > 0 && (
@@ -599,13 +589,13 @@ function VisitFormContent() {
 
                   {/* Summary Card for Selected Lead */}
                   {selectedEntityInfo && (
-                    <div className="mt-3 p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
+                    <div className="mt-3 p-3.5 bg-crm-brand-50 border border-crm-brand-100 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-crm-brand-700 shrink-0" />
                         <div>
-                          <strong className="text-emerald-950 font-bold">{selectedEntityInfo.name}</strong>
+                          <strong className="text-crm-brand-800 font-bold">{selectedEntityInfo.name}</strong>
                           {selectedEntityInfo.contactPerson && (
-                            <span className="text-emerald-800 ml-1.5 font-medium">
+                            <span className="text-crm-brand-800 ml-1.5 font-medium">
                               • Contact: {selectedEntityInfo.contactPerson}
                             </span>
                           )}
@@ -617,7 +607,7 @@ function VisitFormContent() {
                         </div>
                       </div>
                       {selectedEntityInfo.product && (
-                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-emerald-900 border border-emerald-200 shadow-2xs">
+                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-crm-brand-800 border border-crm-brand-100 shadow-2xs">
                           Item: {selectedEntityInfo.product}
                         </span>
                       )}
@@ -629,7 +619,7 @@ function VisitFormContent() {
               {/* Date, Time & Site Location */}
               <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     2
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -640,7 +630,7 @@ function VisitFormContent() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-emerald-700" />
+                      <Calendar className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Planned Visit Date <span className="text-rose-500">*</span></span>
                     </label>
                     <input
@@ -648,26 +638,26 @@ function VisitFormContent() {
                       required
                       value={visitDate}
                       onChange={(e) => setVisitDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-emerald-700" />
+                      <Clock className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Visit Time (Clock)</span>
                     </label>
                     <input
                       type="time"
                       value={visitTime}
                       onChange={(e) => setVisitTime(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700 cursor-pointer"
                     />
                   </div>
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+                      <MapPin className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Site / Factory Location & Address <span className="text-rose-500">*</span></span>
                     </label>
                     <input
@@ -676,19 +666,19 @@ function VisitFormContent() {
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       placeholder="e.g. Plot No. 18, GIDC Estate, Vatva, Ahmedabad, Gujarat"
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <Briefcase className="w-3.5 h-3.5 text-emerald-700" />
+                      <Briefcase className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Delegated Sales / Site Engineer</span>
                     </label>
                     <select
                       value={employeeId}
                       onChange={(e) => setEmployeeId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
                     >
                       {allStaff.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -713,7 +703,7 @@ function VisitFormContent() {
                     type="button"
                     disabled={isSubmitting}
                     onClick={handleSaveScheduledVisit}
-                    className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4" />
                     <span>{isSubmitting ? 'Saving...' : 'Save Scheduled Visit'}</span>
@@ -741,15 +731,15 @@ function VisitFormContent() {
                 <div>
                   <span className="text-[color:var(--crm-text-secondary)]">Site / Customer: </span>
                   <strong className="text-[color:var(--crm-text-primary)]">{selectedEntityInfo?.name}</strong>
-                  <span className="text-emerald-700 ml-1.5 font-bold">• {location}</span>
+                  <span className="text-crm-brand-700 ml-1.5 font-bold">• {location}</span>
                 </div>
                 <div className="flex items-center gap-2 font-mono text-xs">
                   <span className="text-slate-600 font-bold">{visitDate}</span>
-                  <span className="text-emerald-700 font-bold">{visitTime}</span>
+                  <span className="text-crm-brand-700 font-bold">{visitTime}</span>
                   <button
                     type="button"
                     onClick={() => setCurrentStep(1)}
-                    className="text-[11px] text-emerald-700 underline font-sans ml-1"
+                    className="text-[11px] text-crm-brand-700 underline font-sans ml-1"
                   >
                     Edit
                   </button>
@@ -759,7 +749,7 @@ function VisitFormContent() {
               {/* Purpose, Observations & Technical Requirements */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     3
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -778,7 +768,7 @@ function VisitFormContent() {
                       value={purpose}
                       onChange={(e) => setPurpose(e.target.value)}
                       placeholder="e.g. Technical site survey, tank foundation measurements, piping line check"
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
                     />
                   </div>
 
@@ -791,13 +781,13 @@ function VisitFormContent() {
                       value={discussionNotes}
                       onChange={(e) => setDiscussionNotes(e.target.value)}
                       placeholder="Discussed with plant head. Space available for equipment. Utility lines verified..."
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600 leading-relaxed"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700 leading-relaxed"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-emerald-700" />
+                      <Layers className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Site Technical Requirements</span>
                     </label>
                     <textarea
@@ -805,7 +795,7 @@ function VisitFormContent() {
                       value={requirementDetails}
                       onChange={(e) => setRequirementDetails(e.target.value)}
                       placeholder="Dimensions: 2200mm diameter x 3500mm height, SS316L material, 16 bar test pressure required, flameproof motor..."
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600 leading-relaxed"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700 leading-relaxed"
                     />
                   </div>
 
@@ -816,7 +806,7 @@ function VisitFormContent() {
                     <select
                       value={outcome}
                       onChange={(e) => setOutcome(e.target.value as SiteVisit['outcome'])}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
                     >
                       <option value="positive">Positive Progress</option>
                       <option value="order_expected">Order Expected</option>
@@ -832,7 +822,7 @@ function VisitFormContent() {
               <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px] flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                       4
                     </span>
                     <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -848,7 +838,7 @@ function VisitFormContent() {
                         setNextFollowUpDate('');
                         setNextFollowUpTime('');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-crm-brand-50 hover:bg-crm-brand-100 text-crm-brand-800 border border-crm-brand-100 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Next Follow-up</span>
@@ -859,15 +849,15 @@ function VisitFormContent() {
                 {!hasScheduleNext ? (
                   <div className="p-3 bg-[color:var(--crm-bg-app)] border border-dashed border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-secondary)] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <CalendarPlus className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <CalendarPlus className="w-4 h-4 text-crm-brand-700 shrink-0" />
                       <span>Next follow-up is not scheduled. Click above to schedule an upcoming discussion date & time.</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-300 space-y-3 animate-in fade-in">
-                    <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
-                      <span className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-emerald-700" />
+                  <div className="p-4 bg-crm-brand-50 rounded-2xl border border-crm-brand-100 space-y-3 animate-in fade-in">
+                    <div className="flex items-center justify-between border-b border-crm-brand-100 pb-2">
+                      <span className="text-xs font-bold text-crm-brand-800 flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-crm-brand-700" />
                         Next Follow-up Schedule
                       </span>
                       <button
@@ -898,7 +888,7 @@ function VisitFormContent() {
                                 d.setDate(d.getDate() + 2);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-emerald-800 border border-emerald-300 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-800 border border-crm-brand-100 rounded cursor-pointer"
                             >
                               +2D
                             </button>
@@ -909,7 +899,7 @@ function VisitFormContent() {
                                 d.setDate(d.getDate() + 7);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-emerald-800 border border-emerald-300 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-800 border border-crm-brand-100 rounded cursor-pointer"
                             >
                               +7D
                             </button>
@@ -920,7 +910,7 @@ function VisitFormContent() {
                                 d.setDate(d.getDate() + 15);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-emerald-800 border border-emerald-300 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-800 border border-crm-brand-100 rounded cursor-pointer"
                             >
                               +15D
                             </button>
@@ -931,7 +921,7 @@ function VisitFormContent() {
                           required={hasScheduleNext}
                           value={nextFollowUpDate}
                           onChange={(e) => setNextFollowUpDate(e.target.value)}
-                          className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]"
+                          className="w-full px-3 py-2 bg-white border border-crm-brand-100 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]"
                         />
                       </div>
 
@@ -943,12 +933,12 @@ function VisitFormContent() {
                           type="time"
                           value={nextFollowUpTime}
                           onChange={(e) => setNextFollowUpTime(e.target.value)}
-                          className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] cursor-pointer"
+                          className="w-full px-3 py-2 bg-white border border-crm-brand-100 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] cursor-pointer"
                         />
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-emerald-900 font-medium">
+                    <p className="text-[11px] text-crm-brand-800 font-medium">
                       • Scheduling next follow-up automatically creates an entry in the Follow-ups Register and updates the lead.
                     </p>
                   </div>
@@ -976,7 +966,7 @@ function VisitFormContent() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-6 py-2.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4" />
                     <span>{isSubmitting ? 'Saving...' : paramEditId ? 'Save & Complete Visit Report' : 'Save Full Visit Report'}</span>

@@ -374,15 +374,7 @@ function ProductionCompletionContent() {
       {mode === 'create' ? (
         <div className="space-y-4 animate-in fade-in duration-150">
           {/* Top Bar with Back Button */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-            <button
-              type="button"
-              onClick={handleCancelCreate}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition flex items-center gap-2 cursor-pointer w-fit"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>← Back to QC Clearance List</span>
-            </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
 
             <div className="flex items-center gap-2.5">
               <span className="px-3 py-1.5 bg-amber-100 text-amber-900 rounded-xl text-xs font-mono font-bold border border-amber-300">
