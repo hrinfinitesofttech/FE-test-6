@@ -180,6 +180,21 @@ export default function DashboardPage() {
     }
   }, [currentUser?.id, fetchDashboard]);
 
+  // Keep every employee's dashboard live: each minute (while the tab is open) pull fresh punches from the
+  // machine and reload the dashboard, so IN / OUT times and attendance cards update without a manual refresh.
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let stopped = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const tick = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try { await api.hr.punchMachine.autoSync(); } catch { /* machine offline: show what is saved */ }
+      timers.push(setTimeout(() => { if (!stopped) fetchDashboard(); }, 8000));
+    };
+    const id = setInterval(tick, 60000);
+    return () => { stopped = true; clearInterval(id); timers.forEach(clearTimeout); };
+  }, [currentUser?.id, fetchDashboard]);
+
   // Today's Attendance Record for Current User (Prefer Live API Data)
   const todayAttendance = useMemo(() => {
     if (dashboardData?.todayAttendance) {
