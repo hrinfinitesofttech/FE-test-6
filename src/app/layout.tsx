@@ -10,10 +10,14 @@ import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 export const metadata: Metadata = {
   title: 'UMA Techno Fab ERP',
   description: 'Integrated MTO Manufacturing & Job Traceability ERP System',
+  // ?v=2 makes browsers that cached "no icon" for this address fetch the icon again
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/icon.png',
+    icon: [
+      { url: '/favicon.ico?v=2', sizes: 'any' },
+      { url: '/icon.png?v=2', type: 'image/png', sizes: '192x192' },
+    ],
+    shortcut: '/favicon.ico?v=2',
+    apple: '/icon.png?v=2',
   },
 };
 
