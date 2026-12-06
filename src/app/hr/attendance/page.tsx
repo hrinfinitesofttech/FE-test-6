@@ -100,6 +100,20 @@ export default function AttendancePage() {
   }, []);
 
   useEffect(() => { loadDaily(date); }, [date, loadDaily]);
+  // Live punches: every minute ask the server to pull today's punches from the machine, then refresh today's sheet,
+  // so an employee's IN / OUT time shows up here within about a minute of punching.
+  useEffect(() => {
+    let stopped = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const tick = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try { await api.hr.punchMachine.autoSync(); } catch { /* the machine may be offline; the sheet still shows what is saved */ }
+      if (date === localISO()) timers.push(setTimeout(() => { if (!stopped) loadDaily(date); }, 8000));
+    };
+    tick();
+    const id = setInterval(tick, 60000);
+    return () => { stopped = true; clearInterval(id); timers.forEach(clearTimeout); };
+  }, [date, loadDaily]);
   useEffect(() => { if (tab === 'monthly') loadMonthly(month); }, [tab, month, loadMonthly]);
   useEffect(() => { loadRegs(); loadBio(); }, [loadRegs, loadBio]);
 

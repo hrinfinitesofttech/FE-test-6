@@ -1875,15 +1875,16 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
   :is(main form, body .fixed.inset-0) button[type="submit"]:not([class*="bg-rose"], [class*="bg-red"]) * { color: #fff !important; }
 
   /* tables */
-  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) { --head: color-mix(in srgb, var(--acc) 9%, var(--form-surface)); }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) { --head: color-mix(in srgb, var(--acc) 86%, #0b1220); --head-ink: #ffffff; }
   :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > thead > tr > th {
     background: var(--head) !important;
-    color: var(--ink) !important;
+    color: var(--head-ink) !important;
     font-size: 12px !important;
     font-weight: 600 !important;
     padding: 9px 12px !important;
     border-bottom: 1px solid var(--line);
   }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > thead > tr > th *:not(input):not(svg):not(svg *) { color: var(--head-ink) !important; }
   :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > tbody > tr > td { font-size: 13px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > tbody > tr:hover > td { background-color: var(--hover); }
 }

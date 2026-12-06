@@ -2157,6 +2157,12 @@ export const api = {
         if (params.month_year) q.append('month_year', params.month_year);
         return request<any>(`/attendance-records/employee-detail/?${q.toString()}`);
       },
+      countReport: (params: { from_date?: string; to_date?: string }) => {
+        const q = new URLSearchParams();
+        if (params.from_date) q.append('from_date', params.from_date);
+        if (params.to_date) q.append('to_date', params.to_date);
+        return request<any>(`/attendance-records/count-report/?${q.toString()}`);
+      },
       create: (data: any) => request<any>('/attendance-records/', { method: 'POST', body: JSON.stringify(data) }),
       update: (id: string, data: any) => request<any>(`/attendance-records/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
       delete: (id: string) => request<any>(`/attendance-records/${id}/`, { method: 'DELETE' }),
@@ -2170,6 +2176,8 @@ export const api = {
       reprocess: () => request<any>('/hr/biometric-mappings/reprocess/', { method: 'POST' }),
     },
     punchMachine: {
+      // pulls today's punches in the background (at most once a minute on the server)
+      autoSync: () => request<any>('/hr/punch-machine/auto-sync/', { method: 'POST' }),
       // GET sync status
       status: () => request<any>('/hr/punch-machine/sync/'),
       // POST trigger sync

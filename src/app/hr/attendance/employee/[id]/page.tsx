@@ -52,11 +52,15 @@ export default function EmployeeAttendanceDetailPage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [startDate, setStartDate] = useState<string>(() => {
+    const fromQ = searchParams?.get('from');
+    if (fromQ) return fromQ;
     const y = currentYear;
     const m = String(currentMonth).padStart(2, '0');
     return `${y}-${m}-01`;
   });
   const [endDate, setEndDate] = useState<string>(() => {
+    const toQ = searchParams?.get('to');
+    if (toQ) return toQ;
     const y = currentYear;
     const m = currentMonth;
     const lastDay = new Date(y, m, 0).getDate();
@@ -198,6 +202,14 @@ export default function EmployeeAttendanceDetailPage() {
           if (!day.isMissingPunch) return false;
         } else if (statusFilter === 'LATE') {
           if (day.status !== 'Late' && (day.lateMinutes || 0) <= 0) return false;
+        } else if (statusFilter === 'EARLY') {
+          if (!day.isEarlyOut) return false;
+        } else if (statusFilter === 'WFH') {
+          if (!day.isWfh) return false;
+        } else if (statusFilter === 'PLSLCL') {
+          if (day.leaveKind !== 'PL/SL/CL') return false;
+        } else if (statusFilter === 'LWP') {
+          if (day.leaveKind !== 'LWP') return false;
         } else if (day.status !== statusFilter) {
           return false;
         }
@@ -735,6 +747,28 @@ export default function EmployeeAttendanceDetailPage() {
           </div>
         </div>
 
+        {/* Day filter tabs: All / Late / Early Check-Out / WFH / PL-SL-CL / LWP */}
+        <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap gap-2 print:hidden">
+          {[
+            ['ALL', 'All Days', data?.days?.length ?? 0],
+            ['LATE', 'Late', data?.summary?.lateInDays ?? 0],
+            ['EARLY', 'Early Check-Out', data?.summary?.earlyOutDays ?? 0],
+            ['WFH', 'WFH', data?.summary?.wfhDays ?? 0],
+            ['PLSLCL', 'PL/SL/CL', data?.summary?.plSlClDays ?? 0],
+            ['LWP', 'LWP', data?.summary?.lwpDays ?? 0],
+          ].map(([key, label, n]: any) => (
+            <button
+              key={key}
+              onClick={() => setStatusFilter(key)}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                statusFilter === key ? 'bg-amber-700 text-white border-amber-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {label} ({n})
+            </button>
+          ))}
+        </div>
+
         {/* Table Content */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -748,6 +782,10 @@ export default function EmployeeAttendanceDetailPage() {
                 <th className="py-3.5 px-4">Punches</th>
                 <th className="py-3.5 px-4">Work Hours</th>
                 <th className="py-3.5 px-4">Late Mins</th>
+                <th className="py-3.5 px-4">Early Check-Out</th>
+                <th className="py-3.5 px-4">WFH</th>
+                <th className="py-3.5 px-4">PL/SL/CL Leave</th>
+                <th className="py-3.5 px-4">LWP Leave</th>
                 <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4">Remarks / Notes</th>
                 <th className="py-3.5 px-4 text-right print:hidden">Raw Punches</th>
@@ -756,7 +794,7 @@ export default function EmployeeAttendanceDetailPage() {
             <tbody className="divide-y divide-slate-100 font-medium">
               {filteredDays.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-400">
+                  <td colSpan={15} className="py-12 text-center text-slate-400">
                     <Calendar className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <span className="font-bold text-slate-600 block">No attendance records found</span>
                     <span className="text-[11px]">Try adjusting your date range or status filters.</span>
@@ -822,6 +860,20 @@ export default function EmployeeAttendanceDetailPage() {
                         ) : (
                           <span className="text-slate-400">0</span>
                         )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {day.isEarlyOut ? (
+                          <span className="text-orange-700 font-bold bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded text-[11px]">-{day.earlyCheckoutMinutes} m</span>
+                        ) : (<span className="text-slate-400">-</span>)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {day.isWfh ? (<span className="text-sky-700 font-bold bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded text-[11px]">WFH</span>) : (<span className="text-slate-400">-</span>)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {day.leaveKind === 'PL/SL/CL' ? (<span className="text-blue-700 font-bold text-[11px]">{day.leaveName || 'Leave'}</span>) : (<span className="text-slate-400">-</span>)}
+                      </td>
+                      <td className="py-3 px-4">
+                        {day.leaveKind === 'LWP' ? (<span className="text-rose-700 font-bold text-[11px]">{day.leaveName || 'LWP'}</span>) : (<span className="text-slate-400">-</span>)}
                       </td>
                       <td className="py-3 px-4">
                         <span

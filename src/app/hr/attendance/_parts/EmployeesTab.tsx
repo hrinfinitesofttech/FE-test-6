@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Search, Check, AlertCircle, Eye, RefreshCw } from 'lucide-react';
-import { DailyEmployeeRow, card, inputCls, btn, thCls, StatusBadge, SortTh, useSorted, usePaged, Pager, CsvButton, downloadCsv, Loading } from './shared';
+import { DailyEmployeeRow, card, inputCls, btn, btnPrimary, thCls, StatusBadge, SortTh, useSorted, usePaged, Pager, CsvButton, downloadCsv, Loading } from './shared';
 
 interface Props {
   rows: DailyEmployeeRow[];
@@ -57,6 +57,7 @@ export default function EmployeesTab({ rows, loading, date, isAdmin, importing, 
         <button className={btn} onClick={reset}>Reset</button>
         <div className="ml-auto flex items-center gap-2">
           {isAdmin && <button className={btn} onClick={onImport} disabled={importing}><RefreshCw className={`w-3.5 h-3.5 ${importing ? 'animate-spin' : ''}`} /> {importing ? 'Importing…' : 'Import machine staff'}</button>}
+          <a href="/hr/attendance/count-report" className={btnPrimary}>📊 Full Employee Count Report</a>
           <CsvButton onClick={exportCsv} disabled={!sorted.length} />
         </div>
       </div>
