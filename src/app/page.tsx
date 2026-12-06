@@ -993,7 +993,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <span className="text-xs font-mono font-bold text-[color:var(--crm-text-primary)] bg-[color:var(--crm-bg-app)] px-2 py-0.5 rounded border border-[color:var(--crm-border-default)]">
-                    {dashboardData?.monthlySummary?.attendanceRate ? `${dashboardData.monthlySummary.attendanceRate}%` : '100% Rate'}
+                    {dashboardData?.monthlySummary?.attendanceRate !== undefined && dashboardData?.monthlySummary?.attendanceRate !== null ? `${dashboardData.monthlySummary.attendanceRate}%` : '—'}
                   </span>
                 </div>
 
@@ -1020,7 +1020,7 @@ export default function DashboardPage() {
               </div>
 
               <div className="pt-2 border-t border-[color:var(--crm-surface-subtle)] flex items-center justify-between text-xs">
-                <span className="text-[color:var(--crm-text-tertiary)]">Total Working Days: 26</span>
+                <span className="text-[color:var(--crm-text-tertiary)]">Absent: {dashboardData?.monthlySummary?.absentDays ?? 0}d</span>
                 <Link href="/hr/regularization" className="text-crm-brand-700 font-bold hover:underline">
                   Regularize Punch
                 </Link>
@@ -1051,11 +1051,7 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-3 gap-2.5 my-4">
                   {(dashboardData?.leaveBalances && dashboardData.leaveBalances.length > 0
                     ? dashboardData.leaveBalances.slice(0, 3)
-                    : [
-                        { leaveCode: 'CL', leaveName: 'Casual', availableBalance: 12 },
-                        { leaveCode: 'SL', leaveName: 'Sick', availableBalance: 10 },
-                        { leaveCode: 'EL', leaveName: 'Earned', availableBalance: 18 },
-                      ]
+                    : []
                   ).map((b: any, idx: number) => (
                     <div key={b.id || idx} className="bg-[color:var(--crm-bg-app)] p-2.5 rounded-xl border border-[color:var(--crm-border-default)] text-center">
                       <span className="text-[10px] text-[color:var(--crm-text-tertiary)] block truncate">{b.leaveCode || b.leave_code}</span>
@@ -1064,6 +1060,9 @@ export default function DashboardPage() {
                       </span>
                     </div>
                   ))}
+                  {!(dashboardData?.leaveBalances && dashboardData.leaveBalances.length > 0) && (
+                    <div className="col-span-3 text-center text-[11px] text-[color:var(--crm-text-tertiary)] py-3">No leave balance set up yet</div>
+                  )}
                 </div>
               </div>
 
@@ -1078,8 +1077,9 @@ export default function DashboardPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
           {/* Assigned Department Tasks & Workflow Items */}
-          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-3xl p-5 sm:p-6 shadow-xs">
+          <div className="xl:col-span-2 bg-white border border-[color:var(--crm-border-default)] rounded-3xl p-5 sm:p-6 shadow-xs">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-[color:var(--crm-surface-subtle)]">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2">
@@ -1107,7 +1107,7 @@ export default function DashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {myAssignedTasks.map((t: any) => (
                   <div
                     key={t.id}
@@ -1181,12 +1181,12 @@ export default function DashboardPage() {
           </div>
 
           {/* Department Quick Launch Center */}
-          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-3xl p-5 sm:p-6 shadow-xs">
+          <div className="xl:col-span-1 bg-white border border-[color:var(--crm-border-default)] rounded-3xl p-5 sm:p-6 shadow-xs">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[color:var(--crm-text-secondary)] mb-3 flex items-center gap-2">
               <Zap className="w-4 h-4 text-crm-brand-700" />
               Authorized Module Shortcuts & Quick Actions
             </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-3">
               {(dashboardData?.moduleShortcuts && dashboardData.moduleShortcuts.length > 0
                 ? dashboardData.moduleShortcuts
                 : [
@@ -1224,6 +1224,7 @@ export default function DashboardPage() {
                 </Link>
               ))}
             </div>
+          </div>
           </div>
         </div>
       )}
