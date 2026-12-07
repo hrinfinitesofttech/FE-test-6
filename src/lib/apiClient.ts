@@ -476,10 +476,11 @@ function normalizePayloadAll(endpoint: string, body: any, method = 'POST'): any 
     d.leaveNumber = d.id;
     d.employeeId = d.employeeId || d.employee_id || 'EMP-001';
     d.department = d.department || 'General';
-    d.leaveName = d.leaveName || d.leaveType || 'Casual Leave';
+    // The Leaves screen sends snake_case: a default here must never replace what the user picked
+    if (!d.leave_type_id) d.leaveName = d.leaveName || d.leaveType || 'Casual Leave';
     d.appliedDate = d.appliedDate || d.date || nowStr;
-    d.fromDate = d.fromDate || d.startDate || nowStr;
-    d.toDate = d.toDate || d.endDate || nowStr;
+    d.fromDate = d.fromDate || d.from_date || d.startDate || nowStr;
+    d.toDate = d.toDate || d.to_date || d.endDate || nowStr;
     d.reason = d.reason || 'Personal / Sick Leave';
   } else if (ep.includes('/advance-loans') || ep.includes('/employee-advances')) {
     d.id = d.id || d.loanNumber || `ADV-${Date.now().toString().slice(-4)}`;

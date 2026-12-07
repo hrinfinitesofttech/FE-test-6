@@ -3213,6 +3213,24 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Rosters and settlements used to be kept only in this browser. The first time the server can store them, send up
+  // whatever is here; after that the server list is the only one.
+  async function uploadLocalOnce<T extends { id: string }>(res: T[] | null, key: string, path: string, setter: React.Dispatch<React.SetStateAction<T[]>>) {
+    if (!res || !Array.isArray(res) || typeof window === 'undefined') return; // server without this feature: keep local
+    const flag = `UMA_ERP_uploaded_${key}`;
+    let rows = res;
+    if (!localStorage.getItem(flag)) {
+      let local: T[] = [];
+      try { local = JSON.parse(localStorage.getItem(`UMA_ERP_${key}`) || '[]'); } catch (_) {}
+      const missing = local.filter((l) => l?.id && !res.some((r) => r.id === l.id));
+      const sent = await Promise.allSettled(missing.map((row) => api.post(path, row)));
+      rows = [...missing.filter((_, i) => sent[i].status === 'fulfilled'), ...res];
+      if (sent.every((x) => x.status === 'fulfilled')) localStorage.setItem(flag, '1');
+      else rows = [...missing, ...res];
+    }
+    applyLive<T>(rows, setter, key);
+  }
+
   const STALE_TIME_MS = 60000; // 1 minute smart cache window
 
   // 1. Initial Application Shell Bootstrap (Only Core Authentication, Company, Numbers, Departments, Roles, Employees)
@@ -4843,7 +4861,22 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         api.hr.wfhRequests.list(),
         api.hr.missedPunches.list(),
         api.employees.list(force),
+        api.get('/employee-documents/'),
+        api.get('/advance-loans/'),
+        api.get('/regularizations/'),
+        api.get('/reimbursements/'),
+        api.get('/salary-components/'),
+        api.get('/shift-rosters/'),
+        api.get('/full-final-settlements/'),
       ]);
+
+      applyLive<EmployeeDocumentItem>(val(results[15]), setEmployeeDocuments, 'employeeDocuments');
+      applyLive<EmployeeAdvanceLoan>(val(results[16]), setEmployeeAdvanceLoans);
+      applyLive<AttendanceRegularization>(val(results[17]), setAttendanceRegularizations);
+      applyLive<ReimbursementExpense>(val(results[18]), setReimbursementExpenses);
+      applyLive<SalaryComponent>(val(results[19]), setSalaryComponents);
+      await uploadLocalOnce<ShiftRosterItem>(val(results[20]), 'shiftRosters', '/shift-rosters/', setShiftRosters);
+      await uploadLocalOnce<FullAndFinalSettlementItem>(val(results[21]), 'fullAndFinalSettlements', '/full-final-settlements/', setFullAndFinalSettlements);
 
       applyLive<ShiftMaster>(val(results[0]), setShiftMasters, 'shifts');
       applyLive<AttendanceRecord>(val(results[1]), setAttendanceRecords, 'attendance');
@@ -14408,7 +14441,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addEmployeeDocument = (doc: Omit<EmployeeDocumentItem, 'id'>) => {
-    const newId = `DOC-${100 + employeeDocuments.length + 1}`;
+    const newId = `DOC-${Date.now().toString(36).toUpperCase()}`;
     const newDoc = { ...doc, id: newId };
     setEmployeeDocuments((prev) => {
       const updated = [newDoc, ...prev];
@@ -14418,7 +14451,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('CREATE', 'hr', 'employee-documents', newId, `Uploaded document ${newDoc.documentType} for ${doc.employeeName}`);
-    api.post('/employee-documents/', newDoc).catch((err) => console.warn('Failed to add document:', err));
+    api.post('/employee-documents/', { ...newDoc, issueDate: newDoc.issueDate || null, expiryDate: newDoc.expiryDate || null })
+      .catch((err) => {
+        setEmployeeDocuments((prev) => prev.filter((d) => d.id !== newId));
+        saveFailed('Document', err);
+      });
   };
 
   const deleteEmployeeDocument = (id: string) => {
@@ -14674,7 +14711,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addFullAndFinalSettlement = (fnf: Omit<FullAndFinalSettlementItem, 'id'>) => {
-    const newId = `FNF-2026-0${fullAndFinalSettlements.length + 1}`;
+    const newId = `FNF-${Date.now().toString(36).toUpperCase()}`;
     const newFnf = { ...fnf, id: newId };
     setFullAndFinalSettlements((prev) => {
       const updated = [newFnf, ...prev];
@@ -14684,7 +14721,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('CREATE', 'hr', 'full-final-settlement', newId, `Calculated F&F settlement for ${fnf.employeeName}`);
-    api.post('/full-final-settlements/', newFnf).catch((err) => console.warn('Failed to sync FNF to backend:', err));
+    api.post('/full-final-settlements/', newFnf).catch((err) => (err?.status === 404 ? console.warn('Server cannot store settlements yet') : saveFailed('Settlement', err)));
   };
   const updateFinalSettlementStatus = (id: string, status: FullAndFinalSettlementItem['paymentStatus'], voucherNo?: string) => {
     setFullAndFinalSettlements((prev) => {
@@ -14695,7 +14732,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('UPDATE', 'hr', 'full-final-settlement', id, `Updated F&F payment status to ${status}`);
-    api.patch(`/full-final-settlements/${id}/`, { status, voucherNo }).catch((err) => console.warn('Failed to update FNF status on backend:', err));
+    api.patch(`/full-final-settlements/${id}/`, { paymentStatus: status, ...(voucherNo ? { accountingVoucherNo: voucherNo } : {}) }).catch((err) => console.warn('Failed to update FNF status on backend:', err));
   };
   const deleteFullAndFinalSettlement = (id: string) => {
     setFullAndFinalSettlements((prev) => {
@@ -14746,7 +14783,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addShiftRoster = (roster: Omit<ShiftRosterItem, 'id'>) => {
-    const newId = `RST-${1000 + shiftRosters.length + 1}`;
+    const newId = `RST-${Date.now().toString(36).toUpperCase()}`;
     const newRoster = { ...roster, id: newId };
     setShiftRosters((prev) => {
       const updated = [newRoster, ...prev];
@@ -14756,7 +14793,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('CREATE', 'hr', 'shift-roster', newId, `Assigned shift ${roster.shiftName} to ${roster.employeeName}`);
-    api.post('/shift-rosters/', newRoster).catch((err) => console.warn('Failed to add shift roster on backend:', err));
+    api.post('/shift-rosters/', newRoster).catch((err) => (err?.status === 404 ? console.warn('Server cannot store rosters yet') : saveFailed('Shift roster', err)));
   };
   const updateShiftRoster = (id: string, roster: Partial<ShiftRosterItem>) => {
     setShiftRosters((prev) => {
@@ -14995,16 +15032,15 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newReg: AttendanceRegularization = { ...reg, id: regNo, regularizationNo: regNo, status: 'Pending' };
     setAttendanceRegularizations((prev) => [newReg, ...prev]);
     logAction('CREATE', 'hr', 'attendance-regularization', regNo, `Submitted Regularization for ${reg.employeeName}`);
-    api.post('/regularizations/', newReg).catch((err) => console.warn('Failed to add regularization:', err));
+    api.post('/regularizations/', newReg).catch((err) => saveFailed('Regularization request', err));
   };
   const updateAttendanceRegularizationStatus = (id: string, status: LeaveApprovalStatus) => {
     setAttendanceRegularizations((prev) => prev.map((r) => (r.id === id || r.regularizationNo === id ? { ...r, status } : r)));
     logAction('UPDATE', 'hr', 'attendance-regularization', id, `Regularization status updated to ${status}`);
-    api.patch(`/regularizations/${id}/`, { status }).catch(() => {
-      api.post(`/regularizations/${id}/${status === 'Approved' ? 'approve' : 'reject'}/`).catch((err) =>
-        console.warn('Failed to update regularization status on backend:', err)
-      );
-    });
+    const done = status === 'Approved' || status === 'Rejected'
+      ? api.post(`/regularizations/${id}/${status === 'Approved' ? 'approve' : 'reject'}/`)
+      : api.patch(`/regularizations/${id}/`, { status });
+    done.catch((err) => saveFailed('Regularization status', err));
   };
 
   const addOvertimeRecord = (ot: Omit<OvertimeRecord, 'id' | 'overtimeNo' | 'status'>) => {
@@ -15132,7 +15168,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newComp = { ...comp, id: newId };
     setSalaryComponents((prev) => [newComp, ...prev]);
     logAction('CREATE', 'hr', 'salary-components', newId, `Added Salary Component ${comp.componentName}`);
-    api.post('/salary-components/', newComp).catch((err) => console.warn('Failed to add salary component:', err));
+    api.post('/salary-components/', newComp).catch((err) => saveFailed('Salary component', err));
   };
   const updateSalaryComponent = (id: string, comp: Partial<SalaryComponent>) => {
     setSalaryComponents((prev) => prev.map((c) => (c.id === id ? { ...c, ...comp } : c)));
@@ -15208,7 +15244,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newLoan: EmployeeAdvanceLoan = { ...loan, id: lNo, loanNumber: lNo, status: 'Active' };
     setEmployeeAdvanceLoans((prev) => [newLoan, ...prev]);
     logAction('CREATE', 'hr', 'advances-loans', lNo, `Sanctioned advance/loan ${lNo} for ${loan.employeeName}`);
-    api.post('/advance-loans/', newLoan).catch((err) => console.warn('Failed to add advance loan:', err));
+    api.post('/advance-loans/', newLoan).catch((err) => saveFailed('Advance / loan', err));
   };
   const updateEmployeeAdvanceLoan = (id: string, loan: Partial<EmployeeAdvanceLoan>) => {
     setEmployeeAdvanceLoans((prev) => prev.map((l) => (l.id === id || l.loanNumber === id ? { ...l, ...loan } : l)));
@@ -15221,7 +15257,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newExp: ReimbursementExpense = { ...exp, id: rNo, reimbursementNo: rNo, status: 'Pending Manager' };
     setReimbursementExpenses((prev) => [newExp, ...prev]);
     logAction('CREATE', 'hr', 'reimbursements', rNo, `Submitted expense ${rNo} by ${exp.employeeName}`);
-    api.post('/reimbursements/', newExp).catch((err) => console.warn('Failed to add reimbursement:', err));
+    api.post('/reimbursements/', newExp).catch((err) => saveFailed('Expense claim', err));
   };
   const updateReimbursementStatus = (id: string, status: ReimbursementExpense['status'], approvedBy?: string) => {
     setReimbursementExpenses((prev) =>

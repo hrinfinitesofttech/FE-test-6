@@ -153,7 +153,7 @@ export default function DailyTab({ daily, loading, date, setDate, statusFilter, 
 }
 
 function CorrectionModal({ row, date, canApprove, onClose, onDone }: { row: DailyEmployeeRow; date: string; canApprove: boolean; onClose: () => void; onDone: () => void }) {
-  const [status, setStatus] = useState(row.status === 'Absent' ? 'Present' : row.status);
+  const [status, setStatus] = useState(['Late', 'Half Day', 'On Leave'].includes(row.status) ? row.status : 'Present');
   const [cin, setCin] = useState(row.firstIn || '');
   const [cout, setCout] = useState(row.lastOut || '');
   const [reason, setReason] = useState('');
