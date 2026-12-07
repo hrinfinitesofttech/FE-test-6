@@ -84,7 +84,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
     { label: 'Missing OUT', value: daily.missingPunchCount, icon: AlertCircle, cls: 'border-purple-200 bg-purple-50/40 text-purple-800', sub: 'Single punch only', filter: 'Missing' },
   ];
 
-  const lastSync = machineStatus?.last_sync_time ? new Date(machineStatus.last_sync_time).toLocaleString('en-IN') : null;
+  const lastSync = machineStatus?.lastSyncTime ? new Date(machineStatus.lastSyncTime).toLocaleString('en-IN') : null;
   const mapped = mappingsSummary?.mappedEmployees;
   const totalActive = mappingsSummary?.totalActiveEmployees;
 
@@ -169,7 +169,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
                 {[
                   ['Connection', machineStatus ? (machineStatus.configured === false ? 'Not configured' : 'Configured') : 'Unknown', machineStatus?.configured === false ? 'text-rose-600' : 'text-emerald-700'],
                   ['Last sync', lastSync || 'Never', 'text-slate-800'],
-                  ['Raw punch logs', machineStatus?.total_logs ?? '—', 'text-slate-800'],
+                  ['Raw punch logs', machineStatus?.totalLogs ?? '—', 'text-slate-800'],
                   ['Mapped staff', mapped !== undefined && totalActive !== undefined ? `${mapped} / ${totalActive}` : '—', 'text-slate-800'],
                   ['Unmapped punches', `${unmappedCount} pending`, unmappedCount ? 'text-rose-600' : 'text-emerald-700'],
                 ].map(([k, v, c]) => (
@@ -178,6 +178,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
                   </div>
                 ))}
               </dl>
+              {machineStatus?.lastError && <p className="mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 break-words">{machineStatus.lastError}</p>}
               <button onClick={() => openDaily('ALL')} className="mt-4 w-full py-2 text-xs font-bold rounded-xl bg-amber-700 hover:bg-amber-800 text-white cursor-pointer">Open full daily sheet</button>
             </div>
           </div>

@@ -953,7 +953,7 @@ export default function EmployeeAttendanceDetailPage() {
                   >
                     <div>
                       <span className="font-mono font-bold text-slate-900 block">
-                        {p.punch_datetime || p.punchDatetime || 'Timestamp N/A'}
+                        {p.punchDatetime ? new Date(p.punchDatetime).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'Timestamp N/A'}
                       </span>
                       <span className="text-[11px] text-slate-500">
                         Device ID: {p.machine_id || p.machineId || 'Main Biometric Device'}

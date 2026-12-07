@@ -2126,19 +2126,19 @@ export const api = {
       },
       myHistory: (employeeId?: string) =>
         request<any[]>(`/attendance-records/my-history/${employeeId ? `?employee_id=${employeeId}` : ''}`),
-      dailySheet: (params?: { date?: string }) => {
+      dailySheet: (params?: { date?: string }, fresh = false) => {
         const q = new URLSearchParams();
         if (params?.date) q.append('date', params.date);
         const qs = q.toString() ? `?${q.toString()}` : '';
-        return request<any>(`/attendance-records/daily-sheet/${qs}`);
+        return request<any>(`/attendance-records/daily-sheet/${qs}`, {}, fresh);
       },
-      monthlySheet: (params?: { month_year?: string; month?: number; year?: number }) => {
+      monthlySheet: (params?: { month_year?: string; month?: number; year?: number }, fresh = false) => {
         const q = new URLSearchParams();
         if (params?.month_year) q.append('month_year', params.month_year);
         if (params?.month) q.append('month', String(params.month));
         if (params?.year) q.append('year', String(params.year));
         const qs = q.toString() ? `?${q.toString()}` : '';
-        return request<any>(`/attendance-records/monthly-sheet/${qs}`);
+        return request<any>(`/attendance-records/monthly-sheet/${qs}`, {}, fresh);
       },
       employeeDetail: (params: {
         employee_id: string;
@@ -2179,7 +2179,7 @@ export const api = {
       // pulls today's punches in the background (at most once a minute on the server)
       autoSync: () => request<any>('/hr/punch-machine/auto-sync/', { method: 'POST' }),
       // GET sync status
-      status: () => request<any>('/hr/punch-machine/sync/'),
+      status: (fresh = false) => request<any>('/hr/punch-machine/sync/', {}, fresh),
       // POST trigger sync
       sync: (data?: { sync_mode?: 'incremental' | 'date_range' | 'simulated' | 'historical_raw'; from_date?: string; to_date?: string; dry_run?: boolean; action?: string }) =>
         request<any>('/hr/punch-machine/sync/', { method: 'POST', body: JSON.stringify(data || {}) }),

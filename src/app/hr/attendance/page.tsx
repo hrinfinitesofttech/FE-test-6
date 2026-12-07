@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Activity, Users, Clock, CalendarDays, FileText, Link as LinkIcon, RefreshCw, Settings2 } from 'lucide-react';
+import { Activity, Users, Clock, CalendarDays, FileText, Link as LinkIcon, Settings2, AlertTriangle } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
 import { api } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import {
-  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, btnPrimary, btn, errText,
+  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, btnPrimary, errText,
 } from './_parts/shared';
 import OverviewTab from './_parts/OverviewTab';
 import EmployeesTab from './_parts/EmployeesTab';
@@ -27,6 +27,8 @@ const emptyMonthly = (month: string): MonthlyData => {
   return { monthYear: month, month: m, year: y, totalDays: new Date(y, m, 0).getDate(), totalEmployees: 0, summary: { totalPresent: 0, totalAbsent: 0, totalLate: 0, totalHalfDay: 0 }, employees: [] };
 };
 const asList = (res: any): any[] => (Array.isArray(res) ? res : res?.results || []);
+const LIVE_EVERY_MS = 30000;      // how often the screen picks up new punches by itself
+const STALE_AFTER_MS = 5 * 60000; // no machine data for this long = tell the admin
 
 export default function AttendancePage() {
   const router = useRouter();
@@ -59,22 +61,22 @@ export default function AttendancePage() {
   const dailySeq = useRef(0);
   const monthlySeq = useRef(0);
 
-  const loadDaily = useCallback(async (d: string) => {
+  const loadDaily = useCallback(async (d: string, fresh = false) => {
     const seq = ++dailySeq.current;
     setLoadingDaily(true); setErrDaily('');
     try {
-      const res: any = await api.hr.attendance.dailySheet({ date: d });
+      const res: any = await api.hr.attendance.dailySheet({ date: d }, fresh);
       if (seq !== dailySeq.current) return;
       if (res && res.employees) setDaily(res); else setErrDaily('The server returned an unexpected response.');
     } catch (e) { if (seq === dailySeq.current) setErrDaily(errText(e, 'Could not load daily attendance')); }
     finally { if (seq === dailySeq.current) setLoadingDaily(false); }
   }, []);
 
-  const loadMonthly = useCallback(async (m: string) => {
+  const loadMonthly = useCallback(async (m: string, fresh = false) => {
     const seq = ++monthlySeq.current;
     setLoadingMonthly(true); setErrMonthly('');
     try {
-      const res: any = await api.hr.attendance.monthlySheet({ month_year: m });
+      const res: any = await api.hr.attendance.monthlySheet({ month_year: m }, fresh);
       if (seq !== monthlySeq.current) return;
       if (res && res.employees) setMonthly(res); else setErrMonthly('The server returned an unexpected response.');
     } catch (e) { if (seq === monthlySeq.current) setErrMonthly(errText(e, 'Could not load monthly attendance')); }
@@ -100,20 +102,23 @@ export default function AttendancePage() {
   }, []);
 
   useEffect(() => { loadDaily(date); }, [date, loadDaily]);
-  // Live punches: every minute ask the server to pull today's punches from the machine, then refresh today's sheet,
-  // so an employee's IN / OUT time shows up here within about a minute of punching.
+  // Live punches, no buttons: ask the server for new punches and re-read the screen every 30 seconds,
+  // and at once when the user comes back to this tab.
   useEffect(() => {
     let stopped = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
     const tick = async () => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      try { await api.hr.punchMachine.autoSync(); } catch { /* the machine may be offline; the sheet still shows what is saved */ }
-      if (date === localISO()) timers.push(setTimeout(() => { if (!stopped) loadDaily(date); }, 8000));
+      if (document.hidden) return;
+      try { await api.hr.punchMachine.autoSync(); } catch { /* the sheet still shows what is saved */ }
+      if (stopped) return;
+      loadDaily(date, true);
+      if (tab === 'monthly') loadMonthly(month, true);
+      try { const s = await api.hr.punchMachine.status(true); if (!stopped) setMachineStatus(s); } catch { /* admins only */ }
     };
     tick();
-    const id = setInterval(tick, 60000);
-    return () => { stopped = true; clearInterval(id); timers.forEach(clearTimeout); };
-  }, [date, loadDaily]);
+    const id = setInterval(tick, LIVE_EVERY_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { stopped = true; clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [date, month, tab, loadDaily, loadMonthly]);
   useEffect(() => { if (tab === 'monthly') loadMonthly(month); }, [tab, month, loadMonthly]);
   useEffect(() => { loadRegs(); loadBio(); }, [loadRegs, loadBio]);
 
@@ -127,6 +132,10 @@ export default function AttendancePage() {
       if (r.success) { toast.success(r.message || 'Machine staff imported'); refreshAll(); } else toast.error(r.error || 'Import failed');
     } catch (e) { toast.error(errText(e, 'Error importing machine staff')); } finally { setImporting(false); }
   };
+
+  // The settings button only appears when something needs an admin: not set up, or machine data has stopped arriving.
+  const lastSyncAt = machineStatus?.lastSyncTime ? new Date(machineStatus.lastSyncTime).getTime() : 0;
+  const machineProblem = isAdmin && !!machineStatus && (machineStatus.configured === false || Date.now() - lastSyncAt > STALE_AFTER_MS);
 
   const pendingRegs = useMemo(() => regs.filter((r) => (r.status || 'Pending') === 'Pending').length, [regs]);
   const mappedBy = currentUser?.name || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || 'Admin';
@@ -147,11 +156,22 @@ export default function AttendancePage() {
           <h1 className="text-2xl font-black tracking-tight text-[color:var(--crm-text-primary)]">Employee Attendance</h1>
           <p className="text-sm text-[color:var(--crm-text-secondary)] mt-1">Daily punches, monthly sheets, corrections and biometric mapping — in one place.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button className={btn} onClick={refreshAll} aria-label="Refresh data"><RefreshCw className={`w-3.5 h-3.5 ${loadingDaily ? 'animate-spin' : ''}`} /> Refresh</button>
-          {isAdmin && <button className={btnPrimary} onClick={() => setShowSync(true)}><Settings2 className="w-3.5 h-3.5" /> Sync &amp; machine</button>}
-        </div>
+        <span className="flex items-center gap-2 text-xs font-bold text-emerald-700">
+          <span className={`w-2 h-2 rounded-full ${machineProblem ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'}`} />
+          {machineProblem ? 'Punch data delayed' : 'Live — updates by itself'}
+        </span>
       </div>
+
+      {machineProblem && (
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 print:hidden">
+          <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />
+            {machineStatus.configured === false ? 'The punch machine is not set up yet.'
+              : `New punches are not arriving. Last received: ${lastSyncAt ? new Date(lastSyncAt).toLocaleString('en-IN') : 'never'}.`}
+            {machineStatus.lastError ? ` ${machineStatus.lastError}` : ''}
+          </span>
+          <button className={btnPrimary} onClick={() => setShowSync(true)}><Settings2 className="w-3.5 h-3.5" /> Machine settings</button>
+        </div>
+      )}
 
       <div className="flex items-center gap-1.5 border-b border-[color:var(--crm-border-default)] pb-1 overflow-x-auto print:hidden" role="tablist">
         {tabs.map((t) => (

@@ -11,7 +11,7 @@ interface Props {
   onDone: () => void;
 }
 
-type Mode = 'incremental' | 'date_range' | 'historical_raw';
+type Mode = 'incremental' | 'date_range';
 
 /** Admin-only: run a biometric sync and manage machine credentials. */
 export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
@@ -21,6 +21,7 @@ export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [dry, setDry] = useState(false);
+  const [clean, setClean] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
 
@@ -31,9 +32,9 @@ export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
 
   useEffect(() => {
     if (!machineStatus) return;
-    if (machineStatus.corporate_id) setCorp(machineStatus.corporate_id);
+    if (machineStatus.corporateId) setCorp(machineStatus.corporateId);
     if (machineStatus.username) setUser(machineStatus.username);
-    if (machineStatus.base_url) setBase(machineStatus.base_url);
+    if (machineStatus.baseUrl) setBase(machineStatus.baseUrl);
   }, [machineStatus]);
 
   const runSync = async (e: React.FormEvent) => {
@@ -42,11 +43,11 @@ export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
     setBusy(true); setResult(null);
     try {
       const payload: any = { sync_mode: mode, dry_run: dry };
-      if (mode !== 'incremental') { payload.from_date = from; payload.to_date = to; }
+      if (mode !== 'incremental') { payload.from_date = from; payload.to_date = to; payload.clean = clean; }
       const r: any = await api.hr.punchMachine.sync(payload);
       setResult(r);
       if (r.success) {
-        toast.success(dry ? `Preview: ${r.records_fetched || 0} records found` : `Sync complete: ${r.new_logs_saved || 0} new logs, ${r.attendance_processed || 0} attendance records updated`);
+        toast.success(dry ? `Preview: ${r.punchesFetched || 0} punches found` : `Sync complete: ${r.newLogsSaved || 0} new punches, ${r.attendanceProcessed || 0} attendance days updated`);
         if (!dry) onDone();
       } else toast.error(r.error || 'Machine returned an error');
     } catch (err) { toast.error(errText(err, 'Biometric sync failed')); } finally { setBusy(false); }
@@ -74,9 +75,8 @@ export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
         <form onSubmit={runSync} className="space-y-3">
           <Field label="Sync mode">
             <select className={`${inputCls} w-full`} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              <option value="incremental">Incremental — only new punches since last sync (normal use)</option>
-              <option value="date_range">Date range — re-fetch a period</option>
-              <option value="historical_raw">Historical raw — import old raw logs</option>
+              <option value="incremental">New punches since the last sync (normal use)</option>
+              <option value="date_range">Date range — load or re-load a period</option>
             </select>
           </Field>
           {mode !== 'incremental' && (
@@ -85,12 +85,13 @@ export default function SyncModal({ machineStatus, onClose, onDone }: Props) {
               <Field label="To"><input type="date" max={today} className={`${inputCls} w-full`} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
             </div>
           )}
+          {mode === 'date_range' && (
+            <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Also remove entries in this period that are not on the machine (old test data). HR corrections are kept.</label>
+          )}
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> Dry run — preview only, nothing is saved</label>
           {result && (
             <div className={`p-3 rounded-xl text-xs border ${result.success ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
-              {result.success
-                ? <>Fetched <b>{result.records_fetched ?? 0}</b> · new logs <b>{result.new_logs_saved ?? 0}</b> · attendance updated <b>{result.attendance_processed ?? 0}</b></>
-                : result.error || 'Sync failed'}
+              {result.success ? result.message : result.error || 'Sync failed'}
             </div>
           )}
           <div className="flex justify-end gap-2"><button type="button" className={btn} onClick={onClose}>Close</button><button type="submit" className={btnPrimary} disabled={busy}>{busy ? 'Working…' : dry ? 'Preview' : 'Start sync'}</button></div>

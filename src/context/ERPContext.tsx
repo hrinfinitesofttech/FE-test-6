@@ -14447,6 +14447,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       )
     );
     logAction('UPDATE', 'hr', 'employee-documents', id, `Updated document verification status to ${status}`);
+    api.patch(`/employee-documents/${id}/`, {
+      verificationStatus: status,
+      ...(verifiedBy ? { verifiedBy } : {}),
+      verifiedDate: new Date().toISOString().split('T')[0],
+      ...(remarks ? { remarks } : {}),
+    }).catch((err) => console.warn('Failed to save document status on backend:', err));
   };
 
   const addEmployeeOnboarding = (onb: Omit<EmployeeOnboardingItem, 'id'>) => {
@@ -14636,6 +14642,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateEmployeeExitClearance = (id: string, clearanceType: 'dept' | 'asset' | 'hr' | 'accounts', status: boolean) => {
+    const field = { dept: 'departmentClearance', asset: 'assetReturnClearance', hr: 'hrClearance', accounts: 'accountsClearance' }[clearanceType];
+    const current: any = employeeExits.find((e) => e.id === id);
+    if (current) {
+      const next = { ...current, [field]: status };
+      const cleared = next.departmentClearance && next.assetReturnClearance && next.hrClearance && next.accountsClearance;
+      api.patch(`/employee-exits/${id}/`, { [field]: status, ...(cleared ? { status: 'Cleared' } : {}) })
+        .catch((err) => console.warn('Failed to save exit clearance on backend:', err));
+    }
     setEmployeeExits((prev) => {
       const updated = prev.map((e) => {
         if (e.id === id) {
