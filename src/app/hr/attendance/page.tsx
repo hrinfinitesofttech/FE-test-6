@@ -2,12 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Activity, Users, Clock, CalendarDays, FileText, Link as LinkIcon, Settings2, AlertTriangle } from 'lucide-react';
+import { Activity, Users, Clock, CalendarDays, FileText, Link as LinkIcon } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
 import { api } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import {
-  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, btnPrimary, errText,
+  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, errText,
 } from './_parts/shared';
 import OverviewTab from './_parts/OverviewTab';
 import EmployeesTab from './_parts/EmployeesTab';
@@ -15,7 +15,6 @@ import DailyTab from './_parts/DailyTab';
 import MonthlyTab from './_parts/MonthlyTab';
 import RegularizationsTab from './_parts/RegularizationsTab';
 import UnmappedTab from './_parts/UnmappedTab';
-import SyncModal from './_parts/SyncModal';
 
 type Tab = 'overview' | 'employees' | 'daily' | 'monthly' | 'regularizations' | 'unmapped';
 
@@ -28,7 +27,6 @@ const emptyMonthly = (month: string): MonthlyData => {
 };
 const asList = (res: any): any[] => (Array.isArray(res) ? res : res?.results || []);
 const LIVE_EVERY_MS = 30000;      // how often the screen picks up new punches by itself
-const STALE_AFTER_MS = 5 * 60000; // no machine data for this long = tell the admin
 
 export default function AttendancePage() {
   const router = useRouter();
@@ -54,7 +52,6 @@ export default function AttendancePage() {
   const [loadingBio, setLoadingBio] = useState(true);
   const [errDaily, setErrDaily] = useState('');
   const [errMonthly, setErrMonthly] = useState('');
-  const [showSync, setShowSync] = useState(false);
   const [importing, setImporting] = useState(false);
 
   // guards against out-of-order responses when the user flips dates quickly
@@ -133,10 +130,6 @@ export default function AttendancePage() {
     } catch (e) { toast.error(errText(e, 'Error importing machine staff')); } finally { setImporting(false); }
   };
 
-  // The settings button only appears when something needs an admin: not set up, or machine data has stopped arriving.
-  const lastSyncAt = machineStatus?.lastSyncTime ? new Date(machineStatus.lastSyncTime).getTime() : 0;
-  const machineProblem = isAdmin && !!machineStatus && (machineStatus.configured === false || Date.now() - lastSyncAt > STALE_AFTER_MS);
-
   const pendingRegs = useMemo(() => regs.filter((r) => (r.status || 'Pending') === 'Pending').length, [regs]);
   const mappedBy = currentUser?.name || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || 'Admin';
 
@@ -157,21 +150,10 @@ export default function AttendancePage() {
           <p className="text-sm text-[color:var(--crm-text-secondary)] mt-1">Daily punches, monthly sheets, corrections and biometric mapping — in one place.</p>
         </div>
         <span className="flex items-center gap-2 text-xs font-bold text-emerald-700">
-          <span className={`w-2 h-2 rounded-full ${machineProblem ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'}`} />
-          {machineProblem ? 'Punch data delayed' : 'Live — updates by itself'}
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Updates by itself
         </span>
       </div>
 
-      {machineProblem && (
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 print:hidden">
-          <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />
-            {machineStatus.configured === false ? 'The punch machine is not set up yet.'
-              : `New punches are not arriving. Last received: ${lastSyncAt ? new Date(lastSyncAt).toLocaleString('en-IN') : 'never'}.`}
-            {machineStatus.lastError ? ` ${machineStatus.lastError}` : ''}
-          </span>
-          <button className={btnPrimary} onClick={() => setShowSync(true)}><Settings2 className="w-3.5 h-3.5" /> Machine settings</button>
-        </div>
-      )}
 
       <div className="flex items-center gap-1.5 border-b border-[color:var(--crm-border-default)] pb-1 overflow-x-auto print:hidden" role="tablist">
         {tabs.map((t) => (
@@ -212,7 +194,6 @@ export default function AttendancePage() {
         <UnmappedTab logs={unmapped} loading={loadingBio} employees={daily.employees} isAdmin={isAdmin} mappedBy={mappedBy} onChanged={() => { loadBio(); loadDaily(date); }} />
       )}
 
-      {showSync && <SyncModal machineStatus={machineStatus} onClose={() => setShowSync(false)} onDone={refreshAll} />}
     </div>
   );
 }
