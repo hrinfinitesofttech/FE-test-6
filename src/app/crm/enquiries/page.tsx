@@ -551,7 +551,7 @@ export default function EnquiriesRegisterPage() {
 
       <ERPListPageLayout<Enquiry>
         breadcrumbs={['DASHBOARD', 'CRM & SALES', 'ENQUIRIES']}
-        title="Enquiries"
+        title="Lead & Inquiry"
         summary={
           <SummaryStrip
             items={[

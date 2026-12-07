@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useERP } from '../../../../context/ERPContext';
 import { Enquiry } from '../../../../types/crm';
+import SearchableSelect, { SearchOption } from '../../../../components/common/SearchableSelect';
 import {
   FileText,
   Building2,
@@ -21,6 +22,16 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
+
+// The address travels in the enquiry's remarks as its own "Address: ..." line.
+const ADDRESS_LINE = /^Address: (.*)$/m;
+const readAddress = (remarks?: string) => remarks?.match(ADDRESS_LINE)?.[1] || '';
+const writeAddress = (remarks: string | undefined, address: string) => {
+  const rest = (remarks || '').replace(ADDRESS_LINE, '').trim();
+  const line = address.replace(/\s*\n\s*/g, ', ').trim();
+  return [line ? `Address: ${line}` : '', rest].filter(Boolean).join('\n');
+};
+const joinAddress = (...parts: (string | undefined)[]) => parts.map((p) => (p || '').trim()).filter(Boolean).join(', ');
 
 function EnquiryFormContent() {
   const router = useRouter();
@@ -53,6 +64,7 @@ function EnquiryFormContent() {
   const [customerEmail, setCustomerEmail] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [contactMobile, setContactMobile] = useState('');
+  const [address, setAddress] = useState('');
   const [machineProduct, setMachineProduct] = useState('');
   const [quantity, setQuantity] = useState<number | ''>('');
   const [requirement, setRequirement] = useState('');
@@ -94,6 +106,7 @@ function EnquiryFormContent() {
           cMobile = q?.contactMobile || l?.mobile || c?.mobile || '';
         }
         setContactMobile(cMobile);
+        setAddress(readAddress((enq as any).remarks) || (l as any)?.address || (c as any)?.billingAddress || '');
 
         let cEmail = enq.customerEmail;
         if (!cEmail) {
@@ -143,6 +156,21 @@ function EnquiryFormContent() {
     return leads || [];
   }, [leads]);
 
+  const entityOptions: SearchOption[] = useMemo(() => [
+    ...availableLeads.map((l) => ({
+      value: `lead:${l.id}`,
+      group: 'Sales Leads',
+      label: `${l.leadNo ? `${l.leadNo} - ` : ''}${l.companyName} (${l.contactPerson || 'Contact'})`,
+      keywords: `${l.mobile || ''} ${l.email || ''}`,
+    })),
+    ...(customers || []).map((c) => ({
+      value: `cust:${c.id}`,
+      group: 'Registered Customers',
+      label: `${c.customerCode ? `${c.customerCode} - ` : ''}${c.companyName} (${c.contactPerson || 'Account'})`,
+      keywords: `${c.mobile || ''} ${c.email || ''}`,
+    })),
+  ], [availableLeads, customers]);
+
   // Pre-select lead if passed in URL query param
   useEffect(() => {
     if (!editId && leadIdParam && leads.length > 0) {
@@ -163,6 +191,8 @@ function EnquiryFormContent() {
       if (lead) {
         setSelectedLeadId(lead.id);
         setSelectedEntityVal(`lead:${lead.id}`);
+        const la = lead as any;
+        setAddress(joinAddress(la.address, la.city, la.state));
         if (lead.companyName && lead.companyName !== 'Valued Customer') {
           setCustomerName(lead.companyName);
         }
@@ -202,6 +232,7 @@ function EnquiryFormContent() {
       setSelectedLeadId('');
       const cust = customers.find((c) => c.id === id || c.customerCode === id);
       if (cust) {
+        setAddress(cust.billingAddress || joinAddress(cust.city, cust.state));
         if (cust.companyName) setCustomerName(cust.companyName);
         if (cust.email) setCustomerEmail(cust.email);
         if (cust.contactPerson && cust.contactPerson !== 'Contact Person' && cust.contactPerson !== 'Contact') {
@@ -254,6 +285,7 @@ function EnquiryFormContent() {
           requirement: requirement.trim() || `Enquiry for ${machineProduct.trim()}`,
           specification: requirement.trim(),
           expectedDelivery,
+          remarks: writeAddress((existingEnquiry as any).remarks, address),
         });
       } else {
         addEnquiry({
@@ -270,6 +302,7 @@ function EnquiryFormContent() {
           assignedPersonId: creatorId,
           assignedPersonName: creatorName,
           status: 'new',
+          remarks: writeAddress('', address),
         });
       }
 
@@ -321,28 +354,12 @@ function EnquiryFormContent() {
 
             {/* Quick Auto-fill from Leads or Registered Customers */}
             <div>
-              <select
-                aria-label="Select Lead"
+              <SearchableSelect
+                placeholder="Select Lead"
                 value={selectedEntityVal}
-                onChange={(e) => handleEntitySelect(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/15 transition"
-              >
-                <option value="">Select Lead</option>
-                <optgroup label="Sales Leads">
-                  {availableLeads.map((l) => (
-                    <option key={`lead:${l.id}`} value={`lead:${l.id}`}>
-                      [Lead] {l.leadNo ? `${l.leadNo} - ` : ''}{l.companyName} ({l.contactPerson || 'Contact'})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Registered Customers">
-                  {customers.map((c) => (
-                    <option key={`cust:${c.id}`} value={`cust:${c.id}`}>
-                      [Customer] {c.customerCode ? `${c.customerCode} - ` : ''}{c.companyName} ({c.contactPerson || 'Account'})
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+                onChange={handleEntitySelect}
+                options={entityOptions}
+              />
             </div>
 
             {/* Explicit Editable Fields */}
@@ -397,6 +414,20 @@ function EnquiryFormContent() {
                   onChange={(e) => setCustomerEmail(e.target.value)}
                   placeholder="e.g. ramesh@nirghos.com"
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="enquiry-address" className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Address
+                </label>
+                <textarea
+                  id="enquiry-address"
+                  rows={2}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Plot 12, GIDC Estate, Vatva, Ahmedabad, Gujarat"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-purple-600 focus:ring-1 focus:ring-purple-600"
                 />
               </div>
             </div>

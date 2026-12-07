@@ -43,7 +43,7 @@ export const PAGE_REGISTRY: ModuleDef[] = [
     pages: [
       { key: 'crm.dashboard', label: 'CRM Dashboard', href: '/crm', readOnly: true },
       { key: 'crm.leads', label: 'Leads', href: '/crm/leads' },
-      { key: 'crm.enquiries', label: 'Inquiries', href: '/crm/enquiries' },
+      { key: 'crm.enquiries', label: 'Lead & Inquiry', href: '/crm/enquiries' },
       { key: 'crm.customers', label: 'Customers', href: '/crm/customers' },
       { key: 'crm.follow-ups', label: 'Follow-ups (Today)', href: '/crm/follow-ups' },
       { key: 'crm.visits', label: 'Site Visits', href: '/crm/visits' },

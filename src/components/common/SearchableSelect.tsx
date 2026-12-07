@@ -1,0 +1,96 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, X } from 'lucide-react';
+
+export interface SearchOption {
+  value: string;
+  label: string;
+  group?: string;
+  /** extra text that should also match the search, e.g. a mobile number */
+  keywords?: string;
+}
+
+interface Props {
+  options: SearchOption[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
+
+/** A dropdown you can type into to find an entry. */
+export default function SearchableSelect({ options, value, onChange, placeholder }: Props) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const selected = options.find((o) => o.value === value);
+
+  const shown = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return options.filter((o) => {
+      const text = `${o.label} ${o.keywords || ''}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', outside);
+    return () => document.removeEventListener('mousedown', outside);
+  }, [open]);
+
+  useEffect(() => { list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
+
+  const show = () => { setQuery(''); setActive(0); setOpen(true); };
+  const pick = (v: string) => { onChange(v); setOpen(false); };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(i + 1, shown.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (shown[active]) pick(shown[active].value); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={placeholder} onClick={() => (open ? setOpen(false) : show())}
+        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 text-left cursor-pointer focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/15">
+        <span className={`truncate ${selected ? '' : 'text-slate-500'}`}>{selected?.label || placeholder}</span>
+        <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
+      </button>
+
+      {open && (
+        <div className="absolute z-30 mt-1 w-full bg-white border border-slate-300 rounded-xl shadow-lg overflow-hidden">
+          <div className="flex items-center gap-2 px-3 border-b border-slate-200">
+            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey}
+              placeholder="Type name, number or mobile…" aria-label="Search" className="w-full py-2.5 text-xs bg-transparent focus:outline-none" />
+            {value && (
+              <button type="button" onClick={() => pick('')} className="shrink-0 text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Clear selection">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <ul ref={list} role="listbox" className="max-h-64 overflow-y-auto py-1">
+            {shown.length === 0 && <li className="px-3.5 py-3 text-xs text-slate-400">Nothing found</li>}
+            {shown.map((o, i) => (
+              <React.Fragment key={o.value}>
+                {o.group && o.group !== shown[i - 1]?.group && (
+                  <li className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{o.group}</li>
+                )}
+                <li role="option" aria-selected={o.value === value} data-active={i === active}
+                  onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)}
+                  className={`px-3.5 py-2 text-xs cursor-pointer ${i === active ? 'bg-purple-50 text-purple-900' : 'text-slate-800'} ${o.value === value ? 'font-bold' : ''}`}>
+                  {o.label}
+                </li>
+              </React.Fragment>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

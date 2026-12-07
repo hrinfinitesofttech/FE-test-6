@@ -499,7 +499,7 @@ export function Sidebar() {
                 <ClipboardList className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
                 {!sidebarCollapsed && (
                   <div className="flex items-center justify-between w-full">
-                    <span>Inquiries</span>
+                    <span>Lead &amp; Inquiry</span>
                   </div>
                 )}
               </Link>
