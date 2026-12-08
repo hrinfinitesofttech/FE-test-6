@@ -1,6 +1,7 @@
 'use client';
 
 import { JOB_WORK_SECTIONS } from '../nesting/jobwork/sections';
+import { CUTTING_SECTIONS } from '../nesting/cutting/sections';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -289,7 +290,7 @@ export function Sidebar() {
     if (pathname === href) return true;
     if (href === '/crm' || href === '/designer') return pathname === href;
     // Nesting dashboard / job pages: highlighted for /nesting and /nesting/<job>, but not for its two report pages
-    if (href === '/nesting') return !['production-review', 'material-estimate', 'cutting-permission', 'job-work'].some((x) => pathname.startsWith(`/nesting/${x}`)) && pathname.startsWith('/nesting');
+    if (href === '/nesting') return !['production-review', 'material-estimate', 'cutting', 'job-work'].some((x) => pathname.startsWith(`/nesting/${x}`)) && pathname.startsWith('/nesting');
     return pathname.startsWith(href + '/');
   };
 
@@ -747,6 +748,15 @@ export function Sidebar() {
 
           {nestingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
+              {CUTTING_SECTIONS.filter((s) => pageVisible(`/nesting/cutting/${s.slug}`)).map((s) => (
+                <Link key={s.slug} href={`/nesting/cutting/${s.slug}`} className={subNavItemClass(`/nesting/cutting/${s.slug}`)}>
+                  <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  <span>{s.label}</span>
+                </Link>
+              ))}
+              {(pageVisible('/nesting') || pageVisible('/nesting/cutting-permission')) && (
+                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Design File Cutting</p>
+              )}
               {pageVisible('/nesting') && (
 <Link href="/nesting" className={subNavItemClass('/nesting')}>
                 <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
@@ -772,7 +782,7 @@ export function Sidebar() {
               </Link>
 )}
               {JOB_WORK_SECTIONS.some((s) => pageVisible(`/nesting/job-work/${s.slug}`)) && (
-                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Job Work Management</p>
+                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Job Work Management (outside vendors)</p>
               )}
               {JOB_WORK_SECTIONS.filter((s) => pageVisible(`/nesting/job-work/${s.slug}`)).map((s) => (
                 <Link key={s.slug} href={`/nesting/job-work/${s.slug}`} className={subNavItemClass(`/nesting/job-work/${s.slug}`)}>
@@ -1104,6 +1114,12 @@ export function Sidebar() {
 <Link href="/production/mrp" className={subNavItemClass('/production/mrp')}>
                 <Cpu className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
                 {!sidebarCollapsed && <span>Material Planning & Issue (MRP)</span>}
+              </Link>
+)}
+              {pageVisible('/production/cutting') && (
+<Link href="/production/cutting" className={subNavItemClass('/production/cutting')}>
+                <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                {!sidebarCollapsed && <span>Cutting Requests & Progress</span>}
               </Link>
 )}
               {pageVisible('/production/completion') && (
