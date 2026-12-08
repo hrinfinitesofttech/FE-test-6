@@ -1752,6 +1752,12 @@ export function Sidebar() {
                 {!sidebarCollapsed && <span>22. Payroll Dashboard</span>}
               </Link>
 )}
+              {pageVisible('/hr/wage-sheet') && (
+<Link href="/hr/wage-sheet" className={subNavItemClass('/hr/wage-sheet')}>
+                <Banknote className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                {!sidebarCollapsed && <span>Wage Sheet (પગાર)</span>}
+              </Link>
+)}
               {pageVisible('/hr/salary-structures') && (
 <Link href="/hr/salary-structures" className={subNavItemClass('/hr/salary-structures')}>
                 <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />

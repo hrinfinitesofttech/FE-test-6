@@ -238,6 +238,7 @@ export const PAGE_REGISTRY: ModuleDef[] = [
       { key: 'hr.overtime', label: 'Overtime', href: '/hr/overtime' },
       { key: 'hr.early-checkout', label: 'Early Checkout', href: '/hr/early-checkout' },
       { key: 'hr.payroll-dashboard', label: 'Payroll Dashboard', href: '/hr/payroll-dashboard', readOnly: true },
+      { key: 'hr.wage-sheet', label: 'Wage Sheet (Daily Salary)', href: '/hr/wage-sheet' },
       { key: 'hr.salary-structures', label: 'Salary Structure', href: '/hr/salary-structures' },
       { key: 'hr.salary-components', label: 'Salary Components', href: '/hr/salary-components' },
       { key: 'hr.monthly-payroll', label: 'Monthly Payroll', href: '/hr/monthly-payroll' },
