@@ -3298,7 +3298,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
               employeeCount: Number(d.employeeCount ?? d.employee_count ?? existing?.employeeCount ?? 0),
             });
           });
-          const merged = Array.from(map.values());
+          // The server list is the whole list: drop departments only this browser still remembers.
+          const live = new Set(rawDepts.map((d: any) => String(d.id || '')));
+          const merged = Array.from(map.values()).filter((d) => live.has(d.id));
           if (typeof window !== 'undefined') {
             try { localStorage.setItem('UMA_ERP_departments', JSON.stringify(merged)); } catch (_) {}
           }

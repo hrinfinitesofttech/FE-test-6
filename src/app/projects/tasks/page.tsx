@@ -117,7 +117,13 @@ export default function TaskManagementPage() {
   // Default Department list from Foundation & Admin (fallback to defaults if empty)
   const availableDepartments = useMemo(() => {
     if (departments && departments.length > 0) {
-      return departments.map((d) => ({
+      // Only the departments of the work stages (CRM, HR, Accounts etc. have no tasks), in the order of the stages.
+      const stages = [...masterTasks].sort((a, b) => String(a.taskCode).localeCompare(String(b.taskCode)));
+      const order = Array.from(new Set(stages.map((t) => String(t.department).toLowerCase())));
+      const used = departments
+        .filter((d) => order.includes(d.name.toLowerCase()))
+        .sort((a, b) => order.indexOf(a.name.toLowerCase()) - order.indexOf(b.name.toLowerCase()));
+      return (used.length ? used : departments).map((d) => ({
         id: d.id,
         name: d.name,
         code: d.code || d.name.slice(0, 4).toUpperCase(),
@@ -131,7 +137,7 @@ export default function TaskManagementPage() {
       { id: 'dept-qc', name: 'Quality', code: 'QC' },
       { id: 'dept-acc', name: 'Accounts', code: 'ACT' },
     ];
-  }, [departments]);
+  }, [departments, masterTasks]);
 
   // Open multi-modal with safe default department
   const handleOpenMultiModal = (prefillDept?: string) => {
