@@ -742,6 +742,7 @@ interface ERPContextType {
   // Module 3: Designer & Engineering Management Entities
   designJobs: DesignJob[];
   addDesignJob: (job: Omit<DesignJob, 'id' | 'createdDate'>) => void;
+  createDesignJobFromPlan: (job: DesignJob) => Promise<void>;
   updateDesignJob: (id: string, updates: Partial<DesignJob>) => void;
   completeDesignJob: (id: string, completedBy?: string, completionNotes?: string) => void;
   customerRequirements: CustomerRequirement[];
@@ -1924,8 +1925,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const desNo = String(item.designJobNumber || item.design_job_number || '').trim();
       const jobNo = String(item.jobNumber || item.job_number || '').trim();
       const prjId = String(item.projectId || item.project_id || '').trim();
-      const cust = String(item.customerName || item.customer_name || '').trim().toLowerCase();
-      const prod = String(item.productName || item.product_name || '').trim().toLowerCase();
 
       let primaryKey = desNo || (id && id.startsWith('DES-') ? id : '') || id;
       if (!primaryKey && jobNo) primaryKey = `DES_FOR_${jobNo}`;
@@ -1972,15 +1971,17 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
       const jobKey = jobNo ? `JOB_${jobNo.toLowerCase()}` : '';
       const prjKey = prjId ? `PRJ_${prjId.toLowerCase()}` : '';
-      const custProdKey = cust && cust !== 'customer' && prod && prod !== 'custom equipment' && prod !== 'process equipment' ? `CP_${cust}__${prod}` : '';
 
       let targetKey = primaryKey;
       if (jobKey && semanticMap.has(jobKey)) {
         targetKey = semanticMap.get(jobKey)!;
       } else if (prjKey && semanticMap.has(prjKey)) {
         targetKey = semanticMap.get(prjKey)!;
-      } else if (custProdKey && semanticMap.has(custProdKey)) {
-        targetKey = semanticMap.get(custProdKey)!;
+      }
+      // Jobs made for two different planning tasks are two jobs, with their own files, even within one project
+      const task = (j: any) => j?.planningTaskId || j?.planning_task_id || '';
+      if (targetKey !== primaryKey && task(normalized) && task(map.get(targetKey)) && task(normalized) !== task(map.get(targetKey))) {
+        targetKey = primaryKey;
       }
 
       if (map.has(targetKey)) {
@@ -2017,7 +2018,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         map.set(primaryKey, normalized);
         if (jobKey) semanticMap.set(jobKey, primaryKey);
         if (prjKey) semanticMap.set(prjKey, primaryKey);
-        if (custProdKey) semanticMap.set(custProdKey, primaryKey);
       }
     }
     return sortByLatestDesc(Array.from(map.values()));
@@ -10072,6 +10072,19 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     api.designer.jobs.update(id, updates).catch((err) => console.warn('Failed to update design job on backend:', err));
   };
 
+  /** Save a design job that so far existed only as a task of a project plan. Throws when the server refuses it. */
+  const createDesignJobFromPlan = async (job: DesignJob) => {
+    await api.designer.jobs.create(job);
+    setDesignJobs((prev) => {
+      const updated = [job, ...prev.filter((j) => j.id !== job.id)];
+      if (typeof window !== 'undefined') {
+        try { localStorage.setItem('UMA_ERP_designJobs', JSON.stringify(updated)); } catch (_) {}
+      }
+      return updated;
+    });
+    logAction('CREATE', 'Designer', 'Design Jobs', job.id, `Saved design job ${job.id} from project planning`);
+  };
+
   const completeDesignJob = (id: string, completedBy?: string, completionNotes?: string) => {
     const today = new Date().toISOString().split('T')[0];
     let matchedJob: DesignJob | undefined;
@@ -15610,6 +15623,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         logProjectActivity,
         designJobs: deduplicateDesignJobs(designJobs),
         addDesignJob,
+        createDesignJobFromPlan,
         updateDesignJob,
         completeDesignJob,
         customerRequirements: sortByLatestDesc(customerRequirements),

@@ -6,6 +6,8 @@ import { DesignJob, DesignJobStatus } from '../../../types/designer';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { formatDate } from '../../../lib/utils';
 import { ShareToNestingModal } from '../../../components/nesting/ShareToNestingModal';
+import { uploadDesignFile } from '../../../lib/designFiles';
+import { toast } from '../../../context/ToastContext';
 import {
   Palette,
   CheckCircle2,
@@ -39,6 +41,8 @@ interface UploadedDesignFile {
   sizeText: string;
   type: string;
   dataUrl?: string;
+  /** drawings and documents are sent as picked; only photos are resized first (dataUrl) */
+  file?: File;
 }
 
 export default function DesignJobsPage() {
@@ -46,6 +50,7 @@ export default function DesignJobsPage() {
   const {
     designJobs,
     updateDesignJob,
+    createDesignJobFromPlan,
     completeDesignJob,
     addDesignJob,
     projectPlanningRecords,
@@ -156,23 +161,12 @@ export default function DesignJobsPage() {
         };
         reader.readAsDataURL(file);
       } else {
-        // CAD, PDF, ZIP files
-        const sizeText = formatFileSize(file.size);
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
-          const newFileItem: UploadedDesignFile = {
-            name: file.name,
-            sizeText,
-            type: file.type || ext,
-            dataUrl: event.target?.result as string,
-          };
-          setModalUploadFiles((prev) => [...prev, newFileItem]);
-          if (!modalDrawingTitle) {
-            setModalDrawingTitle(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' '));
-          }
-        };
-        reader.readAsDataURL(file);
+        // CAD, PDF, ZIP files: kept as they are, byte for byte
+        const ext = file.name.split('.').pop()?.toUpperCase() || 'FILE';
+        setModalUploadFiles((prev) => [...prev, { name: file.name, sizeText: formatFileSize(file.size), type: file.type || ext, file }]);
+        if (!modalDrawingTitle) {
+          setModalDrawingTitle(file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' '));
+        }
       }
     });
   };
@@ -295,6 +289,8 @@ export default function DesignJobsPage() {
     setModalRemarks('');
   };
 
+  const isSavedDesignJob = (id: string) => designJobs.some((x) => x.id === id);
+
   // Save Uploaded Design
   const handleSaveUploadDesign = async (andComplete = false) => {
     if (!uploadingJob) return;
@@ -308,13 +304,19 @@ export default function DesignJobsPage() {
       const drwRev = modalDrawingRevision || 'REV-01';
 
       const existingAtts = uploadingJob.attachments || [];
+      // The server keeps each file compressed and gives back a link that returns the original
+      const jobKey = uploadingJob.designJobNumber || uploadingJob.id;
+      const links: string[] = [];
+      for (const f of modalUploadFiles) {
+        links.push(await uploadDesignFile(f.file || (await (await fetch(f.dataUrl as string)).blob()), f.name, jobKey));
+      }
       const newAtts = modalUploadFiles.map((f, idx) => ({
         id: `ATT-${Date.now()}-${idx}`,
         name: f.name,
         size: f.sizeText,
         type: f.type,
         category: drwCategory,
-        url: f.dataUrl,
+        url: links[idx],
         uploadedAt: new Date().toISOString().split('T')[0],
       }));
 
@@ -330,7 +332,7 @@ export default function DesignJobsPage() {
         updates.drawingNumber = drwNum;
         updates.drawingFormat = primaryFile.name.split('.').pop()?.toUpperCase() || 'FILE';
         updates.fileSize = primaryFile.sizeText;
-        updates.fileUrl = primaryFile.dataUrl;
+        updates.fileUrl = links[0];
         updates.attachments = [...newAtts, ...existingAtts];
       }
 
@@ -344,7 +346,9 @@ export default function DesignJobsPage() {
         }
       }
 
-      updateDesignJob(uploadingJob.id, updates);
+      // A job that so far was only a task in Project Planning has to be saved first, or the file would be lost
+      if (isSavedDesignJob(uploadingJob.id)) updateDesignJob(uploadingJob.id, updates);
+      else await createDesignJobFromPlan({ ...uploadingJob, ...updates });
 
       // If andComplete is requested, trigger completeDesignJob logic as well to sync project planning
       if (andComplete) {
@@ -364,7 +368,7 @@ export default function DesignJobsPage() {
           revision: drwRev,
           designer: uploadingJob.assignedDesigner || 'Design Team',
           fileFormat: (primaryFile.name.split('.').pop()?.toUpperCase() as any) || 'IMAGE',
-          fileUrl: primaryFile.dataUrl,
+          fileUrl: links[0],
           fileSize: primaryFile.sizeText,
           status: andComplete ? 'approved' : 'draft',
         });
@@ -378,8 +382,9 @@ export default function DesignJobsPage() {
       setTimeout(() => setNotificationMsg(''), 6000);
       setUploadingJob(null);
       setModalUploadFiles([]);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving design upload:', err);
+      toast.error(err?.data?.error || err?.message || 'The file could not be uploaded');
     } finally {
       setIsSaving(false);
     }
