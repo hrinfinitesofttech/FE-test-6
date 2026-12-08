@@ -76,6 +76,7 @@ export const PAGE_REGISTRY: ModuleDef[] = [
     name: 'Nesting & Plate Cutting',
     pages: [
       { key: 'nesting.jobs', label: 'Nesting Jobs', href: '/nesting' },
+      { key: 'nesting.cutting-permission', label: 'Cutting Permission', href: '/nesting/cutting-permission' },
       { key: 'nesting.production-review', label: 'Production Review (Accept / Rework)', href: '/nesting/production-review' },
       { key: 'nesting.material-estimate', label: 'Sheet & Material Estimate', href: '/nesting/material-estimate', readOnly: true },
     ],

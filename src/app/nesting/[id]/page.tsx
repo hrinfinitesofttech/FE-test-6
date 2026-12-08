@@ -7,6 +7,9 @@ import { AlertTriangle, ArrowLeft, Download, FileText, Play, Plus, RotateCcw, Sc
 import { api } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import { ERPModal } from '../../../components/ui/ERPModal';
+import CuttingPermissionStrip, { currentPermit } from '../../../components/nesting/CuttingPermissionStrip';
+import { useERP } from '../../../context/ERPContext';
+import { isAdminUser } from '../../../lib/isAdmin';
 import { ShareToNestingModal } from '../../../components/nesting/ShareToNestingModal';
 import {
   Badge, HANDOVER_STATUS, JOB_STATUS, ProgressBar, btnGhost, btnPrimary, cardCls, downloadFile, errText,
@@ -31,6 +34,24 @@ export default function NestingJobDetailPage() {
   const [form, setForm] = useState<any>({});
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const { currentUser } = useERP();
+  // null: this server has no cutting permission yet, so nothing is locked
+  const [permits, setPermits] = useState<any[] | null>(null);
+
+  const loadPermits = useCallback(async () => {
+    try {
+      const data: any = await api.get(`/nesting/cutting-permissions/?job_id=${encodeURIComponent(id)}`);
+      setPermits(Array.isArray(data) ? data : data?.results || []);
+    } catch {
+      setPermits(null);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadPermits();
+    const timer = setInterval(loadPermits, 20000);
+    return () => clearInterval(timer);
+  }, [loadPermits]);
 
   const load = useCallback(async () => {
     try {
@@ -59,7 +80,7 @@ export default function NestingJobDetailPage() {
       await fn();
       toast.success(okMsg);
       setDialog(null);
-      await load();
+      await Promise.all([load(), loadPermits()]);
     } catch (e: any) {
       toast.error(errText(e));
     } finally {
@@ -80,6 +101,8 @@ export default function NestingJobDetailPage() {
   const handovers: any[] = job.handovers || [];
   const sheets: any[] = job.sheetUsages || [];
   const attention = handovers.filter((h) => h.needsAttention);
+  const mayCut = permits === null || currentPermit(permits)?.status === 'approved';
+  const partsLeft = tasks.reduce((a, t) => a + Math.max(0, t.requiredQty - t.cutQty), 0);
 
   return (
     <div className="p-6 space-y-5">
@@ -111,6 +134,10 @@ export default function NestingJobDetailPage() {
           </button>
         </div>
       </div>
+
+      {permits !== null && (
+        <CuttingPermissionStrip jobId={id} machine={job.cuttingMachine} permits={permits} isAdmin={isAdminUser(currentUser)} partsLeft={partsLeft} onChange={loadPermits} />
+      )}
 
       {/* numbers */}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
@@ -206,7 +233,7 @@ export default function NestingJobDetailPage() {
                     <td className="p-3 font-mono">{q.reworkQty > 0 ? <b className="text-red-700">{q.reworkQty}</b> : 0}</td>
                     <td className="p-3">
                       <div className="flex gap-1.5 flex-wrap">
-                        <button className={btnGhost} disabled={q.remainingToCutQty <= 0} onClick={() => open({ kind: 'cut', task: t }, { qty: q.remainingToCutQty, note: '' })}>
+                        <button className={btnGhost} disabled={q.remainingToCutQty <= 0 || !mayCut} title={mayCut ? 'Record cut parts' : 'Needs admin permission to start cutting'} onClick={() => open({ kind: 'cut', task: t }, { qty: q.remainingToCutQty, note: '' })}>
                           <Scissors className="w-3.5 h-3.5" /> Log cutting
                         </button>
                         <button className={btnGhost} disabled={q.availableToHandOverQty <= 0} onClick={() => open({ kind: 'handover', task: t }, { qty: q.availableToHandOverQty, remarks: '' })}>

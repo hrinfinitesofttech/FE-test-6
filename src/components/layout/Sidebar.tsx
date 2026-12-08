@@ -288,7 +288,7 @@ export function Sidebar() {
     if (pathname === href) return true;
     if (href === '/crm' || href === '/designer') return pathname === href;
     // Nesting dashboard / job pages: highlighted for /nesting and /nesting/<job>, but not for its two report pages
-    if (href === '/nesting') return !pathname.startsWith('/nesting/production-review') && !pathname.startsWith('/nesting/material-estimate') && pathname.startsWith('/nesting');
+    if (href === '/nesting') return !['production-review', 'material-estimate', 'cutting-permission', 'job-work'].some((x) => pathname.startsWith(`/nesting/${x}`)) && pathname.startsWith('/nesting');
     return pathname.startsWith(href + '/');
   };
 
@@ -750,6 +750,12 @@ export function Sidebar() {
 <Link href="/nesting" className={subNavItemClass('/nesting')}>
                 <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
                 {!sidebarCollapsed && <span>Nesting Dashboard & Jobs</span>}
+              </Link>
+)}
+              {pageVisible('/nesting/cutting-permission') && (
+<Link href="/nesting/cutting-permission" className={subNavItemClass('/nesting/cutting-permission')}>
+                <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                {!sidebarCollapsed && <span>Cutting Permission</span>}
               </Link>
 )}
               {pageVisible('/nesting/production-review') && (
