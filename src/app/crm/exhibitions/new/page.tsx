@@ -18,6 +18,8 @@ import {
   DollarSign,
 } from 'lucide-react';
 import { ERPDatePicker } from '../../../../components/ui/ERPDatePicker';
+import SearchableMultiSelect from '../../../../components/common/SearchableMultiSelect';
+import { staffOptions } from '../../../../components/crm/staffOptions';
 
 function ExhibitionFormContent() {
   const router = useRouter();
@@ -94,12 +96,6 @@ function ExhibitionFormContent() {
       setFormError(err.message || 'Failed to register exhibition.');
       setIsSubmitting(false);
     }
-  };
-
-  const toggleStaff = (id: string) => {
-    setAssignedTeam((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
   };
 
   return (
@@ -280,33 +276,12 @@ function ExhibitionFormContent() {
                   <Users className="w-3.5 h-3.5 text-indigo-600" />
                   <span>Select Delegated Team Members</span>
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl">
-                  {allStaff.map((staff) => {
-                    const isChecked = assignedTeam.includes(staff.id);
-                    const nameStr =
-                      staff.name ||
-                      `${staff.firstName || ''} ${staff.lastName || ''}`.trim() ||
-                      staff.id;
-                    return (
-                      <label
-                        key={staff.id}
-                        className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition select-none ${
-                          isChecked
-                            ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-bold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleStaff(staff.id)}
-                          className="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
-                        />
-                        <span className="truncate">{nameStr}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+                <SearchableMultiSelect
+                  options={staffOptions(allStaff)}
+                  value={assignedTeam}
+                  onChange={setAssignedTeam}
+                  placeholder="Search employee name to add"
+                />
               </div>
             )}
 

@@ -3527,6 +3527,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           stallNumber: e.stallNumber || e.stall_number || '',
           contactPerson: e.contactPerson || e.contact_person || '',
           budget: Number(e.budget) || 0,
+          actualExpenses: Number(e.actualExpenses ?? e.actual_expenses) || 0,
           assignedTeam: Array.isArray(e.assignedTeam) ? e.assignedTeam : (Array.isArray(e.assigned_team) ? e.assigned_team : []),
           productsDisplayed: e.productsDisplayed || e.products_displayed || '',
           notes: e.notes || '',

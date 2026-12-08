@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { Exhibition } from '../../../types/crm';
+import SearchableMultiSelect from '../../../components/common/SearchableMultiSelect';
+import ExhibitionExpenses from '../../../components/crm/ExhibitionExpenses';
+import { staffOptions } from '../../../components/crm/staffOptions';
 import { formatCurrency, formatDate } from '../../../lib/utils';
 import { toast } from '@/context/ToastContext';
 import {
@@ -348,9 +351,12 @@ function ExhibitionsContent() {
       key: 'budget',
       header: 'Budget',
       cell: (expo) => (
-        <span className="font-mono font-bold text-slate-800">
-          {formatCurrency(expo.budget)}
-        </span>
+        <div className="font-mono">
+          <span className="font-bold text-slate-800 block">{formatCurrency(expo.budget)}</span>
+          <button type="button" onClick={() => openViewModal(expo)} className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer">
+            {expo.actualExpenses ? `Spent ${formatCurrency(expo.actualExpenses)}` : '+ Add expenses'}
+          </button>
+        </div>
       ),
     },
     {
@@ -639,6 +645,11 @@ function ExhibitionsContent() {
               </div>
 
               <div>
+                <label className="block text-slate-700 font-semibold mb-1">Delegated Team Members</label>
+                <SearchableMultiSelect options={staffOptions(employees)} value={editAssignedTeam} onChange={setEditAssignedTeam} placeholder="Search employee name to add" />
+              </div>
+
+              <div>
                 <label className="block text-slate-700 font-semibold mb-1">Products Displayed</label>
                 <input
                   type="text"
@@ -762,6 +773,24 @@ function ExhibitionsContent() {
                   <p className="text-slate-700 bg-slate-50 p-2.5 rounded-lg">{selectedExpo.notes}</p>
                 </div>
               )}
+
+              {Array.isArray(selectedExpo.assignedTeam) && selectedExpo.assignedTeam.length > 0 && (
+                <div>
+                  <span className="text-[color:var(--crm-text-secondary)] block text-[11px]">Team Members ({selectedExpo.assignedTeam.length})</span>
+                  <span className="text-slate-800 font-medium">
+                    {selectedExpo.assignedTeam.map((id) => staffOptions(employees).find((o) => o.value === id)?.label || id).join(', ')}
+                  </span>
+                </div>
+              )}
+
+              <ExhibitionExpenses
+                exhibitionId={selectedExpo.id}
+                budget={selectedExpo.budget || 0}
+                onTotal={(total) => {
+                  updateExhibition(selectedExpo.id, { actualExpenses: total });
+                  setSelectedExpo((prev) => (prev ? { ...prev, actualExpenses: total } : prev));
+                }}
+              />
 
               {/* Linked Leads Section */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
