@@ -1004,6 +1004,12 @@ export function Sidebar() {
                 {!sidebarCollapsed && <span>Material Return</span>}
               </Link>
 )}
+              {pageVisible('/store/partial-return') && (
+<Link href="/store/partial-return" className={subNavItemClass('/store/partial-return')}>
+                <CornerUpLeft className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                {!sidebarCollapsed && <span>Partial Return & Consumption</span>}
+              </Link>
+)}
               {pageVisible('/store/scrap') && (
 <Link href="/store/scrap" className={subNavItemClass('/store/scrap')}>
                 <Trash2 className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />

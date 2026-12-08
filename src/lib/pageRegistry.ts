@@ -116,6 +116,7 @@ export const PAGE_REGISTRY: ModuleDef[] = [
       { key: 'store.bom-verification', label: 'BOM Material Verify', href: '/store/bom-verification' },
       { key: 'store.material-issue', label: 'Material Issue', href: '/store/material-issue' },
       { key: 'store.material-return', label: 'Material Return', href: '/store/material-return' },
+      { key: 'store.partial-return', label: 'Partial Return & Consumption', href: '/store/partial-return' },
       { key: 'store.scrap', label: 'Scrap & Rejection', href: '/store/scrap' },
       { key: 'store.reorder', label: 'Low Stock / Reorder', href: '/store/reorder' },
     ],
