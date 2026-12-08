@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { BOMHeader, BOMItem, BOMItemType, ProcurementType } from '../../../types/designer';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
+import BomExcelUpload, { BomExcelLine } from '../../../components/designer/BomExcelUpload';
 import { toast } from '../../../context/ToastContext';
 import {
   FileSpreadsheet,
@@ -392,6 +393,15 @@ export default function MasterBOMPage() {
       remarks: '',
     };
     setCreateMaterialLines([...createMaterialLines, newLine]);
+  };
+
+  // Lines read from an Excel job card: they replace the blank starting line, and add to anything already typed
+  const handleExcelLines = (lines: BomExcelLine[]) => {
+    const stamp = Date.now();
+    setCreateMaterialLines((prev) => [
+      ...prev.filter((l) => l.description || l.thk || l.size),
+      ...lines.map((l, i) => ({ ...l, id: `xl-${stamp}-${i}` }) as NewBOMFormItem),
+    ]);
   };
 
   // Remove line inside Create Modal
@@ -1453,35 +1463,38 @@ export default function MasterBOMPage() {
 
               {/* Step 3: Material Component Lines */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h4 className="font-extrabold text-[color:var(--crm-text-primary)] text-xs flex items-center gap-1.5">
                       <Boxes className="w-4 h-4 text-crm-brand-600" />
                       <span>Step 2: Add BOM Required Materials & Components ({createMaterialLines.length})</span>
                     </h4>
                     <p className="text-[11px] text-[color:var(--crm-text-secondary)]">
-                      Define all raw material plates, bought-out items, and sub-assemblies for this project
+                      Define all raw material plates, bought-out items, and sub-assemblies for this project — type them, or upload your Excel
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleAddCreateMaterialLine}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs transition cursor-pointer shadow-2xs"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-crm-brand-600" />
-                    <span>Add Material Line</span>
-                  </button>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <BomExcelUpload onLines={handleExcelLines} />
+                    <button
+                      type="button"
+                      onClick={handleAddCreateMaterialLine}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs transition cursor-pointer shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-crm-brand-600" />
+                      <span>Add Material Line</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Material Lines Form Table (Job Card Columns) */}
                 <div className="border border-[color:var(--crm-border-default)] rounded-xl overflow-x-auto">
-                  <table className="w-full text-left text-xs min-w-[700px]">
+                  <table className="w-full text-left text-xs min-w-[1000px]">
                     <thead className="bg-[color:var(--crm-bg-app)] text-[10px] font-bold text-[color:var(--crm-text-secondary)] uppercase border-b border-[color:var(--crm-border-default)]">
                       <tr>
                         <th className="p-2 w-10 text-center">SR. NO</th>
-                        <th className="p-2">DISCRIPTION</th>
-                        <th className="p-2 w-24 text-center">P.</th>
+                        <th className="p-2 min-w-[220px]">DISCRIPTION</th>
+                        <th className="p-2 w-36 min-w-[132px] text-center">P.</th>
                         <th className="p-2 w-24 text-center">THK</th>
                         <th className="p-2 w-32">SIZE</th>
                         <th className="p-2 w-24 text-center">MAT</th>

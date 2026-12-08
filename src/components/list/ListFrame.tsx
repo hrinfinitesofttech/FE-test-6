@@ -289,9 +289,10 @@ export function ListFrame<T extends Record<string, any>>({
 
   return (
     <div ref={rootRef} className="erp-listframe">
-      {/* ───── header bar: title on the left, every list tool on the right ───── */}
-      <div className="erp-panel relative z-30 px-3 py-2 flex flex-wrap xl:flex-nowrap items-center gap-1.5">
-        <div className="min-w-[190px] mr-auto flex-1 basis-48">
+      {/* ───── header bar: title on the left, every list tool on the right; the tools drop to a
+          second line when a page has more of them than fit (they must never run off the screen) ───── */}
+      <div className="erp-panel relative z-30 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
           <h1 className="sr-only">{title}</h1>
           <Breadcrumbs />
           <p className="text-[11.5px] text-[color:var(--muted)] erp-num truncate">
@@ -299,7 +300,8 @@ export function ListFrame<T extends Record<string, any>>({
           </p>
         </div>
 
-        <div className="relative w-full sm:w-44 xl:w-32 xl:min-w-[96px] 2xl:w-72">
+        <div className="ml-auto max-w-full flex flex-wrap items-center justify-end gap-1.5">
+        <div className="relative w-full sm:w-44 2xl:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
           <input
             type="text"
@@ -378,6 +380,7 @@ export function ListFrame<T extends Record<string, any>>({
             <Plus className="w-5 h-5" />
           </button>
         ) : null}
+        </div>
       </div>
 
       {showFilters && filters && <div className="erp-panel relative z-20 px-3 py-2 flex flex-wrap items-center gap-2">{filters}</div>}
