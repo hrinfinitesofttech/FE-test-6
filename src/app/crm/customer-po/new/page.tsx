@@ -1,5 +1,6 @@
 'use client';
 
+import { withPeriod } from '../../../../lib/poPeriod';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -25,6 +26,8 @@ function CustomerPOFormContent() {
   const [selectedQuotationId, setSelectedQuotationId] = useState(prefillQuotationId);
   const [poNumber, setPoNumber] = useState('');
   const [poDate, setPoDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [deliveryDate, setDeliveryDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 60);
@@ -106,6 +109,11 @@ function CustomerPOFormContent() {
       return;
     }
 
+    if (startDate && endDate && endDate < startDate) {
+      toast.warning('Check the dates', 'End Date cannot be before Start Date.');
+      return;
+    }
+
     const finalCustName = customerName || matchedQuotation?.customerName || 'Valued Customer';
 
     const newPO = addCustomerPO({
@@ -121,9 +129,12 @@ function CustomerPOFormContent() {
       paymentTerms: paymentTerms || 'Standard Payment Terms',
       deliveryDate: deliveryDate || '2026-11-30',
       status: 'received',
-      remarks:
+      remarks: withPeriod(
         remarks ||
-        `Customer PO ${poNumber.trim()} registered for ${finalCustName} under quotation ${matchedQuotation?.quotationNumber || 'Direct'}.`,
+          `Customer PO ${poNumber.trim()} registered for ${finalCustName} under quotation ${matchedQuotation?.quotationNumber || 'Direct'}.`,
+        startDate,
+        endDate
+      ),
       attachmentUrl: attachedFileName || undefined,
     });
 
@@ -131,7 +142,7 @@ function CustomerPOFormContent() {
       updateQuotationStatus(
         matchedQuotation.id,
         latestRev?.revisionNumber || 'Rev-00',
-        'approved'
+        'accepted'
       );
     }
 
@@ -239,6 +250,16 @@ function CustomerPOFormContent() {
                 onChange={(e) => setPoDate(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs"
               />
+            </div>
+
+            <div>
+              <label htmlFor="po-start-date" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Start Date</label>
+              <input id="po-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+            </div>
+
+            <div>
+              <label htmlFor="po-end-date" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">End Date</label>
+              <input id="po-end-date" type="date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
             </div>
 
             <div>

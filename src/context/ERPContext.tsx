@@ -7278,6 +7278,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
       }
       logAction('UPDATE', 'CRM', 'Quotation Revision', quotationId, `Edited quantities / prices of ${revisionNumber} (total ₹${totals.grandTotal})`);
+      dropApproval(quotationId, revisionNumber, before);
     } catch (err) {
       setQuotations(before);
       persist(before);
@@ -7338,6 +7339,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         });
       }
       logAction('UPDATE', 'CRM', 'Quotation', quotationId, `Edited quotation ${payload.revisionNumber} (total ₹${totals.grandTotal})`);
+      dropApproval(quotationId, payload.revisionNumber, before);
     } catch (err) {
       setQuotations(before);
       persist(before);
@@ -7346,10 +7348,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateQuotationStatus = (quotationId: string, revisionNumber: string, status: QuotationRevision['status']) => {
+    const approvedBy = status === 'approved' ? (`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || 'Admin') : undefined;
+    const before = quotations;
     setQuotations((prev) => {
       const updated = prev.map((q) => {
         if (q.id !== quotationId) return q;
-        const updatedRevs = q.revisions.map((r) => (r.revisionNumber === revisionNumber ? { ...r, status } : r));
+        const updatedRevs = q.revisions.map((r) =>
+          r.revisionNumber === revisionNumber
+            ? { ...r, status, ...(approvedBy ? { approvedBy } : ['draft', 'internal_review', 'rejected'].includes(status) ? { approvedBy: undefined } : {}) }
+            : r
+        );
         return {
           ...q,
           revisions: updatedRevs,
@@ -7365,9 +7373,24 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('APPROVE', 'CRM', 'Quotations', quotationId, `Updated ${revisionNumber} status to ${status}`);
-    api.crm.quotations.updateStatus(quotationId, { revisionNumber, status }).catch((err) =>
-      console.warn('Failed to update quotation status on backend:', err)
-    );
+    api.crm.quotations.updateStatus(quotationId, { revisionNumber, status, ...(approvedBy ? { approvedBy } : {}) }).catch((err) => {
+      if (status === 'approved' || status === 'rejected') {
+        setQuotations(before);
+        saveFailed('Quotation approval', err);
+      } else {
+        console.warn('Failed to update quotation status on backend:', err);
+      }
+    });
+  };
+
+  // Prices or terms of an approved revision were changed: it has to be approved again
+  const dropApproval = (quotationId: string, revisionNumber: string, list: Quotation[]) => {
+    const rev = list.find((q) => q.id === quotationId)?.revisions.find((r) => r.revisionNumber === revisionNumber);
+    if (!rev?.approvedBy) return;
+    setQuotations((prev) => prev.map((q) => q.id !== quotationId ? q : {
+      ...q, revisions: q.revisions.map((r) => (r.revisionNumber === revisionNumber ? { ...r, status: 'draft', approvedBy: undefined } : r)),
+    }));
+    api.crm.quotations.updateStatus(quotationId, { revisionNumber, status: 'draft' }).catch((err) => console.warn('Failed to reset approval:', err));
   };
 
   // Customer PO & Sales Order

@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '../../../../../components/common/NumberInput';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -342,7 +343,7 @@ function EditQuotationContent() {
                 <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">Quantity</label>
-                    <input type="number" min={0} value={item.quantity} onChange={(e) => setItemField(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value))} className={inputCls + ' font-mono font-bold'} />
+                    <NumberInput min={0} step="any" aria-label="Quantity" empty={1} value={item.quantity} onValue={(v) => setItemField(idx, 'quantity', Number(v))} className={inputCls + ' font-mono font-bold'} />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">Unit</label>
@@ -350,18 +351,12 @@ function EditQuotationContent() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">Unit Rate (₹) <span className="text-rose-500">*</span></label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={item.rate}
-                      onChange={(e) => setItemField(idx, 'rate', e.target.value === '' ? '' : Number(e.target.value))}
-                      className={inputCls + ` font-mono font-bold ${priceAttempted && missingPrice(item) ? '!border-rose-500 ring-2 ring-rose-200' : ''}`}
-                    />
+                    <NumberInput min={0} step="any" aria-label="Unit rate" empty={0} value={item.rate} onValue={(v) => setItemField(idx, 'rate', Number(v))} className={inputCls + ` font-mono font-bold ${priceAttempted && missingPrice(item) ? '!border-rose-500 ring-2 ring-rose-200' : ''}`} />
                     {priceAttempted && missingPrice(item) && <p className="text-[11px] text-rose-600 mt-1 font-semibold">Price is required</p>}
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">Discount %</label>
-                    <input type="number" value={item.discountPercent} onChange={(e) => setItemField(idx, 'discountPercent', e.target.value === '' ? '' : Number(e.target.value))} className={inputCls + ' font-mono'} />
+                    <NumberInput min={0} max={100} step="any" aria-label="Discount percent" empty={0} value={item.discountPercent} onValue={(v) => setItemField(idx, 'discountPercent', Number(v))} className={inputCls + ' font-mono'} />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">GST %</label>

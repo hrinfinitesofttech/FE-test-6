@@ -1,5 +1,6 @@
 'use client';
 
+import { withPeriod } from '../../../../lib/poPeriod';
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -9,6 +10,8 @@ import { api } from '../../../../lib/apiClient';
 import { StatusBadge } from '../../../../components/workflow/StatusBadge';
 import { formatCurrency, formatDate } from '../../../../lib/utils';
 import { printContent } from '@/lib/printUtils';
+import NumberInput from '../../../../components/common/NumberInput';
+import { canApproveQuotation, isRevisionApproved } from '../../../../lib/quotationApproval';
 import {
   ArrowLeft,
   Printer,
@@ -74,7 +77,7 @@ const DEFAULT_TERMS = [
 export default function QuotationDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { quotations, leads, enquiries, customers, addQuotationRevision, updateQuotationStatus, updateQuotationRevision, currentUser, addCustomerPO, addFollowUp } = useERP();
+  const { quotations, leads, enquiries, customers, addQuotationRevision, updateQuotationStatus, updateQuotationRevision, currentUser, addCustomerPO, addFollowUp, sendNotification } = useERP();
 
   const quotationId = String(params.id);
   const quotation = quotations.find((q) => q.id === quotationId);
@@ -107,6 +110,8 @@ export default function QuotationDetailPage() {
   const [targetEmail, setTargetEmail] = useState('');
   const [poNumber, setPoNumber] = useState('');
   const [poDate, setPoDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [poStart, setPoStart] = useState('');
+  const [poEnd, setPoEnd] = useState('');
   const [deliveryDate, setDeliveryDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 60);
@@ -160,6 +165,12 @@ export default function QuotationDetailPage() {
 
   // ---- edit quantity / unit rate / discount / GST / total of a draft revision ----
   const canEditRev = isRevisionEditable(currentRev?.status);
+
+  // ---- approval: staff may send a quotation only after the sales manager / admin approved this revision ----
+  const isApprover = canApproveQuotation(currentUser);
+  const isApproved = isRevisionApproved(currentRev);
+  const canSend = isApproved || isApprover;
+  const blockedTitle = 'Waiting for approval: this quotation cannot be sent yet';
   const draftTotals = computeQuotationTotals(draftItems);
 
   const startEdit = () => {
@@ -212,6 +223,24 @@ export default function QuotationDetailPage() {
   const handleApprove = () => {
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'approved');
     showFeedback('success', `Quotation revision ${currentRev.revisionNumber} officially APPROVED.`);
+  };
+
+  const handleReject = () => {
+    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'rejected');
+    showFeedback('info', `Quotation revision ${currentRev.revisionNumber} rejected.`);
+  };
+
+  const handleRequestApproval = () => {
+    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'internal_review');
+    sendNotification({
+      title: 'Quotation approval needed',
+      message: `${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${quotation.customerName}, ${formatCurrency(currentRev.grandTotal)}. Requested by ${`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim()}.`,
+      type: 'warning',
+      department: 'crm',
+      linkUrl: `/crm/quotations/${quotation.id}`,
+      priority: 'high',
+    });
+    showFeedback('success', 'Approval requested. You can send the quotation once it is approved.');
   };
 
   const handleSendEmailQuotation = async (customEmail?: string) => {
@@ -317,7 +346,7 @@ export default function QuotationDetailPage() {
       paymentTerms: currentRev.paymentTerms || '30 Days Credit',
       deliveryDate: deliveryDate || '2026-11-30',
       status: 'received',
-      remarks: remarks || `Customer accepted quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) and issued formal purchase order.`,
+      remarks: withPeriod(remarks || `Customer accepted quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) and issued formal purchase order.`, poStart, poEnd),
     });
     setShowPoModal(false);
     router.push('/crm/customer-po');
@@ -348,8 +377,8 @@ export default function QuotationDetailPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf}
-            className="px-3 py-1.5 bg-[#F1F4FA] hover:bg-[color:var(--crm-surface-subtle)] text-[color:var(--crm-brand-700)] border border-[color:var(--crm-border-default)] rounded-lg font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition active:scale-95"
+            disabled={isDownloadingPdf || !canSend}
+            className="px-3 py-1.5 bg-[#F1F4FA] hover:bg-[color:var(--crm-surface-subtle)] text-[color:var(--crm-brand-700)] border border-[color:var(--crm-border-default)] rounded-lg font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
             title="Download official letterhead PDF matching quotation format"
           >
             {isDownloadingPdf ? (
@@ -361,7 +390,9 @@ export default function QuotationDetailPage() {
           </button>
           <button
             onClick={handlePrint}
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[color:var(--crm-bg-app)] text-slate-700 dark:text-[color:var(--crm-text-secondary)] rounded-lg font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+            disabled={!canSend}
+            title={canSend ? 'Print quotation' : blockedTitle}
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-[color:var(--crm-bg-app)] text-slate-700 dark:text-[color:var(--crm-text-secondary)] rounded-lg font-bold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print Quotation Sheet</span>
@@ -493,9 +524,9 @@ export default function QuotationDetailPage() {
                 setTargetEmail(quotation.contactEmail || resolvedEmail);
                 setShowEmailModal(true);
               }}
-              disabled={isSendingEmail}
-              className="px-3.5 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 disabled:opacity-60 text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer text-xs"
-              title={`Send Quotation via Email to ${quotation.contactEmail || resolvedEmail || quotation.customerName}`}
+              disabled={isSendingEmail || !canSend}
+              className="px-3.5 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer text-xs"
+              title={canSend ? `Send Quotation via Email to ${quotation.contactEmail || resolvedEmail || quotation.customerName}` : blockedTitle}
             >
               {isSendingEmail ? (
                 <>
@@ -526,29 +557,36 @@ export default function QuotationDetailPage() {
             </button>
 
             {/* 3. WhatsApp Direct Share (Directly Available) */}
-            <a
-              href={
-                quotation.contactMobile
-                  ? `https://wa.me/91${quotation.contactMobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(
-                      `Dear ${quotation.contactPerson || quotation.customerName},\n\nGreetings from UMA Techno Fab Pvt. Ltd.\n\nPlease find details for Quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${formatCurrency(currentRev.grandTotal)}.\nValidity: ${formatDate(quotation.validUntil)}.\n\nKindly review and let us know your feedback.`
-                    )}`
-                  : `https://wa.me/?text=${encodeURIComponent(
-                      `Dear ${quotation.contactPerson || quotation.customerName},\n\nGreetings from UMA Techno Fab Pvt. Ltd.\n\nPlease find details for Quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${formatCurrency(currentRev.grandTotal)}.\nValidity: ${formatDate(quotation.validUntil)}.\n\nKindly review and let us know your feedback.`
-                    )}`
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={handleDownloadPdf} // WhatsApp links cannot carry a file: download the PDF so it can be attached
-              title={
-                quotation.contactMobile
-                  ? `Share quotation via WhatsApp (+91 ${quotation.contactMobile.slice(-10)})`
-                  : 'Share quotation via WhatsApp'
-              }
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm text-xs cursor-pointer transition active:scale-95"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>WhatsApp Quote</span>
-            </a>
+            {canSend ? (
+              <a
+                href={
+                  quotation.contactMobile
+                    ? `https://wa.me/91${quotation.contactMobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(
+                        `Dear ${quotation.contactPerson || quotation.customerName},\n\nGreetings from UMA Techno Fab Pvt. Ltd.\n\nPlease find details for Quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${formatCurrency(currentRev.grandTotal)}.\nValidity: ${formatDate(quotation.validUntil)}.\n\nKindly review and let us know your feedback.`
+                      )}`
+                    : `https://wa.me/?text=${encodeURIComponent(
+                        `Dear ${quotation.contactPerson || quotation.customerName},\n\nGreetings from UMA Techno Fab Pvt. Ltd.\n\nPlease find details for Quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${formatCurrency(currentRev.grandTotal)}.\nValidity: ${formatDate(quotation.validUntil)}.\n\nKindly review and let us know your feedback.`
+                      )}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => { handleDownloadPdf(); toast.info('Attach the PDF in WhatsApp', 'The quotation PDF is downloading: attach that file in the chat.'); }} // a WhatsApp link cannot carry a file
+                title={
+                  quotation.contactMobile
+                    ? `Share quotation via WhatsApp (+91 ${quotation.contactMobile.slice(-10)})`
+                    : 'Share quotation via WhatsApp'
+                }
+                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm text-xs cursor-pointer transition active:scale-95"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>WhatsApp Quote</span>
+              </a>
+            ) : (
+              <button type="button" disabled title={blockedTitle} className="px-3.5 py-1.5 bg-emerald-600 text-white rounded-lg font-bold flex items-center gap-1.5 text-xs opacity-40 cursor-not-allowed">
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>WhatsApp Quote</span>
+              </button>
+            )}
 
             {/* 4. Schedule Follow-up (Directly Available) */}
             <button
@@ -572,6 +610,31 @@ export default function QuotationDetailPage() {
             )}
           </div>
         </div>
+      </div>
+
+      <div data-testid="approval-strip" className={`print:hidden rounded-xl border p-3 flex items-center justify-between gap-3 flex-wrap text-xs font-semibold ${isApproved ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+        <span>
+          {isApproved
+            ? `Approved by ${currentRev.approvedBy}. This quotation can be sent to the customer.`
+            : currentRev.status === 'rejected'
+              ? 'Rejected. Make the changes and ask for approval again.'
+              : isApprover
+                ? 'Not approved yet: your staff cannot send this quotation until you approve it.'
+                : currentRev.status === 'internal_review'
+                  ? 'Waiting for the manager to approve. Email, WhatsApp, download and print open after approval.'
+                  : 'Approval needed before this quotation can be sent to the customer.'}
+        </span>
+        <span className="flex items-center gap-2">
+          {!isApproved && isApprover && (
+            <>
+              <button type="button" onClick={handleApprove} className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer">Approve</button>
+              {currentRev.status !== 'rejected' && <button type="button" onClick={handleReject} className="px-3.5 py-1.5 bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-bold cursor-pointer">Reject</button>}
+            </>
+          )}
+          {!isApproved && !isApprover && currentRev.status !== 'internal_review' && (
+            <button type="button" onClick={handleRequestApproval} className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold cursor-pointer">Request Approval</button>
+          )}
+        </span>
       </div>
 
       {/* Quotation Document Sheet Preview (Formal Letterhead) */}
@@ -671,14 +734,14 @@ export default function QuotationDetailPage() {
                   {editing ? (
                     <>
                       <td className="p-1.5 border">
-                        <input type="number" min={0} step="any" value={item.quantity as any} onChange={(e) => changeDraft(idx, 'quantity', e.target.value)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Quantity" />
+                        <NumberInput min={0} step="any" value={item.quantity as any} onValue={(v) => changeDraft(idx, 'quantity', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Quantity" />
                         <span className="block text-center text-[10px] text-slate-500 mt-0.5">{item.unit}</span>
                       </td>
                       <td className="p-1.5 border">
-                        <input type="number" min={0} step="any" value={item.rate as any} onChange={(e) => changeDraft(idx, 'rate', e.target.value)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Unit rate" />
+                        <NumberInput min={0} step="any" value={item.rate as any} onValue={(v) => changeDraft(idx, 'rate', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Unit rate" />
                       </td>
                       <td className="p-1.5 border">
-                        <input type="number" min={0} max={100} step="any" value={item.discountPercent as any} onChange={(e) => changeDraft(idx, 'discountPercent', e.target.value)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Discount percent" />
+                        <NumberInput min={0} max={100} step="any" value={item.discountPercent as any} onValue={(v) => changeDraft(idx, 'discountPercent', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Discount percent" />
                       </td>
                       <td className="p-1.5 border">
                         <select value={String(item.taxPercent)} onChange={(e) => changeDraft(idx, 'taxPercent', e.target.value)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="GST percent">
@@ -688,7 +751,7 @@ export default function QuotationDetailPage() {
                         </select>
                       </td>
                       <td className="p-1.5 border">
-                        <input type="number" min={0} step="any" value={item.amount as any} onChange={(e) => changeDraft(idx, 'amount', e.target.value)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Total amount" />
+                        <NumberInput min={0} step="any" value={item.amount as any} onValue={(v) => changeDraft(idx, 'amount', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Total amount" />
                       </td>
                     </>
                   ) : (
@@ -785,6 +848,17 @@ export default function QuotationDetailPage() {
                     onChange={(e) => setDeliveryDate(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Start Date</label>
+                  <input type="date" aria-label="Start date" value={poStart} onChange={(e) => setPoStart(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">End Date</label>
+                  <input type="date" aria-label="End date" min={poStart || undefined} value={poEnd} onChange={(e) => setPoEnd(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
                 </div>
               </div>
 

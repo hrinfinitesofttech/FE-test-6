@@ -1,5 +1,6 @@
 'use client';
 
+import { readPeriod, withPeriod } from '../../../lib/poPeriod';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -45,6 +46,8 @@ export default function CustomerPOPage() {
   const [editCustomerName, setEditCustomerName] = useState('');
   const [editPoAmount, setEditPoAmount] = useState<number | string>(0);
   const [editPoDate, setEditPoDate] = useState('');
+  const [editStartDate, setEditStartDate] = useState('');
+  const [editEndDate, setEditEndDate] = useState('');
   const [editDeliveryDate, setEditDeliveryDate] = useState('');
   const [editPaymentTerms, setEditPaymentTerms] = useState('');
   const [editStatus, setEditStatus] = useState<string>('received');
@@ -64,6 +67,8 @@ export default function CustomerPOPage() {
     setEditPoAmount(po.poAmount || (po as any).po_value || 0);
     setEditPoDate(po.poDate || '');
     setEditDeliveryDate(po.deliveryDate || '');
+    setEditStartDate(readPeriod(po.remarks).startDate);
+    setEditEndDate(readPeriod(po.remarks).endDate);
     setEditPaymentTerms(po.paymentTerms || '');
     // Normalize status away from legacy sales order
     let st = po.status;
@@ -72,7 +77,7 @@ export default function CustomerPOPage() {
     }
     setEditStatus(st || 'received');
     setEditScopeOfWork(po.scopeOfWork || (po as any).scope_of_work || '');
-    setEditRemarks(po.remarks || '');
+    setEditRemarks(readPeriod(po.remarks).remarks);
   };
 
   // Submit Edit Modal
@@ -81,6 +86,11 @@ export default function CustomerPOPage() {
     if (!editingPO) return;
     if (!editPoNumber.trim()) {
       toast.error('PO Number is required');
+      return;
+    }
+
+    if (editStartDate && editEndDate && editEndDate < editStartDate) {
+      toast.error('End Date cannot be before Start Date');
       return;
     }
 
@@ -94,7 +104,7 @@ export default function CustomerPOPage() {
         paymentTerms: editPaymentTerms,
         status: editStatus,
         scopeOfWork: editScopeOfWork,
-        remarks: editRemarks,
+        remarks: withPeriod(editRemarks, editStartDate, editEndDate),
       });
       toast.success('Customer PO updated successfully');
       setEditingPO(null);
@@ -456,6 +466,16 @@ export default function CustomerPOPage() {
                   <span className="text-[11px] font-bold text-stone-500 uppercase">Target Delivery Date</span>
                   <div className="font-semibold text-stone-800 font-mono">{formatDate(viewingPO.deliveryDate)}</div>
                 </div>
+
+                <div className="space-y-1 p-3 rounded-xl border border-stone-200 bg-white">
+                  <span className="text-[11px] font-bold text-stone-500 uppercase">Start Date</span>
+                  <div className="font-semibold text-stone-800 font-mono">{formatDate(readPeriod(viewingPO.remarks).startDate) || '—'}</div>
+                </div>
+
+                <div className="space-y-1 p-3 rounded-xl border border-stone-200 bg-white">
+                  <span className="text-[11px] font-bold text-stone-500 uppercase">End Date</span>
+                  <div className="font-semibold text-stone-800 font-mono">{formatDate(readPeriod(viewingPO.remarks).endDate) || '—'}</div>
+                </div>
               </div>
 
               {/* Linked Quotation */}
@@ -498,11 +518,11 @@ export default function CustomerPOPage() {
               )}
 
               {/* Remarks */}
-              {viewingPO.remarks && (
+              {readPeriod(viewingPO.remarks).remarks && (
                 <div className="space-y-1">
                   <span className="text-[11px] font-bold text-stone-500 uppercase">Internal Remarks</span>
                   <div className="p-3 rounded-xl border border-stone-200 bg-stone-50 text-stone-700">
-                    {viewingPO.remarks}
+                    {readPeriod(viewingPO.remarks).remarks}
                   </div>
                 </div>
               )}
@@ -691,6 +711,16 @@ export default function CustomerPOPage() {
                     onChange={(e) => setEditPoDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono"
                   />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">Start Date</label>
+                  <input type="date" aria-label="Start date" value={editStartDate} onChange={(e) => setEditStartDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-stone-700 mb-1">End Date</label>
+                  <input type="date" aria-label="End date" min={editStartDate || undefined} value={editEndDate} onChange={(e) => setEditEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
                 </div>
 
                 <div>

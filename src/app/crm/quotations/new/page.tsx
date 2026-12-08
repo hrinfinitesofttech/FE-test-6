@@ -1,5 +1,6 @@
 'use client';
 
+import NumberInput from '../../../../components/common/NumberInput';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -904,41 +905,15 @@ function QuotationFormContent() {
                       <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">
                         Quantity
                       </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={item.quantity}
-                        onChange={(e) =>
-                          handleItemChange(
-                            idx,
-                            'quantity',
-                            e.target.value === '' ? '' : Number(e.target.value)
-                          )
-                        }
-                        className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)]"
-                      />
+                      <NumberInput min={0} step="any" aria-label="Quantity" empty={1} value={item.quantity} onValue={(v) => handleItemChange(idx, 'quantity', Number(v))} className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)]" />
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">
                         Unit Rate (₹) <span className="text-rose-500">*</span>
                       </label>
-                      <input
-                        type="number"
-                        min={0}
-                        required
-                        placeholder="Price"
-                        value={item.rate}
-                        onChange={(e) =>
-                          handleItemChange(
-                            idx,
-                            'rate',
-                            e.target.value === '' ? '' : Number(e.target.value)
-                          )
-                        }
-                        className={`w-full px-3 py-2 bg-white border rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] ${
+                      <NumberInput min={0} required step="any" aria-label="Unit rate" empty={0} value={item.rate} onValue={(v) => handleItemChange(idx, 'rate', Number(v))} className={`w-full px-3 py-2 bg-white border rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] ${
                           priceAttempted && itemMissingPrice(item) ? 'border-rose-500 ring-2 ring-rose-200' : 'border-[color:var(--crm-border-default)]'
-                        }`}
-                      />
+                        }`} />
                       {priceAttempted && itemMissingPrice(item) && (
                         <p className="text-[11px] text-rose-600 mt-1 font-semibold">Price is required</p>
                       )}
@@ -947,18 +922,7 @@ function QuotationFormContent() {
                       <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">
                         Discount %
                       </label>
-                      <input
-                        type="number"
-                        value={item.discountPercent}
-                        onChange={(e) =>
-                          handleItemChange(
-                            idx,
-                            'discountPercent',
-                            e.target.value === '' ? '' : Number(e.target.value)
-                          )
-                        }
-                        className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]"
-                      />
+                      <NumberInput min={0} max={100} step="any" aria-label="Discount percent" empty={0} value={item.discountPercent} onValue={(v) => handleItemChange(idx, 'discountPercent', Number(v))} className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]" />
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">
