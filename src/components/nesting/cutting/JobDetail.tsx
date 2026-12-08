@@ -7,7 +7,7 @@ import { btnGhost, btnPrimary, cardCls, inputCls, ProgressBar } from '../common'
 import { act, Chip, dmy, downloadStored, kg, money, readFile, useLoad, when } from './lib';
 import { toast } from '../../../context/ToastContext';
 import JobForm from './JobForm';
-import { CustomerMaterialModal, DispatchModal, EntryModal, IssueModal, PlanModal, ReceiveModal, ReturnModal, StartModal } from './actions';
+import { CustomerMaterialModal, DispatchModal, EntryModal, IssueModal, PlanModal, ReceiveModal, RequestMaterialModal, ReturnModal, StartModal } from './actions';
 import { printChallan } from './print';
 
 const ACTIONS_NEEDING_REASON: Record<string, string> = { reject: 'Why is it rejected?', revision: 'What has to be revised?' };
@@ -71,6 +71,7 @@ export default function JobDetail({ id }: { id: string }) {
           {!over && <button className={btnGhost} onClick={() => setOpen({ type: 'plan' })}>Nesting plan</button>}
           {live && !internal && job.materialOwnership === 'customer' && <button className={btnGhost} onClick={() => setOpen({ type: 'materialIn' })}>Receive customer material</button>}
           {['approved', 'cutting', 'hold'].includes(job.status) && <button className={btnGhost} onClick={() => setOpen({ type: 'issue' })}>Issue sheets</button>}
+          {['approved', 'cutting', 'hold'].includes(job.status) && <button className={btnGhost} onClick={() => setOpen({ type: 'ask' })}>Sheet not available? Ask store</button>}
           {['approved', 'hold'].includes(job.status) && <button className={btnPrimary} onClick={() => setOpen({ type: 'start' })}>Start cutting</button>}
           {job.status === 'cutting' && <button className={btnPrimary} onClick={() => setOpen({ type: 'entry' })}>Add daily cutting</button>}
           {job.status === 'cutting' && <button className={btnGhost} onClick={() => run('hold', 'Put on hold — machine is free')}>Hold (free machine)</button>}
@@ -147,6 +148,7 @@ export default function JobDetail({ id }: { id: string }) {
       {open?.type === 'plan' && <PlanModal {...modal} />}
       {open?.type === 'start' && <StartModal {...modal} />}
       {open?.type === 'issue' && <IssueModal {...modal} />}
+      {open?.type === 'ask' && <RequestMaterialModal {...modal} />}
       {open?.type === 'entry' && <EntryModal {...modal} />}
       {open?.type === 'dispatch' && <DispatchModal {...modal} />}
       {open?.type === 'materialIn' && <CustomerMaterialModal {...modal} />}

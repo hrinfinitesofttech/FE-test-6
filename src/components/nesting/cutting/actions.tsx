@@ -71,6 +71,22 @@ export function IssueModal({ job, onClose, onSaved }: Props) {
   );
 }
 
+export function RequestMaterialModal({ job, onClose, onSaved }: Props) {
+  const p = job.parts[0] || {};
+  const [f, setF] = useState<any>({ fromStore: 'Main Store', materialType: p.materialType || 'MS', thicknessMm: p.thicknessMm || '', size: '2500 x 1250', quantity: '', remarks: '' });
+  const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
+  return (
+    <FormModal title={`Ask the store for sheets — ${job.number}`} onClose={onClose} onSave={async () => { await send(`jobs/${job.id}/material-request/`, f); onSaved(); }}>
+      <Field label="Ask from"><select className={inputCls} value={f.fromStore} onChange={(e) => set('fromStore', e.target.value)}><option>Main Store</option><option>Production Store</option></select></Field>
+      <Field label="Material"><input className={inputCls} value={f.materialType} onChange={(e) => set('materialType', e.target.value)} /></Field>
+      <Field label="Thickness mm *"><NumberInput className={inputCls} min={0} step="any" value={f.thicknessMm} onValue={(v) => set('thicknessMm', v)} /></Field>
+      <Field label="Sheet size"><input className={inputCls} value={f.size} onChange={(e) => set('size', e.target.value)} /></Field>
+      <Field label="Number of sheets *"><NumberInput className={inputCls} min={1} value={f.quantity} onValue={(v) => set('quantity', v)} /></Field>
+      <Field label="Remarks"><input className={inputCls} value={f.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
+    </FormModal>
+  );
+}
+
 export function ReturnModal({ issue, onClose, onSaved }: { issue: any; onClose: () => void; onSaved: () => void }) {
   const [untouched, setUntouched] = useState<any>('');
   const [remnants, setRemnants] = useState<any[]>([]);

@@ -8,7 +8,7 @@ import SearchableSelect from '../../common/SearchableSelect';
 import { downloadCsv, Field, FormModal, Header, Table } from '../jobwork/shared';
 import { ERPModal } from '../../ui/ERPModal';
 import { btnGhost, btnPrimary, inputCls, labelCls } from '../common';
-import { BASE, downloadStored, kg, MATERIALS, send, THICKNESS, useLoad, when } from './lib';
+import { act, BASE, downloadStored, kg, MATERIALS, send, THICKNESS, useLoad, when } from './lib';
 
 const TABS: [string, string, (s: any) => boolean][] = [
   ['all', 'All in stock', (s) => s.quantity > 0],
@@ -19,8 +19,9 @@ const TABS: [string, string, (s: any) => boolean][] = [
   ['used', 'Used up', (s) => s.quantity === 0],
 ];
 
-function AddStock({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState<any>({ materialType: 'MS', materialName: '', grade: '', thicknessMm: '', lengthMm: 2500, widthMm: 1250, quantity: '', unitWeightKg: '', kind: 'full', uom: 'PCS', location: '', ratePerKg: '', itemCode: '', storeQty: '', remarks: '' });
+function AddStock({ wanted, onClose, onSaved }: { wanted?: any; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState<any>({ materialType: 'MS', materialName: '', grade: '', thicknessMm: '', lengthMm: 2500, widthMm: 1250, quantity: '', unitWeightKg: '', kind: 'full', uom: 'PCS', location: '', ratePerKg: '', itemCode: '', storeQty: '', remarks: '',
+    ...(wanted ? { requestId: wanted.id, materialType: wanted.materialType, thicknessMm: String(wanted.thicknessMm), quantity: wanted.quantity, remarks: wanted.number } : {}) });
   const [items, setItems] = useState<any[]>([]);
   const set = (k: string, v: any) => setF((x: any) => ({ ...x, [k]: v }));
   useEffect(() => { api.get('/items/').then((d: any) => setItems(Array.isArray(d) ? d : d?.results || [])).catch(() => setItems([])); }, []);
@@ -28,7 +29,7 @@ function AddStock({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
   const number = (k: string, label: string) => <Field label={label}><NumberInput className={inputCls} min={0} step="any" value={f[k]} onValue={(v) => set(k, v)} /></Field>;
   const input = (k: string, label: string) => <Field label={label}><input className={inputCls} value={f[k]} onChange={(e) => set(k, e.target.value)} /></Field>;
   return (
-    <FormModal title="Add sheets to Nesting Store" onClose={onClose} onSave={async () => { await send('sheets/', f); onSaved(); }}>
+    <FormModal title={wanted ? `Transfer for ${wanted.number} — ${wanted.jobNumber}` : 'Add sheets to Nesting Store'} onClose={onClose} onSave={async () => { await send('sheets/', f); onSaved(); }}>
       <div className="sm:col-span-2">
         <span className={labelCls}>Take from Main / Production Store (leave empty for opening stock or direct purchase)</span>
         <SearchableSelect value={f.itemCode} onChange={(v) => set('itemCode', v)} placeholder="Search item master"
@@ -87,7 +88,10 @@ export default function NestingStore() {
   const { data, problem, load } = useLoad<any[]>('sheets/');
   const [tab, setTab] = useState('all');
   const [search, setSearch] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{ wanted?: any } | null>(null);
+  const requests = useLoad<any[]>('material-requests/');
+  const waiting = (requests.data || []).filter((r) => r.status === 'open');
+  const reload = () => { load(); requests.load(); };
   const [history, setHistory] = useState<number | null>(null);
   const filter = TABS.find((t) => t[0] === tab)![2];
   const rows = data && data.filter(filter).filter((s) => `${s.sheetNo} ${s.materialName} ${s.materialType} ${s.grade} ${s.thicknessMm}mm ${s.location} ${s.customerName}`.toLowerCase().includes(search.toLowerCase()));
@@ -97,7 +101,20 @@ export default function NestingStore() {
       <Header title="Nesting Store" problem={problem} hint={`Shown: ${total.pcs} pcs · ${kg(total.kg)} · ${total.m2.toFixed(2)} m²`}
         action={<div className="flex gap-2">
           <button className={btnGhost} onClick={() => downloadCsv('nesting-store.csv', [['Sheet ID', 'Material', 'Grade', 'Thickness', 'Length', 'Width', 'Pieces', 'Weight kg', 'Area m2', 'Owner', 'Location'], ...(rows || []).map((s) => [s.sheetNo, s.materialType, s.grade, s.thicknessMm, s.lengthMm, s.widthMm, s.quantity, s.totalWeightKg, s.totalAreaM2, s.ownership, s.location])])}>Export CSV</button>
-          <button className={btnPrimary} onClick={() => setAdding(true)}><Plus className="w-3.5 h-3.5" /> Add sheets</button></div>} />
+          <button className={btnPrimary} onClick={() => setAdding({})}><Plus className="w-3.5 h-3.5" /> Add sheets</button></div>} />
+      {waiting.length > 0 && (
+        <>
+          <h2 className="text-sm font-black text-amber-800">Sheets asked from the store ({waiting.length})</h2>
+          <Table head={['Request', 'Job', 'Material', 'Sheets', 'Ask from', '']} rows={waiting} empty="">
+            {waiting.map((r) => (
+              <tr key={r.id}><td className="font-bold">{r.number}<div className="font-normal text-slate-500">{r.requestedBy}</div></td><td>{r.jobNumber}<div>{r.party}</div></td>
+                <td>{r.materialType} {r.thicknessMm} mm {r.size}{r.remarks && <div className="text-slate-500">{r.remarks}</div>}</td><td className="font-bold">{r.quantity}</td><td>{r.fromStore}</td>
+                <td><div className="flex gap-1"><button className={btnPrimary} onClick={() => setAdding({ wanted: r })}>Transfer</button>
+                  <button className={btnGhost} onClick={() => window.confirm(`Cancel ${r.number}?`) && act(`material-requests/${r.id}/cancel/`, {}, 'Request cancelled', requests.load)}>Cancel</button></div></td></tr>
+            ))}
+          </Table>
+        </>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {TABS.map(([key, label, match]) => <button key={key} onClick={() => setTab(key)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${tab === key ? 'bg-crm-brand-700 text-white border-crm-brand-700' : 'bg-white text-slate-600 border-slate-200'}`}>{label} ({(data || []).filter(match).length})</button>)}
       </div>
@@ -111,7 +128,7 @@ export default function NestingStore() {
             <td>{s.ownership === 'customer' ? `${s.customerName} (${s.jobNumber})` : 'Company'}</td><td>{s.location || '-'}</td></tr>
         ))}
       </Table>
-      {adding && <AddStock onClose={() => setAdding(false)} onSaved={load} />}
+      {adding && <AddStock wanted={adding.wanted} onClose={() => setAdding(null)} onSaved={reload} />}
       {history !== null && <SheetHistory id={history} onClose={() => setHistory(null)} onChanged={load} />}
     </>
   );
