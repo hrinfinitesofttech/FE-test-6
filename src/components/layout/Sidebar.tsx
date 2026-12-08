@@ -1,5 +1,6 @@
 'use client';
 
+import { JOB_WORK_SECTIONS } from '../nesting/jobwork/sections';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -770,6 +771,15 @@ export function Sidebar() {
                 {!sidebarCollapsed && <span>Sheet & Material Estimate</span>}
               </Link>
 )}
+              {JOB_WORK_SECTIONS.some((s) => pageVisible(`/nesting/job-work/${s.slug}`)) && (
+                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Job Work Management</p>
+              )}
+              {JOB_WORK_SECTIONS.filter((s) => pageVisible(`/nesting/job-work/${s.slug}`)).map((s) => (
+                <Link key={s.slug} href={`/nesting/job-work/${s.slug}`} className={subNavItemClass(`/nesting/job-work/${s.slug}`)}>
+                  <Package className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  <span>{s.label}</span>
+                </Link>
+              ))}
             </div>
           )}
         </div>
