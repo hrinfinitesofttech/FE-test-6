@@ -100,7 +100,7 @@ const renderPBadge = (code?: string) => {
 
 export default function MasterBOMPage() {
   const [mounted, setMounted] = useState(false);
-  const { boms, addBOM, updateBOM, designJobs, projectJobs, itemMasters, currentUser } = useERP();
+  const { boms, addBOM, updateBOM, designJobs, projectJobs, itemMasters, currentUser, projectPlanningRecords } = useERP();
 
   // View state: 'projects' = Main Projects BOM List; 'detail' = Single Project BOM Detail
   const [viewMode, setViewMode] = useState<'projects' | 'detail'>('projects');
@@ -396,6 +396,16 @@ export default function MasterBOMPage() {
   };
 
   // Lines read from an Excel job card: they replace the blank starting line, and add to anything already typed
+  // BOM tasks given in Project Planning whose project has no BOM yet. Nothing is created until the user saves a BOM.
+  const pendingBomTasks = (projectPlanningRecords || []).flatMap((plan) => {
+    const project: any = (projectJobs || []).find((p) => p.id === plan.projectId || p.projectNumber === plan.projectNumber);
+    const keys = [plan.projectId, plan.projectNumber, project?.id, project?.jobNumber].filter(Boolean);
+    if ((boms || []).some((x) => keys.includes(x.projectId) || keys.includes(x.jobNumber))) return [];
+    return (plan.tasks || [])
+      .filter((t) => /bom/i.test(t.taskName) && t.status !== 'completed')
+      .map((task) => ({ plan, task, projectKey: project?.id || plan.projectId }));
+  });
+
   const handleExcelLines = (lines: BomExcelLine[]) => {
     const stamp = Date.now();
     setCreateMaterialLines((prev) => [
@@ -982,6 +992,25 @@ export default function MasterBOMPage() {
       {/* ======================================================================= */}
       {viewMode === 'projects' && (
         <div className="space-y-4">
+          {pendingBomTasks.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+              <h2 className="text-xs font-bold text-amber-900">BOM to be made — from Project Planning ({pendingBomTasks.length})</h2>
+              <ul className="divide-y divide-amber-200 max-h-64 overflow-y-auto">
+                {pendingBomTasks.map(({ plan, task, projectKey }) => (
+                  <li key={`${plan.id}-${task.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900">{plan.projectNumber} · {plan.customerName} <span className="font-normal text-slate-600">{plan.productName}</span></div>
+                      <div className="text-slate-600">{task.taskName} · {task.assignedPersons?.join(', ') || 'Not assigned'}{task.endDate && ` · due ${new Date(task.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`}</div>
+                    </div>
+                    <button type="button" onClick={() => handleOpenCreateModal(projectKey)} className="h-8 flex items-center gap-1.5 px-3 rounded-lg bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-semibold cursor-pointer">
+                      <Plus className="w-3.5 h-3.5" /> Create BOM
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* ERPListPageLayout for Projects Master BOM Directory */}
           <ERPListPageLayout<(typeof projectsWithBOM)[0]>
             breadcrumbs={['DASHBOARD', 'DESIGNER & ENGINEERING', 'MASTER BOM']}

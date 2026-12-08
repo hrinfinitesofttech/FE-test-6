@@ -829,12 +829,10 @@ export default function ProjectPlanningPage() {
                           onChange={(e) => handleUpdateTaskField(task.id, 'department', e.target.value)}
                           className="w-full px-2 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-1 focus:ring-crm-brand-700"
                         >
-                          <option value="Production">Production</option>
-                          <option value="Design">Design</option>
-                          <option value="Store">Store / Material</option>
-                          <option value="Purchase">Purchase</option>
-                          <option value="Quality">Quality / QC</option>
-                          <option value="Accounts">Accounts</option>
+                          {/* the departments of the work stages, plus whatever an older plan already holds */}
+                          {Array.from(new Set([...masterTasks.map((m) => m.department), task.department || 'Production'].filter(Boolean))).map((d) => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
                         </select>
                       </td>
 
