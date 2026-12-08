@@ -402,7 +402,7 @@ export default function MasterBOMPage() {
     const keys = [plan.projectId, plan.projectNumber, project?.id, project?.jobNumber].filter(Boolean);
     if ((boms || []).some((x) => keys.includes(x.projectId) || keys.includes(x.jobNumber))) return [];
     return (plan.tasks || [])
-      .filter((t) => /bom/i.test(t.taskName) && t.status !== 'completed')
+      .filter((t) => /\bbom\b/i.test(t.taskName) && t.status !== 'completed')
       .map((task) => ({ plan, task, projectKey: project?.id || plan.projectId }));
   });
 

@@ -186,7 +186,7 @@ export default function DesignJobsPage() {
       const t = (taskName || '').toLowerCase();
       const p = persons.join(' ').toLowerCase();
       // A BOM task is done on the BOM page (the user creates the BOM there), it is not a design job
-      if (/bom/.test(t)) return false;
+      if (/\bbom\b/.test(t)) return false;
       return (
         t.includes('design') ||
         t.includes('drawing') ||
