@@ -75,7 +75,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
   const missing = daily.employees.filter((e) => e.isMissingPunch);
 
   const kpis = [
-    { label: 'Active staff', value: daily.totalEmployees, icon: Users, cls: 'border-slate-200 text-slate-800', sub: 'In employee master', filter: 'ALL' },
+    { label: 'Active staff', value: daily.totalEmployees, icon: Users, cls: 'border-slate-200 text-slate-800', sub: 'On punch machine', filter: 'ALL' },
     { label: 'Present', value: daily.presentCount, icon: CheckCircle2, cls: 'border-emerald-200 bg-emerald-50/40 text-emerald-800', sub: isOffDay ? offLabel : expected ? `${pct}% of ${expected} expected` : '—', filter: 'Present' },
     { label: 'Absent', value: daily.absentCount, icon: UserX, cls: 'border-rose-200 bg-rose-50/40 text-rose-800', sub: 'No punch, no leave', filter: 'Absent' },
     { label: 'Late', value: daily.lateCount, icon: Clock, cls: 'border-amber-200 bg-amber-50/40 text-amber-800', sub: 'After shift grace', filter: 'Late' },
