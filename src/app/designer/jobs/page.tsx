@@ -7,6 +7,7 @@ import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPage
 import { formatDate } from '../../../lib/utils';
 import { ShareToNestingModal } from '../../../components/nesting/ShareToNestingModal';
 import { uploadDesignFile } from '../../../lib/designFiles';
+import { DxfViewer } from '../../../components/designer/DxfViewer';
 import { toast } from '../../../context/ToastContext';
 import {
   Palette,
@@ -1040,6 +1041,9 @@ export default function DesignJobsPage() {
                             </a>
                           )}
                         </div>
+                        {att.url && att.name.toLowerCase().endsWith('.dxf') && (
+                          <DxfViewer url={att.url} name={att.name} />
+                        )}
                         {isImg && att.url && (
                           <div className="max-h-96 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-2">
                             <img src={att.url} alt={att.name} className="max-h-92 w-auto object-contain rounded" />
@@ -1062,6 +1066,9 @@ export default function DesignJobsPage() {
                       <span>Download</span>
                     </a>
                   </div>
+                  {previewJob.fileUrl.startsWith('http') && (previewJob.drawingFileName || '').toLowerCase().endsWith('.dxf') && (
+                    <DxfViewer url={previewJob.fileUrl} name={previewJob.drawingFileName || 'drawing.dxf'} />
+                  )}
                   {previewJob.fileUrl.startsWith('data:image') && (
                     <div className="max-h-96 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-2">
                       <img src={previewJob.fileUrl} alt="Design drawing" className="max-h-92 w-auto object-contain rounded" />
