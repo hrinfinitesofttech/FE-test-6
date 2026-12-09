@@ -1,6 +1,7 @@
 'use client';
 
 import { NESTING_GROUPS, groupOfPath, visibleGroupPages } from '../../lib/nestingGroups';
+import { userModuleIds } from '../../lib/departmentModules';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -205,8 +206,8 @@ export function Sidebar() {
           return cleanM === cleanK || cleanM.includes(cleanK) || cleanK.includes(cleanM);
         });
       }
-      // If assignedModules is empty array, user has no operational modules granted
-      return false;
+      // No module given yet: the person still sees the module(s) of their own department
+      return userModuleIds(currentUser).includes(normalizeModuleId(cleanK));
     }
 
     // 5. Department fallback only when assignedModules is undefined
@@ -246,6 +247,7 @@ export function Sidebar() {
   const [accountingOpen, setAccountingOpen] = useState(false);
   const [maintenanceOpen, setMaintenanceOpen] = useState(false);
   const [hrOpen, setHrOpen] = useState(false);
+  const [hrmsOpen, setHrmsOpen] = useState(false);
   const [integrationOpen, setIntegrationOpen] = useState(false);
   const [testingOpen, setTestingOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -256,6 +258,7 @@ export function Sidebar() {
     if (pathname === '/projects' || pathname.startsWith('/projects/')) setProjectOpen(true);
     if (pathname === '/designer' || pathname.startsWith('/designer/')) setDesignerOpen(true);
     if (pathname === '/nesting' || pathname.startsWith('/nesting/')) setNestingOpen(true);
+    if (pathname === '/my' || pathname.startsWith('/my/')) setHrmsOpen(true);
     if (pathname === '/purchase' || pathname.startsWith('/purchase/')) setPurchaseOpen(true);
     if (pathname === '/store' || pathname.startsWith('/store/')) setStoreOpen(true);
     if (pathname === '/production' || pathname.startsWith('/production/')) setProductionOpen(true);
@@ -391,7 +394,7 @@ export function Sidebar() {
             setSidebarMobileOpen(false);
           }
         }}
-        className="flex-1 overflow-y-auto py-3 px-2.5 space-y-0.5 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+        className="flex-1 flex flex-col overflow-y-auto py-3 px-2.5 space-y-0.5 scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
       >
         {/* Executive Dashboard */}
         <Link
@@ -407,18 +410,23 @@ export function Sidebar() {
           {!sidebarCollapsed && <span>Dashboard</span>}
         </Link>
 
-        {/* HRMS — personal self-service (attendance, leave, salary) for every employee, shown right under Dashboard */}
+        {/* HRMS — personal self-service (attendance, leave, salary) for every employee: a dropdown below the department modules */}
         {!isSuperAdmin && (
-          <div className="my-1.5 py-1 px-1 bg-[#E8EBF3] rounded-xl border border-[#D3D9E8] space-y-0.5">
-            {!sidebarCollapsed && (
-              <div className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider text-crm-brand-800 flex items-center justify-between">
-                <span>HRMS</span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-crm-brand-100 text-crm-brand-700">
-                  {currentUser?.roleType === 'department_manager' ? 'Manager' : 'Staff'}
-                </span>
-              </div>
-            )}
-            {[
+          <div className="order-last my-1.5 py-1 px-1 bg-[#E8EBF3] rounded-xl border border-[#D3D9E8] space-y-0.5">
+            <button
+              type="button"
+              data-module="hrms"
+              aria-expanded={hrmsOpen}
+              onClick={() => setHrmsOpen(!hrmsOpen)}
+              className="w-full flex items-center justify-between px-2.5 min-h-[34px] rounded-lg text-[13px] font-semibold text-crm-brand-800 hover:bg-white/60 transition-colors"
+            >
+              <span className="flex items-center gap-2.5">
+                <Fingerprint className="w-4 h-4 text-crm-brand-700 flex-shrink-0" />
+                {!sidebarCollapsed && <span>HRMS</span>}
+              </span>
+              {!sidebarCollapsed && <ChevronDown className={cn('w-4 h-4 transition-transform', hrmsOpen ? 'rotate-0' : '-rotate-90')} />}
+            </button>
+            {hrmsOpen && !sidebarCollapsed && [
               { href: '/my/dashboard', label: 'HRMS Dashboard', Icon: LayoutDashboard },
               { href: '/my/attendance', label: 'My Attendance', Icon: Clock },
               { href: '/my/leaves', label: 'Leave Management', Icon: FileCheck2 },
@@ -430,7 +438,7 @@ export function Sidebar() {
             ].map(({ href, label, Icon }) => (
               <Link key={href} href={href} className={subNavItemClass(href)}>
                 <Icon className="w-3.5 h-3.5 flex-shrink-0 text-crm-brand-700" />
-                {!sidebarCollapsed && <span>{label}</span>}
+                <span>{label}</span>
               </Link>
             ))}
           </div>

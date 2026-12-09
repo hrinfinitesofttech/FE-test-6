@@ -1,5 +1,6 @@
 'use client';
 
+import { EmployeeHome } from '../components/dashboard/EmployeeHome';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useERP } from '../context/ERPContext';
@@ -531,6 +532,11 @@ export default function DashboardPage() {
 
   if (!mounted) {
     return null;
+  }
+
+  // Everyone except the owners / super admin lands on their own home: their department and their HRMS
+  if (!isSuperAdmin && !(currentUser?.roleType === 'admin' && currentUser?.dataScope === 'all')) {
+    return <EmployeeHome />;
   }
 
   // Greeting based on hour
