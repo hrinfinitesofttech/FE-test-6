@@ -95,7 +95,7 @@ function normalizePayloadAll(endpoint: string, body: any, method = 'POST'): any 
   const isPatchOrPut = method === 'PATCH' || method === 'PUT';
 
   // Nesting module: payloads are already in the shape the API expects; do not inject fallback ids
-  if (ep.includes('/nesting/') || ep.includes('/planning-records') || ep.includes('/wage-sheet/')) return d;
+  if (ep.includes('/nesting/') || ep.includes('/planning-records') || ep.includes('/wage-sheet/') || ep.includes('/reset-password')) return d;
 
   // Master Tasks Normalization
   if (ep.includes('/master-tasks')) {

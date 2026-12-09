@@ -6310,8 +6310,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const res = await api.employees.resetPassword(id, password);
       return { success: true, message: res?.message || 'Password updated successfully' };
     } catch (err: any) {
-      console.warn('Backend password reset failed, saved locally:', err);
-      return { success: true, message: 'Password updated and saved successfully' };
+      console.warn('Backend password reset failed:', err);
+      const detail = err?.data?.error || err?.data?.detail || err?.data?.message || err?.message || 'Server did not accept the new password';
+      return { success: false, message: `Password NOT changed on server: ${detail}` };
     }
   };
 

@@ -608,6 +608,10 @@ export default function UsersPage() {
 
     try {
       const result = await resetEmployeePassword(resetModalEmployee.id, newPassword);
+      if (!result?.success) {
+        setActionError(result?.message || 'Failed to update password on server.');
+        return;
+      }
       setActionSuccess(
         `Password updated for ${resetModalEmployee.firstName} ${resetModalEmployee.lastName} (@${resetModalEmployee.username})! New password: "${newPassword}"`
       );
