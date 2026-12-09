@@ -7,6 +7,7 @@ import { ArrowRight, Search } from 'lucide-react';
 import { useERP } from '@/context/ERPContext';
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin } from '@/lib/pageRegistry';
 import { pageIcon, moduleIcon } from '@/lib/moduleIcons';
+import { NESTING_GROUPS } from '@/lib/nestingGroups';
 
 /** Landing page of a module: one card per page the signed-in user may open. Built from the page registry. */
 export default function ModuleLandingPage() {
@@ -19,7 +20,15 @@ export default function ModuleLandingPage() {
     if (!mod) return [];
     const strict = !!getPageGrants(currentUser) && !isTrueSuperAdmin(currentUser);
     const needle = q.trim().toLowerCase();
-    return mod.pages.filter((p) => (!strict || canViewPageHref(currentUser, p.href)) && (!needle || p.label.toLowerCase().includes(needle)));
+    const visible = mod.pages.filter((p) => !strict || canViewPageHref(currentUser, p.href));
+    // Nesting & Plate Cutting has 26 pages: one card per group, the pages of a group are tabs inside it
+    const cards = mod.id === 'nesting'
+      ? NESTING_GROUPS.map((g) => {
+          const first = g.keys.map((k) => visible.find((p) => p.key === k)).find(Boolean);
+          return first ? { ...first, key: `group.${g.id}`, label: g.label } : null;
+        }).filter((p): p is (typeof visible)[number] => !!p)
+      : visible;
+    return cards.filter((p) => !needle || p.label.toLowerCase().includes(needle));
   }, [mod, currentUser, q]);
 
   if (!mod) {

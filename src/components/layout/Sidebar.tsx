@@ -1,7 +1,6 @@
 'use client';
 
-import { JOB_WORK_SECTIONS } from '../nesting/jobwork/sections';
-import { CUTTING_SECTIONS } from '../nesting/cutting/sections';
+import { NESTING_GROUPS, groupOfPath, visibleGroupPages } from '../../lib/nestingGroups';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -748,48 +747,17 @@ export function Sidebar() {
 
           {nestingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
-              {CUTTING_SECTIONS.filter((s) => pageVisible(`/nesting/cutting/${s.slug}`)).map((s) => (
-                <Link key={s.slug} href={`/nesting/cutting/${s.slug}`} className={subNavItemClass(`/nesting/cutting/${s.slug}`)}>
-                  <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                  <span>{s.label}</span>
-                </Link>
-              ))}
-              {(pageVisible('/nesting') || pageVisible('/nesting/cutting-permission')) && (
-                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Design File Cutting</p>
-              )}
-              {pageVisible('/nesting') && (
-<Link href="/nesting" className={subNavItemClass('/nesting')}>
-                <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                {!sidebarCollapsed && <span>Nesting Dashboard & Jobs</span>}
-              </Link>
-)}
-              {pageVisible('/nesting/cutting-permission') && (
-<Link href="/nesting/cutting-permission" className={subNavItemClass('/nesting/cutting-permission')}>
-                <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                {!sidebarCollapsed && <span>Cutting Permission</span>}
-              </Link>
-)}
-              {pageVisible('/nesting/production-review') && (
-<Link href="/nesting/production-review" className={subNavItemClass('/nesting/production-review')}>
-                <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                {!sidebarCollapsed && <span>Production Review</span>}
-              </Link>
-)}
-              {pageVisible('/nesting/material-estimate') && (
-<Link href="/nesting/material-estimate" className={subNavItemClass('/nesting/material-estimate')}>
-                <Package className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                {!sidebarCollapsed && <span>Sheet & Material Estimate</span>}
-              </Link>
-)}
-              {JOB_WORK_SECTIONS.some((s) => pageVisible(`/nesting/job-work/${s.slug}`)) && (
-                <p className="px-2 pt-2 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-[color:var(--crm-text-tertiary)]">Job Work Management (outside vendors)</p>
-              )}
-              {JOB_WORK_SECTIONS.filter((s) => pageVisible(`/nesting/job-work/${s.slug}`)).map((s) => (
-                <Link key={s.slug} href={`/nesting/job-work/${s.slug}`} className={subNavItemClass(`/nesting/job-work/${s.slug}`)}>
-                  <Package className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                  <span>{s.label}</span>
-                </Link>
-              ))}
+              {NESTING_GROUPS.map((g) => {
+                const pages = visibleGroupPages(currentUser, g.keys);
+                if (pages.length === 0) return null;
+                const inGroup = groupOfPath(pathname)?.id === g.id;
+                return (
+                  <Link key={g.id} href={pages[0].href} className={cn(subNavItemClass('/__none__'), inGroup && 'bg-crm-brand-700 text-white font-medium shadow-xs hover:bg-crm-brand-800 hover:text-white [&_svg]:!text-white [&_span]:!text-white')}>
+                    <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                    <span>{g.label}</span>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>
