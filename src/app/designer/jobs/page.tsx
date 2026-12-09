@@ -274,8 +274,19 @@ export default function DesignJobsPage() {
   }, [allMergedJobs, statusFilter]);
 
   // Handle Complete Work
-  const handleCompleteWork = (job: DesignJob) => {
-    completeDesignJob(job.id, currentUser?.name || job.assignedDesigner || 'Designer', 'Design completed and approved');
+  const handleCompleteWork = async (job: DesignJob) => {
+    const by = currentUser?.name || job.assignedDesigner || 'Designer';
+    let target = job;
+    // A job that is still only a planning task has to be saved before it can be completed
+    if (!isSavedDesignJob(job.id)) {
+      try {
+        target = await createDesignJobFromPlan({ ...job, status: 'approved', completedDate: new Date().toISOString().split('T')[0], completedBy: by });
+      } catch (err: any) {
+        toast.error(err?.data?.error || err?.message || 'The job could not be saved');
+        return;
+      }
+    }
+    completeDesignJob(target.id, by, 'Design completed and approved', target);
     setNotificationMsg(`Design Job "${job.designJobNumber}" for ${job.productName} marked as Completed successfully!`);
     setTimeout(() => setNotificationMsg(''), 6000);
   };
@@ -347,12 +358,13 @@ export default function DesignJobsPage() {
       }
 
       // A job that so far was only a task in Project Planning has to be saved first, or the file would be lost
+      let target: DesignJob = { ...uploadingJob, ...updates };
       if (isSavedDesignJob(uploadingJob.id)) updateDesignJob(uploadingJob.id, updates);
-      else await createDesignJobFromPlan({ ...uploadingJob, ...updates });
+      else target = await createDesignJobFromPlan(target);
 
       // If andComplete is requested, trigger completeDesignJob logic as well to sync project planning
       if (andComplete) {
-        completeDesignJob(uploadingJob.id, currentUser?.name || uploadingJob.assignedDesigner, 'Completed with design file upload');
+        completeDesignJob(target.id, currentUser?.name || uploadingJob.assignedDesigner, 'Completed with design file upload', target);
       }
 
       // Register drawing in 2D Drawing registry
@@ -361,7 +373,7 @@ export default function DesignJobsPage() {
           drawingNumber: drwNum,
           projectId: uploadingJob.projectId,
           jobNumber: uploadingJob.jobNumber,
-          designJobId: uploadingJob.designJobNumber || uploadingJob.id,
+          designJobId: target.designJobNumber || target.id,
           machineName: uploadingJob.productName,
           drawingTitle: drwTitle,
           category: drwCategory as any,
@@ -376,8 +388,8 @@ export default function DesignJobsPage() {
 
       setNotificationMsg(
         andComplete
-          ? `Uploaded design "${primaryFile?.name || drwTitle}" and marked Job ${uploadingJob.designJobNumber} as COMPLETED!`
-          : `Uploaded design file(s) for Job ${uploadingJob.designJobNumber} successfully!`
+          ? `Uploaded design "${primaryFile?.name || drwTitle}" and marked Job ${target.designJobNumber} as COMPLETED!`
+          : `Uploaded design file(s) for Job ${target.designJobNumber} successfully!`
       );
       setTimeout(() => setNotificationMsg(''), 6000);
       setUploadingJob(null);

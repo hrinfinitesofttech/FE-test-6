@@ -742,9 +742,9 @@ interface ERPContextType {
   // Module 3: Designer & Engineering Management Entities
   designJobs: DesignJob[];
   addDesignJob: (job: Omit<DesignJob, 'id' | 'createdDate'>) => void;
-  createDesignJobFromPlan: (job: DesignJob) => Promise<void>;
+  createDesignJobFromPlan: (job: DesignJob) => Promise<DesignJob>;
   updateDesignJob: (id: string, updates: Partial<DesignJob>) => void;
-  completeDesignJob: (id: string, completedBy?: string, completionNotes?: string) => void;
+  completeDesignJob: (id: string, completedBy?: string, completionNotes?: string, knownJob?: DesignJob) => void;
   customerRequirements: CustomerRequirement[];
   addCustomerRequirement: (req: Omit<CustomerRequirement, 'id'>) => void;
   approveCustomerRequirement: (id: string, approvedBy: string) => void;
@@ -10074,35 +10074,36 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   /** Save a design job that so far existed only as a task of a project plan. Throws when the server refuses it. */
   const createDesignJobFromPlan = async (job: DesignJob) => {
-    await api.designer.jobs.create(job);
+    // The server gives a different number when this one is already taken, so everything after this uses its answer
+    const res: any = await api.designer.jobs.create(job);
+    const saved: DesignJob = { ...job, id: res?.id || job.id, designJobNumber: res?.designJobNumber || res?.id || job.designJobNumber };
     setDesignJobs((prev) => {
-      const updated = [job, ...prev.filter((j) => j.id !== job.id)];
+      const updated = [saved, ...prev.filter((j) => j.id !== job.id && j.id !== saved.id)];
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_designJobs', JSON.stringify(updated)); } catch (_) {}
       }
       return updated;
     });
-    logAction('CREATE', 'Designer', 'Design Jobs', job.id, `Saved design job ${job.id} from project planning`);
+    logAction('CREATE', 'Designer', 'Design Jobs', saved.id, `Saved design job ${saved.id} from project planning`);
+    return saved;
   };
 
-  const completeDesignJob = (id: string, completedBy?: string, completionNotes?: string) => {
+  const completeDesignJob = (id: string, completedBy?: string, completionNotes?: string, knownJob?: DesignJob) => {
     const today = new Date().toISOString().split('T')[0];
-    let matchedJob: DesignJob | undefined;
+    const isTarget = (j: DesignJob) => j.id === id || j.designJobNumber === id;
+    const complete = (j: DesignJob): DesignJob => ({
+      ...j,
+      status: 'approved' as const,
+      completedDate: today,
+      completedBy: completedBy || j.assignedDesigner || 'Designer',
+      remarks: completionNotes ? `${j.remarks ? j.remarks + ' | ' : ''}${completionNotes}` : j.remarks,
+    });
+    // Looked up here, not inside the state updater: React may run that later, and Project Planning would be skipped
+    const current = knownJob || designJobs.find(isTarget);
+    const matchedJob = current ? complete(current) : undefined;
 
     setDesignJobs((prev) => {
-      const updated = prev.map((j) => {
-        if (j.id === id || j.designJobNumber === id) {
-          matchedJob = {
-            ...j,
-            status: 'approved' as const,
-            completedDate: today,
-            completedBy: completedBy || j.assignedDesigner || 'Designer',
-            remarks: completionNotes ? `${j.remarks ? j.remarks + ' | ' : ''}${completionNotes}` : j.remarks,
-          };
-          return matchedJob;
-        }
-        return j;
-      });
+      const updated = prev.map((j) => (isTarget(j) ? complete(j) : j));
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_designJobs', JSON.stringify(updated)); } catch (_) {}
       }
