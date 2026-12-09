@@ -77,7 +77,7 @@ export function AccountMenu() {
         <div
           role="menu"
           aria-label="Account"
-          className="glass absolute right-0 top-full mt-3 w-[270px] max-w-[calc(100vw-24px)] !rounded-[18px] p-2 z-[60]"
+          className="glass !bg-white dark:!bg-[#1b2334] absolute right-0 top-full mt-3 w-[270px] max-w-[calc(100vw-24px)] !rounded-[18px] p-2 z-[60]"
           style={{ background: 'var(--glass2)' }}
         >
           <div className="flex items-center gap-3 px-3 py-3">

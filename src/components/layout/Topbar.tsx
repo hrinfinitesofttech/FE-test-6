@@ -103,7 +103,7 @@ export function Topbar() {
   };
 
   return (
-    <header className="erp-appbar glass min-h-[54px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap lg:flex-nowrap flex-shrink-0 relative z-40">
+    <header className="erp-appbar glass min-h-[54px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap lg:flex-nowrap flex-shrink-0 relative z-40 focus-within:z-[70]">
       {/* Left: menu · search (company name sits beside the logo in the sidebar) */}
       <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
