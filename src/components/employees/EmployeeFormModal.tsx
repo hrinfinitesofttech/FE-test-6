@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AccessPicker } from './AccessPicker';
 import {
   PAGE_REGISTRY,
@@ -133,9 +133,17 @@ export function EmployeeFormModal({
   // Detect Department Change for existing employees
   const isDepartmentChanged = isEditing && initialDepartmentId && formData.departmentId && formData.departmentId !== initialDepartmentId;
 
+  // Set the form up once each time it opens (or another employee is chosen). Background refreshes of the employee,
+  // department or role lists must not run this again: that sent the form back to tab 1 and wiped what was typed.
+  const setupKey = useRef('');
   useEffect(() => {
+    if (!isOpen) { setupKey.current = ''; return; }
+    const key = `${employeeToEdit?.id || 'new'}|${departments.length > 0}|${roles.length > 0}`;
+    if (setupKey.current === key) return;
+    const firstSetup = !setupKey.current || setupKey.current.split('|')[0] !== key.split('|')[0];
+    setupKey.current = key;
     if (isOpen) {
-      setActiveTab(initialTab || 'personal');
+      if (firstSetup) setActiveTab(initialTab || 'personal');
       setServerError('');
       setErrors({});
       if (employeeToEdit) {
@@ -247,7 +255,7 @@ export function EmployeeFormModal({
         setInitialDepartmentId('');
       }
     }
-  }, [isOpen, employeeToEdit, departments, roles, employees]);
+  }, [isOpen, employeeToEdit, departments, roles, employees]);  // guarded by setupKey above
 
   // Handle department change & trigger auto-seeding
   const handleDepartmentChange = (newDeptId: string) => {
