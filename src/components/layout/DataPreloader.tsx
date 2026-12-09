@@ -31,6 +31,27 @@ export function DataPreloader({
   onRetry: () => void;
   onSkip: () => void;
 }) {
+  // While the data downloads, show the same splash as "Verifying secure session" (logo with a turning ring).
+  if (!failed) {
+    return (
+      <div className="min-h-screen w-screen bg-[#0B1B33] flex flex-col items-center justify-center font-sans antialiased" role="status" aria-live="polite">
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative flex items-center justify-center">
+            <div className="w-16 h-16 rounded-2xl bg-white p-2.5 flex items-center justify-center shadow-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-full h-full object-contain" />
+            </div>
+            <div className="absolute -inset-2 rounded-[22px] border-2 border-white/10 border-t-teal-400 animate-spin motion-reduce:animate-none" />
+          </div>
+          <div className="text-center space-y-1">
+            <h3 className="font-bold text-white tracking-[0.18em] text-xs">UMA TECHNO FAB</h3>
+            <p className="text-xs font-medium text-slate-400">Preparing your workspace…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const percent = Math.round((done.length / Math.max(1, total)) * 100);
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#0B1B33] font-sans">
