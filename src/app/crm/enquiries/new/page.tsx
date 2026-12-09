@@ -43,6 +43,7 @@ function EnquiryFormContent() {
     enquiries,
     addEnquiry,
     updateEnquiry,
+    addLead,
     leads,
     customers,
     quotations,
@@ -288,8 +289,39 @@ function EnquiryFormContent() {
           remarks: writeAddress((existingEnquiry as any).remarks, address),
         });
       } else {
+        // A brand-new enquiry that did not start from an existing lead also becomes a new Lead,
+        // so it shows in the Leads list too (and the enquiry is linked to it).
+        let linkedLeadId = selectedLeadId || '';
+        if (!linkedLeadId) {
+          const lead = await addLead({
+            companyName: customerName.trim(),
+            industry: '',
+            address: address.trim(),
+            city: '',
+            state: '',
+            country: 'India',
+            pincode: '',
+            contactPerson: contactPerson.trim(),
+            designation: '',
+            mobile: contactMobile.trim(),
+            email: customerEmail.trim(),
+            productName: machineProduct.trim(),
+            machineType: machineProduct.trim(),
+            quantity: numQty,
+            requirementDescription: requirement.trim() || `Enquiry for ${machineProduct.trim()}`,
+            expectedDelivery,
+            budget: 0,
+            priority: 'medium',
+            source: 'other',
+            assignedSalesPersonId: creatorId,
+            assignedSalesPersonName: creatorName,
+            status: 'new',
+            remarks: 'Created from a new technical enquiry',
+          } as any);
+          linkedLeadId = lead?.id || '';
+        }
         addEnquiry({
-          leadId: selectedLeadId || undefined,
+          leadId: linkedLeadId || undefined,
           customerName: customerName.trim(),
           customerEmail: customerEmail.trim(),
           contactPerson: contactPerson.trim(),

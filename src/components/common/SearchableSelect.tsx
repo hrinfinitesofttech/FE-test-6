@@ -57,7 +57,7 @@ export default function SearchableSelect({ options, value, onChange, placeholder
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={placeholder} onClick={() => (open ? setOpen(false) : show())}
-        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 text-left cursor-pointer focus:outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/15">
+        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 text-left cursor-pointer focus:outline-none focus:border-crm-brand-600 focus:ring-2 focus:ring-crm-brand-600/15">
         <span className={`truncate ${selected ? '' : 'text-slate-500'}`}>{selected?.label || placeholder}</span>
         <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
       </button>
@@ -83,7 +83,7 @@ export default function SearchableSelect({ options, value, onChange, placeholder
                 )}
                 <li role="option" aria-selected={o.value === value} data-active={i === active}
                   onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)}
-                  className={`px-3.5 py-2 text-xs cursor-pointer ${i === active ? 'bg-purple-50 text-purple-900' : 'text-slate-800'} ${o.value === value ? 'font-bold' : ''}`}>
+                  className={`px-3.5 py-2 text-xs cursor-pointer ${i === active ? 'bg-crm-brand-50 text-crm-brand-900' : 'text-slate-800'} ${o.value === value ? 'font-bold' : ''}`}>
                   {o.label}
                 </li>
               </React.Fragment>

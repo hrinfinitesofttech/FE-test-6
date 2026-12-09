@@ -60,7 +60,7 @@ export function LeadsExcelImport() {
         await api.crm.leads.create({
           id: leadNo, leadNo, companyName: r.companyName, contactPerson: r.contactPerson, mobile: r.mobile, email: r.email,
           productName: r.productName, quantity: r.quantity || 1, city: r.city, state: r.state, country: 'India', industry: r.industry,
-          source: lower(r.source, ['website', 'phone', 'whatsapp', 'email', 'exhibition', 'referral', 'walk_in', 'other'], 'other'),
+          source: lower(r.source, ['website', 'phone', 'whatsapp', 'email', 'exhibition', 'referral', 'existing_customer', 'social_media', 'other'], 'other'),
           priority: lower(r.priority, ['low', 'medium', 'high', 'urgent'], 'medium'),
           gstin: r.gstin, address: r.address, remarks: r.remarks, status: 'new',
           createdDate: new Date().toISOString().split('T')[0],

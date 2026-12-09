@@ -1,5 +1,6 @@
 'use client';
 
+import SearchableSelect from '../../../../components/common/SearchableSelect';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -467,7 +468,7 @@ function FollowUpFormContent() {
                 onClick={() => setCurrentStep(1)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                   currentStep === 1
-                    ? 'bg-purple-700 text-white shadow-2xs'
+                    ? 'bg-crm-brand-700 text-white shadow-2xs'
                     : 'text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)]'
                 }`}
               >
@@ -482,7 +483,7 @@ function FollowUpFormContent() {
                 onClick={handleProceedToStep2}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                   currentStep === 2
-                    ? 'bg-purple-700 text-white shadow-2xs'
+                    ? 'bg-crm-brand-700 text-white shadow-2xs'
                     : 'text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)]'
                 }`}
               >
@@ -512,7 +513,7 @@ function FollowUpFormContent() {
               {/* Customer / Enquiry Selection */}
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     1
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -522,54 +523,29 @@ function FollowUpFormContent() {
 
                 <div>
                   <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-purple-700" />
+                    <Building2 className="w-3.5 h-3.5 text-crm-brand-700" />
                     <span>Select Customer / Lead <span className="text-rose-500">*</span></span>
                   </label>
-                  <select
-                    required
+                  <SearchableSelect
                     value={selectedRecordKey}
-                    onChange={(e) => handleRecordSelect(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600 transition"
-                  >
-                    <option value="">-- Select Customer / Lead / Inquiry --</option>
-                    {leads.length > 0 && (
-                      <optgroup label="Prospective Leads">
-                        {leads.map((l) => (
-                          <option key={`lead-${l.id}`} value={`lead:${l.id}`}>
-                            {l.leadNo ? `${l.leadNo} - ` : ''}{l.companyName} ({l.contactPerson || 'Lead'})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {enquiries.length > 0 && (
-                      <optgroup label="Technical Inquiries (RFQ)">
-                        {enquiries.map((en) => (
-                          <option key={`enq-${en.id}`} value={`enquiry:${en.id}`}>
-                            {en.enquiryNo || en.id} - {en.customerName} ({en.machineProduct})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {customers.length > 0 && (
-                      <optgroup label="Registered Customers">
-                        {customers.map((c) => (
-                          <option key={`cust-${c.id}`} value={`customer:${c.id}`}>
-                            {c.companyName} ({c.customerCode || 'CUST'}) - {c.contactPerson || 'Customer'}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
+                    onChange={(v) => handleRecordSelect(v)}
+                    placeholder="Type to search a Customer / Lead / Enquiry"
+                    options={[
+                      ...leads.map((l) => ({ value: `lead:${l.id}`, group: 'Prospective Leads', label: `${l.leadNo ? `${l.leadNo} - ` : ''}${l.companyName} (${l.contactPerson || 'Lead'})`, keywords: `${l.mobile || ''} ${l.email || ''} ${l.productName || ''}` })),
+                      ...enquiries.map((en) => ({ value: `enquiry:${en.id}`, group: 'Technical Inquiries (RFQ)', label: `${en.enquiryNo || en.id} - ${en.customerName} (${en.machineProduct})`, keywords: `${(en as any).contactMobile || ''} ${(en as any).contactPerson || ''}` })),
+                      ...customers.map((c) => ({ value: `customer:${c.id}`, group: 'Registered Customers', label: `${c.companyName} (${c.customerCode || 'CUST'}) - ${c.contactPerson || 'Customer'}`, keywords: `${c.mobile || ''} ${c.email || ''}` })),
+                    ]}
+                  />
 
                   {/* Summary Card for Selected Lead/Enquiry */}
                   {selectedEntityInfo && (
-                    <div className="mt-3 p-3.5 bg-purple-50/70 border border-purple-200 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
+                    <div className="mt-3 p-3.5 bg-crm-brand-50/70 border border-crm-brand-200 rounded-xl flex items-center justify-between flex-wrap gap-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-purple-700 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-crm-brand-700 shrink-0" />
                         <div>
-                          <strong className="text-purple-950 font-bold">{selectedEntityInfo.name}</strong>
+                          <strong className="text-crm-brand-900 font-bold">{selectedEntityInfo.name}</strong>
                           {selectedEntityInfo.contactPerson && (
-                            <span className="text-purple-800 ml-1.5 font-medium">
+                            <span className="text-crm-brand-800 ml-1.5 font-medium">
                               • Contact: {selectedEntityInfo.contactPerson}
                             </span>
                           )}
@@ -581,7 +557,7 @@ function FollowUpFormContent() {
                         </div>
                       </div>
                       {selectedEntityInfo.product && (
-                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-purple-900 border border-purple-200 shadow-2xs">
+                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-crm-brand-900 border border-crm-brand-200 shadow-2xs">
                           Item: {selectedEntityInfo.product}
                         </span>
                       )}
@@ -593,7 +569,7 @@ function FollowUpFormContent() {
               {/* Channel, Date & Time (Clock) */}
               <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     2
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -609,7 +585,7 @@ function FollowUpFormContent() {
                     <select
                       value={followUpType}
                       onChange={(e) => setFollowUpType(e.target.value as any)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600 transition"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600 transition"
                     >
                       <option value="call">Phone Call</option>
                       <option value="whatsapp">WhatsApp Message</option>
@@ -621,7 +597,7 @@ function FollowUpFormContent() {
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-purple-700" />
+                      <Calendar className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Scheduled Date <span className="text-rose-500">*</span></span>
                     </label>
                     <input
@@ -630,13 +606,13 @@ function FollowUpFormContent() {
                       min={todayStr}
                       value={scheduledDate}
                       onChange={(e) => setScheduledDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-purple-700" />
+                      <Clock className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Time (Clock) <span className="text-rose-500">*</span></span>
                     </label>
                     <input
@@ -644,7 +620,7 @@ function FollowUpFormContent() {
                       required
                       value={scheduledTime}
                       onChange={(e) => setScheduledTime(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600 cursor-pointer"
                     />
                   </div>
                 </div>
@@ -662,7 +638,7 @@ function FollowUpFormContent() {
                   <button
                     type="button"
                     onClick={handleProceedToStep2}
-                    className="px-4 py-2.5 border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 rounded-xl font-bold transition text-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    className="px-4 py-2.5 border border-crm-brand-200 bg-crm-brand-50 hover:bg-crm-brand-100 text-crm-brand-900 rounded-xl font-bold transition text-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <span>Proceed to Slide 2 (Optional)</span>
                     <ArrowRight className="w-4 h-4" />
@@ -675,7 +651,7 @@ function FollowUpFormContent() {
                       handleSaveFollowUp(true);
                     }}
                     disabled={isSubmitting}
-                    className="px-6 py-2.5 bg-purple-700 hover:bg-purple-800 disabled:opacity-50 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer"
+                    className="px-6 py-2.5 bg-crm-brand-700 hover:bg-crm-brand-800 disabled:opacity-50 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>{isSubmitting ? 'Saving...' : 'Save Follow-up'}</span>
@@ -695,15 +671,15 @@ function FollowUpFormContent() {
                 <div>
                   <span className="text-[color:var(--crm-text-secondary)]">Customer / Item: </span>
                   <strong className="text-[color:var(--crm-text-primary)]">{selectedEntityInfo?.name}</strong>
-                  {productItem && <span className="text-purple-700 ml-1.5 font-bold">({productItem})</span>}
+                  {productItem && <span className="text-crm-brand-700 ml-1.5 font-bold">({productItem})</span>}
                 </div>
                 <div className="flex items-center gap-2 font-mono text-xs">
                   <span className="text-slate-600 font-bold">{scheduledDate}</span>
-                  <span className="text-purple-700 font-bold">{scheduledTime}</span>
+                  <span className="text-crm-brand-700 font-bold">{scheduledTime}</span>
                   <button
                     type="button"
                     onClick={() => setCurrentStep(1)}
-                    className="text-[11px] text-purple-700 underline font-sans ml-1"
+                    className="text-[11px] text-crm-brand-700 underline font-sans ml-1"
                   >
                     Edit
                   </button>
@@ -713,7 +689,7 @@ function FollowUpFormContent() {
               {/* Client Status & Notes */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-800 font-bold text-[11px] flex items-center justify-center">
+                  <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                     3
                   </span>
                   <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -729,7 +705,7 @@ function FollowUpFormContent() {
                     <select
                       value={interestStatus}
                       onChange={(e) => setInterestStatus(e.target.value as any)}
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600"
                     >
                       <option value="interested">Interested</option>
                       <option value="in_discussion">In Discussion / Follow-up Needed</option>
@@ -746,7 +722,7 @@ function FollowUpFormContent() {
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Customer requirements, special conditions, discussion summary..."
-                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-purple-600 leading-relaxed"
+                      className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600 leading-relaxed"
                     />
                   </div>
                 </div>
@@ -756,7 +732,7 @@ function FollowUpFormContent() {
               <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-purple-100 text-purple-800 font-bold text-[11px] flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-full bg-crm-brand-100 text-crm-brand-800 font-bold text-[11px] flex items-center justify-center">
                       4
                     </span>
                     <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] tracking-wide">
@@ -772,7 +748,7 @@ function FollowUpFormContent() {
                         setNextFollowUpDate('');
                         setNextFollowUpTime('');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-crm-brand-50 hover:bg-crm-brand-100 text-crm-brand-800 border border-crm-brand-200 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Next Follow-up</span>
@@ -783,15 +759,15 @@ function FollowUpFormContent() {
                 {!hasScheduleNext ? (
                   <div className="p-3 bg-[color:var(--crm-bg-app)] border border-dashed border-[color:var(--crm-border-default)] rounded-xl text-xs text-[color:var(--crm-text-secondary)] flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <CalendarPlus className="w-4 h-4 text-purple-600 shrink-0" />
+                      <CalendarPlus className="w-4 h-4 text-crm-brand-600 shrink-0" />
                       <span>Next follow-up is not scheduled. Click above if you want to set an upcoming date & time.</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 bg-purple-50/50 rounded-2xl border border-purple-200 space-y-3 animate-in fade-in">
-                    <div className="flex items-center justify-between border-b border-purple-100 pb-2">
-                      <span className="text-xs font-bold text-purple-950 flex items-center gap-1.5">
-                        <Calendar className="w-4 h-4 text-purple-700" />
+                  <div className="p-4 bg-crm-brand-50/50 rounded-2xl border border-crm-brand-200 space-y-3 animate-in fade-in">
+                    <div className="flex items-center justify-between border-b border-crm-brand-100 pb-2">
+                      <span className="text-xs font-bold text-crm-brand-900 flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-crm-brand-700" />
                         Next Follow-up Due Date & Time
                       </span>
                       <button
@@ -822,7 +798,7 @@ function FollowUpFormContent() {
                                 d.setDate(d.getDate() + 2);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-purple-700 border border-purple-200 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-700 border border-crm-brand-200 rounded cursor-pointer"
                             >
                               +2D
                             </button>
@@ -833,7 +809,7 @@ function FollowUpFormContent() {
                                 d.setDate(d.getDate() + 7);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-purple-700 border border-purple-200 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-700 border border-crm-brand-200 rounded cursor-pointer"
                             >
                               +7D
                             </button>
@@ -844,7 +820,7 @@ function FollowUpFormContent() {
                                 d.setDate(d.getDate() + 15);
                                 setNextFollowUpDate(d.toISOString().split('T')[0]);
                               }}
-                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-purple-700 border border-purple-200 rounded cursor-pointer"
+                              className="px-2 py-0.5 text-[10px] font-bold bg-white text-crm-brand-700 border border-crm-brand-200 rounded cursor-pointer"
                             >
                               +15D
                             </button>
@@ -855,7 +831,7 @@ function FollowUpFormContent() {
                           required={hasScheduleNext}
                           value={nextFollowUpDate}
                           onChange={(e) => setNextFollowUpDate(e.target.value)}
-                          className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]"
+                          className="w-full px-3 py-2 bg-white border border-crm-brand-200 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)]"
                         />
                       </div>
 
@@ -867,7 +843,7 @@ function FollowUpFormContent() {
                           type="time"
                           value={nextFollowUpTime}
                           onChange={(e) => setNextFollowUpTime(e.target.value)}
-                          className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] cursor-pointer"
+                          className="w-full px-3 py-2 bg-white border border-crm-brand-200 rounded-xl text-xs font-mono text-[color:var(--crm-text-primary)] cursor-pointer"
                         />
                       </div>
                     </div>
@@ -1007,7 +983,7 @@ function FollowUpFormContent() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2.5 bg-purple-700 hover:bg-purple-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-6 py-2.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-xl font-bold transition text-xs shadow-xs active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4" />
                     <span>{isSubmitting ? 'Saving...' : 'Save & Schedule Follow-up'}</span>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useERP } from '../../../../context/ERPContext';
+import SearchableSelect from '../../../../components/common/SearchableSelect';
 import {
   ERPFormLayout,
   ERPFormSection,
@@ -410,18 +411,16 @@ function CreateCustomerMasterContent() {
             <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">
               Select Lead to Convert
             </label>
-            <select
+            <SearchableSelect
               value={selectedLeadId}
-              onChange={(e) => handleLeadSelect(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)] focus:ring-2 focus:ring-crm-brand-700/15 transition cursor-pointer"
-            >
-              <option value="">-- Choose a Sales Lead to Auto-fill (or enter manually below) --</option>
-              {leads.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.leadNo ? `${l.leadNo} - ` : ''}{l.companyName} ({l.contactPerson || 'Contact'} • {l.city || 'Gujarat'})
-                </option>
-              ))}
-            </select>
+              onChange={(v) => handleLeadSelect(v)}
+              placeholder="Type to search a Sales Lead (or enter manually below)"
+              options={leads.map((l) => ({
+                value: l.id,
+                label: `${l.leadNo ? `${l.leadNo} - ` : ''}${l.companyName} (${l.contactPerson || 'Contact'} • ${l.city || 'Gujarat'})`,
+                keywords: `${l.mobile || ''} ${l.email || ''} ${l.productName || ''}`,
+              }))}
+            />
           </div>
 
           <div className="flex items-end">
