@@ -4,6 +4,7 @@ import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
+import { CustomersExcelImport } from '../../../components/common/EntityImports';
 import { Customer } from '../../../types/crm';
 import { formatCurrency } from '../../../lib/utils';
 import { CheckCircle2, Building2 } from 'lucide-react';
@@ -165,6 +166,7 @@ function CustomerMasterListContent() {
         searchPlaceholder="Search customer code, company, city, contact or GSTIN..."
         addNewHref="/crm/customers/add"
         addNewLabel="Add Customer"
+        extraHeaderActions={<CustomersExcelImport />}
         onEdit={handleEdit}
         onDelete={handleDelete}
         isLoading={isInitialLoading}

@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
+import { SuppliersExcelImport } from '../../../components/common/EntityImports';
 import { Supplier } from '../../../types/purchase';
 import { formatDate } from '../../../lib/utils';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
@@ -199,6 +200,7 @@ export default function SupplierMasterListPage() {
         searchPlaceholder="Search vendor code, name, city, gstin..."
         addNewHref="/purchase/suppliers/add"
         addNewLabel="Add Vendor Master"
+        extraHeaderActions={<SuppliersExcelImport />}
         onEdit={handleEdit}
         onDelete={handleDelete}
         isLoading={isInitialLoading}

@@ -1894,3 +1894,24 @@ main .erp-form-card {
   border-top: 4px solid var(--acc) !important;
   background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 10%, var(--form-surface, #fff)) 0, var(--form-surface, #fff) 150px) !important;
 }
+
+/* ==========================================================================
+   PHONES (<= 767px) - nothing may push the page wider than the screen
+   ========================================================================== */
+@media screen and (max-width: 767px) {
+  /* wide tables scroll sideways inside their own box instead of widening the page */
+  main table:not([class*="print"]) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* toolbars / button rows / badge rows wrap onto the next line when there is no room */
+  main .flex:not(.flex-col):not(.flex-col-reverse):not(.flex-nowrap):not(.overflow-x-auto):not(.overflow-auto) { flex-wrap: wrap; }
+  main :is(select, input, textarea, button, a, img, svg, video, canvas) { max-width: 100%; }
+  main :is(select, input:not([type="checkbox"]):not([type="radio"]), textarea) { min-width: 0; }
+  main :is(h1, h2, h3, p, span, td, th, li, label) { overflow-wrap: anywhere; }
+  /* grid cells may shrink below their content (long words / numbers no longer stretch the column) */
+  main .grid > * { min-width: 0; }
+  main .whitespace-nowrap:not(th):not(td):not(button):not(a) { white-space: normal; }
+  main .flex > :not(svg):not(img):not(button):not(a):not(input):not(select):not(textarea) { min-width: 0; }
+  main :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea) { max-width: calc(100vw - 72px); }
+  main .flex select:not(#_) { max-width: 55vw; text-overflow: ellipsis; }
+  /* dialogs and full-page forms never wider than the screen */
+  :is(main, body) .fixed.inset-0 > :is(div, section) { max-width: 100vw; }
+}

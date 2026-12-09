@@ -11,6 +11,7 @@ import { StatusBadge } from '../workflow/StatusBadge';
 import { Lead, LeadStatus, LeadSource, PriorityLevel, Employee } from '../../types/crm';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { toast } from '../../context/ToastContext';
+import { LeadsExcelImport } from '../common/EntityImports';
 import {
   UserPlus,
   FileText,
@@ -484,6 +485,8 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
           addLabel="New lead"
           addHref="/crm/leads/new"
           actions={
+            <>
+            <LeadsExcelImport />
             <Link
               href="/crm/quotations/new"
               className="h-10 px-3 flex items-center gap-1.5 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] hover:bg-crm-brand-50 text-[13px] font-semibold"
@@ -492,6 +495,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
               <FileText className="w-4 h-4" />
               <span className="hidden 2xl:inline">New quotation</span>
             </Link>
+            </>
           }
           summary={
             <SummaryStrip

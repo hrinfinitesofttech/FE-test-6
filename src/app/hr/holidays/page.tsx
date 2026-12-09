@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { ERPCalendarView, CalendarEventItem } from '../../../components/ui/ERPCalendarView';
 import { ERPDatePicker } from '../../../components/ui/ERPDatePicker';
+import { HolidaysExcelImport } from '../../../components/common/EntityImports';
 
 const DEPARTMENT_OPTIONS = [
   'All Departments',
@@ -429,6 +430,7 @@ export default function HolidayCalendarPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+          <HolidaysExcelImport />
           <button
             onClick={handleOpenAddModal}
             className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm rounded-lg shadow-md transition"

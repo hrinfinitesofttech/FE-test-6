@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { ItemCategory } from '../../../types/store';
 import { Layers, Plus, Search, Tag, CheckCircle, X } from 'lucide-react';
+import { CategoriesExcelImport } from '../../../components/common/EntityImports';
 
 export default function ItemCategoriesPage() {
   const { itemCategories, addItemCategory } = useERP();
@@ -61,6 +62,8 @@ export default function ItemCategoriesPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+        <CategoriesExcelImport />
         <button
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-crm-brand-700 text-white text-xs font-bold shadow-lg shadow-crm-brand-700/30 hover:bg-crm-brand-600 transition"
@@ -68,6 +71,7 @@ export default function ItemCategoriesPage() {
           <Plus className="w-4 h-4" />
           Add Category
         </button>
+        </div>
       </div>
 
       {/* Filter */}
