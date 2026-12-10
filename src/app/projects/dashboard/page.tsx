@@ -73,7 +73,7 @@ export default function ProjectDashboardPage() {
 
   // Chart 1 Data: Projects by Status
   const statusChartData = [
-    { name: 'Planning', value: planningCount, color: '#8B5CF6' },
+    { name: 'Planning', value: planningCount, color: 'var(--crm-brand-500)' },
     { name: 'Design', value: designPendingCount, color: '#EC4899' },
     { name: 'Material', value: materialPendingCount, color: '#F59E0B' },
     { name: 'Purchase', value: purchasePendingCount, color: '#3B82F6' },
@@ -232,9 +232,9 @@ export default function ProjectDashboardPage() {
         <div className="bg-white p-4 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs flex flex-col justify-between hover:border-[color:var(--crm-border-strong)] transition-colors">
           <div className="flex items-center justify-between text-[color:var(--crm-text-secondary)] font-bold mb-1">
             <span>Planning</span>
-            <Layers className="w-4 h-4 text-[#8B5CF6]" />
+            <Layers className="w-4 h-4 text-[var(--crm-brand-500)]" />
           </div>
-          <div className="text-2xl font-bold font-mono text-[#8B5CF6]">{planningCount}</div>
+          <div className="text-2xl font-bold font-mono text-[var(--crm-brand-500)]">{planningCount}</div>
           <span className="text-[10px] text-[color:var(--crm-text-tertiary)] mt-1">Stage 1 & 2</span>
         </div>
 
@@ -400,7 +400,7 @@ export default function ProjectDashboardPage() {
                 <XAxis dataKey="month" stroke="#888888" fontSize={11} />
                 <YAxis stroke="#888888" fontSize={11} />
                 <Tooltip />
-                <Area type="monotone" dataKey="value" name="Order Value (₹ Lakhs)" stroke="#8B5CF6" fill="#8B5CF6" fillOpacity={0.2} />
+                <Area type="monotone" dataKey="value" name="Order Value (₹ Lakhs)" stroke="var(--crm-brand-500)" fill="var(--crm-brand-500)" fillOpacity={0.2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

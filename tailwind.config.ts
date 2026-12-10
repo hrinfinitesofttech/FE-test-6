@@ -86,13 +86,12 @@ const config: Config = {
           bg: "var(--color-danger-bg)",
           text: "var(--color-danger-text)",
         },
-        purple: {
-          DEFAULT: "var(--color-purple)",
-          bg: "var(--color-purple-bg)",
-          text: "var(--color-purple-text)",
-        },
+        // no separate purple anywhere: purple / violet / indigo follow the selected theme colour
+        purple: { ...BRAND, DEFAULT: "var(--crm-brand-700)", bg: "var(--crm-brand-50)", text: "var(--crm-brand-800)" },
+        violet: BRAND,
+        fuchsia: BRAND,
         // Legacy utility classes (bg-blue-600, text-indigo-700, bg-teal-600 …) are pinned to the brand teal
-        // so older pages stay on-brand; status colours (sky, cyan, violet, orange, pink) keep real Tailwind values.
+        // so older pages stay on-brand; status colours (sky, cyan, orange, pink) keep real Tailwind values.
         indigo: BRAND,
         blue: BRAND,
         teal: BRAND,

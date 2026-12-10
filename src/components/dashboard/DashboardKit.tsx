@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import { ArrowUpRight } from 'lucide-react';
 
-export const CHART_COLORS = ['#0F766E', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#EC4899', '#64748B'];
+export const CHART_COLORS = ['#0F766E', '#10B981', '#F59E0B', '#EF4444', 'var(--crm-brand-500)', '#06B6D4', '#EC4899', '#64748B'];
 
 export const panelCls = 'bg-white rounded-2xl border border-[color:var(--crm-border-default)] shadow-sm';
 
@@ -191,7 +191,7 @@ export function ListPanel({ title, subtitle, rows, empty = 'Nothing to show', ri
   empty?: string;
 }) {
   return (
-    <div className={`${panelCls} p-3`}>
+    <div data-shortcuts className={`${panelCls} p-3`}>
       <SectionTitle title={title} subtitle={subtitle} right={right} />
       {rows.length === 0 ? <Empty text={empty} /> : (
         <div className="divide-y divide-[color:var(--crm-border-default)]">

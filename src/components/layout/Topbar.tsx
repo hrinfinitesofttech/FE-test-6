@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ApprovalRow, useApprovals } from '../dashboard/approvals';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
@@ -85,6 +86,23 @@ export function Topbar() {
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const { items: approvals } = useApprovals();
+
+  // A tap / click anywhere outside the panel (or Esc) closes it
+  const notifRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showNotificationMenu) return;
+    const onDown = (e: Event) => {
+      if (!notifRef.current?.contains(e.target as Node)) setShowNotificationMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowNotificationMenu(false); };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showNotificationMenu]);
 
   const handleNotifClick = (notif: any) => {
     markNotificationRead(notif.id);
@@ -123,7 +141,7 @@ export function Topbar() {
         <AppearanceMenu />
 
         {/* Notifications Popover */}
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button
             onClick={() => {
               setShowNotificationMenu(!showNotificationMenu);
@@ -134,13 +152,13 @@ export function Topbar() {
             title="System Notifications"
           >
             <Bell className="w-4 h-4 text-slate-600" />
-            {unreadCount > 0 && (
+            {(unreadCount > 0 || approvals.length > 0) && (
               <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-600 rounded-full ring-2 ring-white" aria-label="Unread notifications" />
             )}
           </button>
 
           {showNotificationMenu && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#DDE1EC] overflow-hidden z-50 text-xs animate-in fade-in duration-150">
+            <div data-notification-panel className="fixed left-2 right-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[420px] bg-white rounded-2xl shadow-2xl border border-[#DDE1EC] overflow-hidden z-50 text-xs animate-in fade-in duration-150">
               {/* Header */}
               <div className="p-3.5 bg-[color:var(--crm-bg-app)] border-b border-[#DDE1EC] flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -203,8 +221,17 @@ export function Topbar() {
                 </button>
               </div>
 
+              {approvals.length > 0 && (
+                <div className="border-b border-[#DDE1EC]">
+                  <div className="px-3 py-1.5 bg-amber-50 font-bold text-amber-800">Waiting for your approval ({approvals.length})</div>
+                  <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                    {approvals.map((item) => <ApprovalRow key={item.key} item={item} />)}
+                  </div>
+                </div>
+              )}
+
               {/* Notification List */}
-              <div className="max-h-80 overflow-y-auto divide-y divide-[#DDE1EC]">
+              <div className="max-h-52 overflow-y-auto divide-y divide-[#DDE1EC]">
                 {notifications.length === 0 ? (
                   <div className="p-8 text-center text-slate-400">
                     <Bell className="w-6 h-6 mx-auto mb-2 text-slate-300" />

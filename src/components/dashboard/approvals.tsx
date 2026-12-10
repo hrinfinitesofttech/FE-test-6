@@ -1,0 +1,91 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Check, X } from 'lucide-react';
+import { api, request } from '../../lib/apiClient';
+import { toast } from '../../context/ToastContext';
+import { btnGhost, btnPrimary, errText, inputCls } from '../shared/ui';
+import { f } from '../shared/nesting';
+
+const CHANGED = 'uma-approvals-changed';
+
+/** What is waiting for the signed-in user's decision (the server decides whose list it is). */
+export function useApprovals() {
+  const [items, setItems] = useState<any[]>([]);
+  const [isApprover, setIsApprover] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const data: any = await request<any>('/approvals-inbox/', { method: 'GET' }, true);
+      setItems(data?.items || []);
+      setIsApprover(!!f(data, 'is_approver'));
+    } catch {
+      /* stays hidden if the server cannot be reached */
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 30000);
+    window.addEventListener(CHANGED, load); // a decision made in the other box refreshes this one
+    return () => { clearInterval(t); window.removeEventListener(CHANGED, load); };
+  }, [load]);
+
+  return { items, isApprover, load };
+}
+
+/** One request with Accept / Reject. The reject reason is typed in the row itself. */
+export function ApprovalRow({ item }: { item: any }) {
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+
+  const send = async (url: string, body: object, done: string) => {
+    setBusy(true);
+    try {
+      await api.post(url, body);
+      toast.success(done);
+      window.dispatchEvent(new Event(CHANGED));
+    } catch (e: any) {
+      toast.error(errText(e));
+    }
+    setBusy(false);
+  };
+
+  const reject = (e: React.FormEvent) => {
+    e.preventDefault();
+    const why = reason.trim();
+    if (!why) return;
+    send(item.reject, { reason: why, remarks: why, rejectionReason: why, rejectedReason: why, notes: why }, `Rejected: ${item.title}`);
+  };
+
+  return (
+    <div className="px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1" title={item.detail}>
+          <div className="text-xs font-semibold truncate text-[color:var(--crm-text-primary)]">{item.title}</div>
+          <div className="text-[11px] text-slate-500 truncate">
+            <span className="font-semibold text-crm-brand-700">{item.label}</span> · {item.ref}
+            {item.date ? ` · ${item.date}` : ''}{item.detail ? ` · ${item.detail}` : ''}
+          </div>
+        </div>
+        <div className="flex gap-1.5 flex-shrink-0">
+          <button type="button" className={btnPrimary} disabled={busy} onClick={() => send(item.approve, {}, `Accepted: ${item.title}`)} aria-label="Accept">
+            <Check className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Accept</span>
+          </button>
+          {item.reject && (
+            <button type="button" className={btnGhost} disabled={busy} onClick={() => setRejecting((r) => !r)} aria-label="Reject">
+              <X className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reject</span>
+            </button>
+          )}
+        </div>
+      </div>
+      {rejecting && (
+        <form onSubmit={reject} className="flex gap-1.5 mt-1.5">
+          <input autoFocus required className={`${inputCls} flex-1 min-w-0`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is it rejected?" />
+          <button type="submit" className={btnPrimary} disabled={busy}>Send</button>
+        </form>
+      )}
+    </div>
+  );
+}

@@ -346,7 +346,7 @@ export default function AccountingDashboardPage() {
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px', color: '#475467' }} />
                 <Bar dataKey="Revenue" fill="#10B981" radius={[4, 4, 0, 0]} name="Sales Revenue" />
-                <Bar dataKey="Expense" fill="#6366F1" radius={[4, 4, 0, 0]} name="Direct Expenses" />
+                <Bar dataKey="Expense" fill="var(--crm-brand-500)" radius={[4, 4, 0, 0]} name="Direct Expenses" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -482,7 +482,7 @@ export default function AccountingDashboardPage() {
                   labelStyle={{ color: '#475467', fontWeight: 700 }}
                   formatter={(value: any) => [`₹${(Number(value) / 100000).toFixed(2)} Lacs`, '']}
                 />
-                <Bar dataKey="amount" fill="#6366F1" radius={[0, 4, 4, 0]} name="Vendor Payable Amount" />
+                <Bar dataKey="amount" fill="var(--crm-brand-500)" radius={[0, 4, 4, 0]} name="Vendor Payable Amount" />
               </BarChart>
             </ResponsiveContainer>
           </div>

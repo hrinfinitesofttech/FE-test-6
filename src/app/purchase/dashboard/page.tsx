@@ -111,7 +111,7 @@ export default function PurchaseDashboardPage() {
     return acc;
   }, {});
 
-  const pieColors = ['#10B981', '#F59E0B', '#3B82F6', '#EF4444', '#8B5CF6', '#06B6D4'];
+  const pieColors = ['#10B981', '#F59E0B', '#3B82F6', '#EF4444', 'var(--crm-brand-500)', '#06B6D4'];
   const poStatusPieData = Object.keys(poStatusCounts).map(status => ({
     name: status,
     value: poStatusCounts[status],
@@ -425,7 +425,7 @@ export default function PurchaseDashboardPage() {
                   itemStyle={{ color: '#0F172A', fontWeight: 600 }}
                   labelStyle={{ color: '#475467', fontWeight: 700 }}
                 />
-                <Bar dataKey="count" fill="#6366F1" radius={[0, 8, 8, 0]} barSize={18} />
+                <Bar dataKey="count" fill="var(--crm-brand-500)" radius={[0, 8, 8, 0]} barSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>

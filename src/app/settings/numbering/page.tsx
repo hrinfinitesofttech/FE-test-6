@@ -180,7 +180,7 @@ export default function NumberingSettingsPage() {
             <button
               type="button"
               onClick={() => saveEdit(n)}
-              className="px-2.5 py-1 bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white rounded-md font-bold text-xs flex items-center gap-1 transition shadow-xs cursor-pointer"
+              className="px-2.5 py-1 bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-md font-bold text-xs flex items-center gap-1 transition shadow-xs cursor-pointer"
             >
               <Save className="w-3 h-3" /> Save
             </button>

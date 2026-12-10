@@ -2,6 +2,8 @@
 
 import { EmployeeHome } from '../components/dashboard/EmployeeHome';
 import { ApprovalsBox } from '../components/dashboard/ApprovalsBox';
+import { ExecutiveCharts } from '../components/dashboard/ExecutiveCharts';
+import { isCompanyAdmin } from '../lib/companyAdmin';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useERP } from '../context/ERPContext';
@@ -114,7 +116,8 @@ export default function DashboardPage() {
         ['production', 'projects', 'crm', 'purchase', 'store'].includes((m || '').toLowerCase())
       ));
 
-  const isSuperAdminOrAdmin = isSuperAdmin || (currentUser?.roleType === 'admin' && hasOperationsAccess);
+  const companyAdmin = isSuperAdmin || isCompanyAdmin(currentUser);
+  const isSuperAdminOrAdmin = companyAdmin;
 
   const [viewMode, setViewMode] = useState<'executive' | 'employee'>('executive');
   const [stageFilter, setStageFilter] = useState('All');
@@ -125,10 +128,10 @@ export default function DashboardPage() {
   const [currentTime, setCurrentTime] = useState<string>('');
   useEffect(() => {
     setMounted(true);
-    if (!hasOperationsAccess || currentUser?.roleType === 'employee') {
+    if (!companyAdmin && (!hasOperationsAccess || currentUser?.roleType === 'employee')) {
       setViewMode('employee');
     }
-  }, [currentUser, hasOperationsAccess]);
+  }, [currentUser, hasOperationsAccess, companyAdmin]);
 
   useEffect(() => {
     const update = () => {
@@ -535,8 +538,8 @@ export default function DashboardPage() {
     return null;
   }
 
-  // Everyone except the owners / super admin lands on their own home: their department and their HRMS
-  if (!isSuperAdmin && !(currentUser?.roleType === 'admin' && currentUser?.dataScope === 'all')) {
+  // Company admins see the factory graphs; everyone else sees their own department's graphs and HRMS
+  if (!companyAdmin) {
     return <EmployeeHome />;
   }
 
@@ -567,7 +570,7 @@ export default function DashboardPage() {
         <h1 className="sr-only">Dashboard</h1>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          {isSuperAdminOrAdmin && (
+          {isSuperAdminOrAdmin && !isCompanyAdmin(currentUser) && (
             <div className="inline-flex items-center bg-slate-200/60 p-1 rounded-lg" role="tablist" aria-label="Dashboard view">
               {([
                 ['executive', 'Factory overview', Factory],
@@ -641,7 +644,7 @@ export default function DashboardPage() {
           {/* ===== CHARTS ===== */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-2.5">
             <Panel
-              className="xl:col-span-2"
+              className="xl:col-span-3"
               title="Order inflow vs delivered"
               subtitle="Sales order value, last 6 months"
               action={
@@ -680,33 +683,11 @@ export default function DashboardPage() {
               )}
             </Panel>
 
-            <Panel title="Quick actions" subtitle="Jump straight to common work">
-              <div className="p-2 grid grid-cols-2 gap-1.5">
-                {[
-                  { href: '/crm/leads/new', label: 'New lead', icon: Zap },
-                  { href: '/crm/quotations', label: 'Quotations', icon: FileText },
-                  { href: '/crm/customer-po', label: 'Customer POs', icon: FileCheck },
-                  { href: '/projects/planning', label: 'Planning', icon: Briefcase },
-                  { href: '/purchase/requests', label: 'Purchase requests', icon: ShoppingCart },
-                  { href: '/store/material-issue', label: 'Material issue', icon: PackageCheck },
-                  { href: '/production/work-orders', label: 'Work orders', icon: Wrench },
-                  { href: '/integration/job-360', label: 'Job 360°', icon: Eye },
-                ].map((a) => (
-                  <Link
-                    key={a.href}
-                    href={a.href}
-                    prefetch={false}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-teal-300 hover:bg-teal-50/50 text-[13px] font-medium text-slate-700 transition-colors"
-                  >
-                    <a.icon className="w-4 h-4 text-teal-700 flex-shrink-0" />
-                    <span className="truncate">{a.label}</span>
-                  </Link>
-                ))}
-              </div>
-            </Panel>
           </div>
 
-          {/* ===== ATTENTION + QUICK ACTIONS ===== */}
+          <ExecutiveCharts />
+
+          {/* ===== ATTENTION ===== */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
             <Panel
               title="Needs attention"

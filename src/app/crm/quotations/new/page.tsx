@@ -1,7 +1,7 @@
 'use client';
 
 import NumberInput from '../../../../components/common/NumberInput';
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useERP } from '../../../../context/ERPContext';
@@ -189,6 +189,14 @@ function QuotationFormContent() {
   // Dynamic Terms and Conditions Lines (Image 3)
   const [termsList, setTermsList] = useState<string[]>(DEFAULT_TERMS);
 
+  /** The technical text typed on the enquiry (the form saves it as specification / requirement). */
+  const enquirySpec = (e: any) => {
+    const text = String(e?.specification || e?.requirement || '').trim();
+    return text === `Enquiry for ${e?.machineProduct || ''}`.trim() ? '' : text;
+  };
+  const enquiryFilled = useRef('');
+  const enquiryStamp = (e: any) => [e.id, e.machineProduct, e.quantity, enquirySpec(e), e.capacity, e.materialGrade].join('|');
+
   // Handle Enquiry / Lead / Customer Selection from Dropdown
   const handleRecordSelect = (val: string) => {
     if (!val) {
@@ -204,6 +212,12 @@ function QuotationFormContent() {
     if (val.startsWith('lead:')) {
       const lId = val.replace('lead:', '');
       const l = leads.find((lead) => lead.id === lId || lead.leadNo === lId);
+      // a lead that already has an enquiry is quoted from the enquiry (its machine, quantity and specification)
+      const linked = l && enquiries.find((e) => e.id === l.convertedEnquiryId || e.enquiryNo === l.convertedEnquiryId || e.leadId === l.id);
+      if (linked) {
+        handleRecordSelect(`enquiry:${linked.id}`);
+        return;
+      }
       if (l) {
         setSelectedLeadId(l.id);
         setSelectedEnquiryId(l.convertedEnquiryId || '');
@@ -243,6 +257,7 @@ function QuotationFormContent() {
       const enqId = val.replace('enquiry:', '');
       const enq = enquiries.find((e) => e.id === enqId || e.enquiryNo === enqId);
       if (enq) {
+        enquiryFilled.current = enquiryStamp(enq);
         setSelectedEnquiryId(enq.id);
         setSelectedLeadId(enq.leadId || '');
 
@@ -264,9 +279,8 @@ function QuotationFormContent() {
 
         const prodName = enq.machineProduct || 'Process Equipment';
         const lines: string[] = [];
-        if (enq.specification) {
-          lines.push(enq.specification);
-        }
+        const spec = enquirySpec(enq);
+        if (spec) lines.push(...spec.split('\n').map((x: string) => x.trim()).filter(Boolean));
         if (enq.capacity || enq.materialGrade || enq.machineType) {
           lines.push(
             [
@@ -300,7 +314,7 @@ function QuotationFormContent() {
           },
         ]);
 
-        if (enq.specification || enq.capacity || enq.materialGrade || enq.operatingConditions) {
+        if (spec || enq.capacity || enq.materialGrade || enq.operatingConditions) {
           setTechnicalSpecs(
             [
               enq.capacity ? `Capacity / Rating: ${enq.capacity}` : '',
@@ -308,7 +322,7 @@ function QuotationFormContent() {
               enq.materialGrade ? `Material of Construction (MOC): ${enq.materialGrade}` : '',
               enq.operatingConditions ? `Operating Conditions: ${enq.operatingConditions}` : '',
               enq.technicalClarifications ? `Technical Clarifications: ${enq.technicalClarifications}` : '',
-              enq.specification || '',
+              spec,
             ].filter(Boolean).join('\n')
           );
         }
@@ -335,14 +349,18 @@ function QuotationFormContent() {
     }
   };
 
-  // Sync if prefill enquiry or lead provided in URL
+  // Fill from the enquiry as soon as its data is there (it often arrives after the page has opened)
+  const leadFilled = useRef(false);
   useEffect(() => {
-    if (prefillEnqId && !selectedEnquiryId) {
-      handleRecordSelect(`enquiry:${prefillEnqId}`);
-    } else if (prefillLeadId && !selectedLeadId) {
+    const wanted = selectedEnquiryId || prefillEnqId;
+    const enq = wanted ? enquiries.find((e) => e.id === wanted || e.enquiryNo === wanted) : undefined;
+    if (enq) {
+      if (enquiryFilled.current !== enquiryStamp(enq)) handleRecordSelect(`enquiry:${enq.id}`);
+    } else if (prefillLeadId && !leadFilled.current && leads.some((l) => l.id === prefillLeadId || l.leadNo === prefillLeadId)) {
+      leadFilled.current = true;
       handleRecordSelect(`lead:${prefillLeadId}`);
     }
-  }, [prefillEnqId, prefillLeadId]);
+  }, [selectedEnquiryId, prefillEnqId, prefillLeadId, enquiries, leads]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle Line item numeric changes
   const handleItemChange = (idx: number, field: keyof QuotationItem, value: any) => {

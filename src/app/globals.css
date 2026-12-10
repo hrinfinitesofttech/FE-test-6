@@ -38,8 +38,8 @@
   --crm-status-warning-soft: #fef3c7;
   --crm-status-danger: #dc2626;
   --crm-status-danger-soft: #fee2e2;
-  --crm-status-inspection: #6d28d9;
-  --crm-status-inspection-soft: #ede9fe;
+  --crm-status-inspection: var(--crm-brand-700);
+  --crm-status-inspection-soft: var(--crm-brand-50);
 
   /* Sidebar (always deep navy — independent of light content themes) */
   --erp-sb-bg: #0b1b33;
@@ -1521,7 +1521,7 @@ main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top
   --glass: #ffffff; --glass2: #ffffff; --panel: #ffffff; --sheen: none;
   --edge: #e3e8f2; --line: #e3e8f2; --hover: #f1f4f9;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px -12px rgba(15, 23, 42, 0.14);
-  --b1: #9cc8ff; --b2: #d3b8ff; --b3: #ffc9b0; --b4: #a6ebd8;
+  --b1: #9cc8ff; --b2: var(--crm-brand-100); --b3: #ffc9b0; --b4: #a6ebd8;
   --ok: #14663a; --ok-bg: rgba(30, 160, 90, 0.16); --wait: #7a4605; --wait-bg: rgba(230, 150, 20, 0.18);
   --info: #0a4f9c; --info-bg: rgba(11, 103, 201, 0.14); --neutral: #475569; --neutral-bg: rgba(100, 116, 139, 0.14);
   --signout: #b42318;
@@ -1548,7 +1548,7 @@ html[data-glass="true"].dark {
   --sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
   --edge: rgba(255, 255, 255, 0.2); --line: rgba(255, 255, 255, 0.12); --hover: rgba(255, 255, 255, 0.08);
   --shadow: 0 12px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --b1: #27457f; --b2: #4b2f7f; --b3: #7a3f44; --b4: #1f6b63;
+  --b1: #27457f; --b2: var(--crm-brand-900); --b3: #7a3f44; --b4: #1f6b63;
 }
 
 /* accent surfaces: sticky first/last columns and headers are the same in every table */
@@ -1618,8 +1618,8 @@ html[data-glass="true"] body { background-color: transparent !important; }
 /* ==========================================================================
    STATUS — plain coloured text with a dot, no background, medium weight (whole ERP)
    ========================================================================== */
-:root { --st-ok: #0f7a3d; --st-wait: #9a5b00; --st-info: #0a5db3; --st-bad: #c0261c; --st-check: #6d28d9; --st-neutral: #475569; }
-html.dark { --st-ok: #6ee7a8; --st-wait: #fbc96b; --st-info: #93c5fd; --st-bad: #ff9a8f; --st-check: #c4b5fd; --st-neutral: #cbd5e1; }
+:root { --st-ok: #0f7a3d; --st-wait: #9a5b00; --st-info: #0a5db3; --st-bad: #c0261c; --st-check: var(--crm-brand-700); --st-neutral: #475569; }
+html.dark { --st-ok: #6ee7a8; --st-wait: #fbc96b; --st-info: #93c5fd; --st-bad: #ff9a8f; --st-check: var(--crm-brand-300); --st-neutral: #cbd5e1; }
 .erp-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; line-height: 1.4; white-space: nowrap; color: var(--st-neutral); }
 .erp-status[data-tone="ok"] { color: var(--st-ok); }
 .erp-status[data-tone="wait"] { color: var(--st-wait); }

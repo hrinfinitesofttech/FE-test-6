@@ -624,7 +624,7 @@ function GoodsReceiptContent() {
                 <button
                   type="button"
                   onClick={() => printContent('printable-grn-note', { title: selectedGrnForDetails ? `GRN_${selectedGrnForDetails.grnNumber}` : 'Material_Receipt_Note' })}
-                  className="px-3.5 py-1.5 bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Note</span>
@@ -1608,7 +1608,7 @@ function GoodsReceiptContent() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2.5 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white rounded-xl transition shadow-sm cursor-pointer flex items-center gap-2"
+                    className="px-6 py-2.5 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-xl transition shadow-sm cursor-pointer flex items-center gap-2"
                   >
                     <PackageCheck className="w-4 h-4" />
                     <span>{isSubmitting ? 'Inwarding GRN...' : 'Save & Generate Material Receipt Note'}</span>

@@ -303,7 +303,7 @@ export default function StoreDashboardPage() {
                   itemStyle={{ color: '#0F172A', fontWeight: 600 }}
                   labelStyle={{ color: '#475467', fontWeight: 700 }}
                 />
-                <Bar dataKey="valuation" fill="#6366f1" radius={[6, 6, 0, 0]} name="Stock Value (₹ Lakhs)" />
+                <Bar dataKey="valuation" fill="var(--crm-brand-500)" radius={[6, 6, 0, 0]} name="Stock Value (₹ Lakhs)" />
               </BarChart>
             </ResponsiveContainer>
           </div>

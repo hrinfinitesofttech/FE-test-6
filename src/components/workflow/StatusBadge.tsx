@@ -37,8 +37,8 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       case 'qc':
         return {
           label: 'QUALITY INSPECTION',
-          bg: 'bg-[#F3E8FF] text-[#7E22CE] border-[#E9D5FF]',
-          dot: 'bg-[#9333EA]',
+          bg: 'bg-[var(--crm-brand-50)] text-[var(--crm-brand-700)] border-[var(--crm-brand-100)]',
+          dot: 'bg-[var(--crm-brand-700)]',
         };
       case 'design':
       case 'material_planning':

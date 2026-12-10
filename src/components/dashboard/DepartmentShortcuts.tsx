@@ -19,7 +19,6 @@ export function DepartmentShortcuts({ moduleId, bare = false }: { moduleId: stri
 
   return (
     <div className={bare ? '' : 'pb-2.5'}>
-      <ShortcutGrid title={`${mod.name} — quick shortcuts`} items={pages.map((p) => ({ label: p.label, href: p.href }))} />
     </div>
   );
 }

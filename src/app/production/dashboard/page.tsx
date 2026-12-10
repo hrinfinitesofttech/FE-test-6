@@ -477,7 +477,7 @@ export default function ProductionDashboardPage() {
                     </span>
                   )}
                 />
-                <Bar dataKey="Capacity" fill="#4F46E5" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="Capacity" fill="var(--crm-brand-700)" radius={[6, 6, 0, 0]} maxBarSize={32} />
                 <Bar dataKey="Available" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>

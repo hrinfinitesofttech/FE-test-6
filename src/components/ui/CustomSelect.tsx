@@ -147,7 +147,7 @@ export function CustomSelect({
 
   // Auto-focus search input on open
   useEffect(() => {
-    if (isOpen && (searchable || options.length > 6) && searchInputRef.current) {
+    if (isOpen && (searchable || options.length > 0) && searchInputRef.current) {
       setTimeout(() => {
         searchInputRef.current?.focus();
       }, 50);
@@ -290,7 +290,7 @@ export function CustomSelect({
           )}
         >
           {/* Search Box inside dropdown if > 6 options or explicitly searchable */}
-          {(searchable || options.length > 6) && (
+          {(searchable || options.length > 0) && (
             <div className="p-2 border-b border-[#F1F5F9] bg-[#F8FAFC]">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />

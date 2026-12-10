@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import { useERP } from '../../context/ERPContext';
-import { DepartmentShortcuts } from '../../components/dashboard/DepartmentShortcuts';
 import { formatCurrency } from '../../lib/utils';
 import {
   Users,
@@ -76,7 +75,6 @@ export default function CRMDashboardPage() {
 
   return (
     <div className="space-y-4 md:space-y-5 text-xs pb-10">
-      <DepartmentShortcuts moduleId="crm" bare />
       <h1 className="sr-only">CRM &amp; Sales Dashboard</h1>
 
       {/* KPI Summary Cards Grid */}

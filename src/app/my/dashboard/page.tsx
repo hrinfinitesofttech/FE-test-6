@@ -6,7 +6,7 @@ import { AlertTriangle, CalendarCheck, CheckSquare, Clock, Fingerprint, ListChec
 import { api } from '@/lib/apiClient';
 import { Clock as ClockIcon, FileCheck2, CalendarDays, Banknote } from 'lucide-react';
 import {
-  BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, ShortcutGrid, StatusPill, titleCase,
+  BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, StatusPill, titleCase,
 } from '@/components/dashboard/DashboardKit';
 
 const num = (v: any) => {
@@ -119,20 +119,7 @@ export default function MyHrmsDashboardPage() {
           }))} />
       </div>
 
-      <ShortcutGrid title="HRMS shortcuts" items={[
-        { label: 'My Attendance', href: '/my/attendance', icon: ClockIcon },
-        { label: 'Leave Management', href: '/my/leaves', icon: FileCheck2 },
-        { label: 'Missed Punch', href: '/my/missed-punch', icon: Fingerprint },
-        { label: 'Overtime', href: '/my/overtime', icon: Timer },
-        { label: 'Holiday Calendar', href: '/my/holidays', icon: CalendarDays },
-        { label: 'Salary Slips', href: '/my/payslips', icon: Banknote },
-      ]} />
 
-      {(data.moduleShortcuts || []).length > 0 && (
-        <ShortcutGrid title="My department & modules" items={(data.moduleShortcuts as any[]).map((m) => ({
-          label: m.label, href: m.href, icon: CheckSquare,
-        }))} />
-      )}
     </div>
   );
 }

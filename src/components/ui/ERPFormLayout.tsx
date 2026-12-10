@@ -264,7 +264,7 @@ export function ERPSubTableCard({
           <button
             type="button"
             onClick={onAdd}
-            className="text-xs font-bold text-[color:var(--crm-brand-600)] hover:text-[#6D28D9] flex items-center gap-1 cursor-pointer transition"
+            className="text-xs font-bold text-[color:var(--crm-brand-600)] hover:text-[var(--crm-brand-700)] flex items-center gap-1 cursor-pointer transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{String(addLabel).replace(/^\s*\+\s*/, '')}</span>

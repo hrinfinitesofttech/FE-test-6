@@ -556,7 +556,7 @@ export default function PurchaseRequisitionPage() {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white transition shadow-xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white transition shadow-xs cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Create Requisition</span>
@@ -782,7 +782,7 @@ export default function PurchaseRequisitionPage() {
                   <button
                     type="button"
                     onClick={handleAddItemRow}
-                    className="flex items-center gap-1 text-[11px] font-bold text-[color:var(--crm-brand-600)] hover:text-[#6D28D9] cursor-pointer"
+                    className="flex items-center gap-1 text-[11px] font-bold text-[color:var(--crm-brand-600)] hover:text-[var(--crm-brand-700)] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add Material Item
                   </button>
@@ -849,7 +849,7 @@ export default function PurchaseRequisitionPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white rounded-lg transition shadow-xs cursor-pointer"
+                  className="px-5 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-lg transition shadow-xs cursor-pointer"
                 >
                   Submit Requisition
                 </button>

@@ -389,7 +389,7 @@ export default function AssetMasterPage() {
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg bg-[color:var(--crm-brand-600)] hover:bg-[#6D28D9] text-white font-semibold cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-lg bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white font-semibold cursor-pointer">
                   Save Asset
                 </button>
               </div>

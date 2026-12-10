@@ -5,7 +5,7 @@ import { AlertTriangle, CheckCircle2, Clock, Layers, Palette, PencilRuler, Rocke
 import { useERP } from '../../context/ERPContext';
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin } from '../../lib/pageRegistry';
 import {
-  BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, ShortcutGrid, StatusPill, count, titleCase,
+  BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, StatusPill, count, titleCase,
 } from '../../components/dashboard/DashboardKit';
 
 const OPEN_STATUSES = ['pending', 'assigned', 'in_progress', 'review', 'revision_required', 'bom_pending', 'on_hold'];
@@ -110,7 +110,6 @@ export default function DesignerDashboardPage() {
           }))} />
       </div>
 
-      <ShortcutGrid items={shortcuts} />
     </div>
   );
 }
