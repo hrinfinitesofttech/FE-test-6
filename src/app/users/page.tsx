@@ -39,6 +39,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { isErpUser } from '../../lib/companyAdmin';
 import { EmployeeFormModal } from '../../components/employees/EmployeeFormModal';
 import { EmployeeProfileModal } from '../../components/employees/EmployeeProfileModal';
 import { ERPListPageLayout } from '../../components/ui/ERPListPageLayout';
@@ -57,7 +58,8 @@ export default function UsersPage() {
     refreshEmployees,
   } = useERP();
 
-  const safeEmployees = useMemo(() => (Array.isArray(rawEmployees) ? rawEmployees.filter(Boolean) : []), [rawEmployees]);
+  // Only people who use the ERP: company admins and employees with ERP login
+  const safeEmployees = useMemo(() => (Array.isArray(rawEmployees) ? rawEmployees.filter((e) => e && isErpUser(e)) : []), [rawEmployees]);
   const safeDepartments = useMemo(() => (Array.isArray(rawDepartments) ? rawDepartments.filter(Boolean) : []), [rawDepartments]);
   const safeRoles = useMemo(() => (Array.isArray(rawRoles) ? rawRoles.filter(Boolean) : []), [rawRoles]);
 

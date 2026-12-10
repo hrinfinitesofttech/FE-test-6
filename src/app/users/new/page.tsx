@@ -100,6 +100,7 @@ export default function NewUserPage() {
     const mgr = employees.find((emp) => emp.id === formData.reportingManagerId);
 
     addEmployee({
+      erpLogin: true,
       ...formData,
       mobile: formData.mobile.replace(/\D/g, '').slice(0, 10),
       email: formData.email.trim(),

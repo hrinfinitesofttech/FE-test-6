@@ -1,5 +1,6 @@
 'use client';
 
+import { isCompanyAdmin } from '@/lib/companyAdmin';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -412,7 +413,7 @@ function EmployeeMasterContent() {
   const deduplicatedEmployees = React.useMemo(() => {
     const map = new Map<string, Employee>();
     for (const emp of availableEmployees) {
-      if (!emp) continue;
+      if (!emp || isCompanyAdmin(emp)) continue; // admins are not staff
       const key = (emp.id && emp.id.trim() && emp.id.trim() !== '-') ? emp.id.trim() : (emp.username || emp.email || emp.name || 'emp');
       if (!map.has(key)) {
         map.set(key, emp);

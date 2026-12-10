@@ -106,6 +106,7 @@ export function EmployeeFormModal({
     username: '',
     password: 'password123',
     forcePasswordChange: false,
+    erpLogin: true,
     dataScope: 'own' as 'own' | 'assigned' | 'department' | 'all',
     assignedModules: [] as string[],
     canAssignTasks: false,
@@ -176,6 +177,7 @@ export function EmployeeFormModal({
           username: employeeToEdit.username || '',
           password: '',
           forcePasswordChange: Boolean(employeeToEdit.forcePasswordChange),
+          erpLogin: Boolean((employeeToEdit as any).erpLogin),
           dataScope: (employeeToEdit.dataScope as any) || 'own',
           assignedModules: employeeToEdit.assignedModules || [],
           canAssignTasks: Boolean(employeeToEdit.canAssignTasks),
@@ -245,6 +247,7 @@ export function EmployeeFormModal({
           username: '',
           password: 'password123',
           forcePasswordChange: true,
+          erpLogin: true,
           dataScope: 'own',
           assignedModules: [],
           canAssignTasks: false,
@@ -759,6 +762,18 @@ export function EmployeeFormModal({
           {/* SECTION 3: LOGIN & AUTHENTICATION */}
           {activeTab === 'login' && (
             <div className="space-y-4">
+              <label className="flex items-start gap-2 text-xs font-semibold text-stone-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={formData.erpLogin}
+                  onChange={(e) => setFormData({ ...formData, erpLogin: e.target.checked })}
+                />
+                <span>
+                  ERP login user
+                  <span className="block font-normal text-stone-500">Shown on the Users &amp; Employees page.</span>
+                </span>
+              </label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-stone-700 mb-1">

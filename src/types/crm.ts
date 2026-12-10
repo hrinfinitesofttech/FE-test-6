@@ -74,6 +74,7 @@ export interface NumberingSetting {
 }
 
 export interface Employee {
+  erpLogin?: boolean; // listed on Users & Employees
   id: string; // e.g. EMP-001
   firstName: string;
   lastName: string;
