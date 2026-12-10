@@ -1,0 +1,48 @@
+'use client';
+
+import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import type { ActionId } from './pageRegistry';
+
+const CREATE_TEXT = /^\+?\s*(add|new|create|record|log|upload|generate)\b/i;
+const EDIT_ICON = '.lucide-pencil, .lucide-pen, .lucide-pen-line, .lucide-square-pen';
+const DELETE_ICON = '.lucide-trash, .lucide-trash-2';
+
+/**
+ * Many screens draw their own buttons. Hide the ones the signed-in user may not use on the open page
+ * (Users & Employees → Access), so what is shown matches what can be saved.
+ */
+export function useHideDenied(perms: Record<ActionId, boolean>) {
+  const pathname = usePathname();
+  const noCreate = !perms.create && !perms.edit;
+  const noEdit = !perms.edit;
+  const noDelete = !perms.delete;
+
+  useEffect(() => {
+    const denied = (el: HTMLElement) => {
+      const text = (el.innerText || el.textContent || '').trim();
+      const name = text || el.getAttribute('title') || el.getAttribute('aria-label') || '';
+      // a filter chip such as "CREATE" is not an action
+      if (noCreate && CREATE_TEXT.test(name) && !/^[A-Z]+$/.test(name)) return true;
+      if (noEdit && /^edit\b/i.test(name)) return true;
+      if (noDelete && /^delete\b/i.test(name)) return true;
+      // icon only buttons of a table row
+      if (text || !el.closest('tbody') || el.closest('form')) return false;
+      return (noEdit && !!el.querySelector(EDIT_ICON)) || (noDelete && !!el.querySelector(DELETE_ICON));
+    };
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      // <main> can appear after this effect first runs (login still loading), so look it up each time
+      document.querySelectorAll<HTMLElement>('main button, main a').forEach((el) => {
+        if (denied(el)) el.setAttribute('data-pa-hide', '');
+        else el.removeAttribute('data-pa-hide');
+      });
+    };
+    apply();
+    if (!noCreate && !noEdit && !noDelete) return;
+    const observer = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(apply); });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+  }, [pathname, noCreate, noEdit, noDelete]);
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
+import { useHideDenied } from '@/lib/useHideDenied';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
@@ -180,6 +182,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { currentUser, isAuthenticated, isAuthReady, sidebarMobileOpen, setSidebarMobileOpen, isRouteDataLoading, sidebarCollapsed, setSidebarCollapsed, dataPreload, retryDataPreload, skipDataPreload } = useERP();
+  const perms = usePagePerms();
+  useHideDenied(perms);
   const { saveSidebarCollapsed } = useGlassTheme();
   const [sidebarRestored, setSidebarRestored] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
@@ -297,6 +301,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           ref={mainRef}
           className="glass-flat glass-content flex-1 min-w-0 min-h-0 overflow-y-auto p-2.5 md:px-3.5 md:py-3 scrollbar-thin"
+          data-no-edit={perms.edit ? undefined : ''}
+          data-no-delete={perms.delete ? undefined : ''}
         >
           <div className="erp-crumbrow pb-2">
             <Breadcrumbs />

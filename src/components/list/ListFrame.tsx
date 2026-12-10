@@ -1,5 +1,6 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -95,6 +96,17 @@ export function ListFrame<T extends Record<string, any>>({
   split,
 }: ListFrameProps<T>) {
   const [view, setView] = useListView();
+  const perms = usePagePerms();
+
+  // A dashboard shortcut (`?new=1`) opens the add form straight away
+  useEffect(() => {
+    if (!onAdd || !perms.create) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('new') !== '1') return;
+    url.searchParams.delete('new');
+    window.history.replaceState(window.history.state, '', url.toString());
+    onAdd();
+  }, [onAdd, perms.create]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
@@ -356,10 +368,12 @@ export function ListFrame<T extends Record<string, any>>({
         <button type="button" className={toolBtn()} onClick={resetAll} disabled={!search && !sort} title="Clear search and sorting" aria-label="Clear search and sorting">
           <FilterX className={cn('w-4 h-4', !search && !sort && 'opacity-40')} />
         </button>
-        <button type="button" className={toolBtn()} onClick={exportCsv} title="Download CSV" aria-label="Download CSV">
-          <Download className="w-4 h-4" />
-        </button>
-        {printable && (
+        {perms.export && (
+          <button type="button" className={toolBtn()} onClick={exportCsv} title="Download CSV" aria-label="Download CSV">
+            <Download className="w-4 h-4" />
+          </button>
+        )}
+        {printable && perms.print && (
           <button
             type="button"
             className={toolBtn()}
@@ -371,7 +385,7 @@ export function ListFrame<T extends Record<string, any>>({
           </button>
         )}
         {extra}
-        {addHref ? (
+        {!perms.create ? null : addHref ? (
           <Link href={addHref} className={addCls} title={label} aria-label={label}>
             <Plus className="w-5 h-5" />
           </Link>
@@ -395,8 +409,8 @@ export function ListFrame<T extends Record<string, any>>({
             getKey={(r, i) => getKey(r, start + i)}
             isLoading={isLoading}
             emptyHint={search ? 'Nothing matches your search.' : 'Nothing here yet.'}
-            onEdit={split.onEdit}
-            onDelete={split.onDelete}
+            onEdit={perms.edit ? split.onEdit : undefined}
+            onDelete={perms.delete ? split.onDelete : undefined}
             onView={split.onView}
             onRowClick={split.onRowClick}
             page={{ current, total: totalPages, start, end, totalRecords: total, set: setPage }}

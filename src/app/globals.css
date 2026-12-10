@@ -1915,3 +1915,12 @@ main .erp-form-card {
   /* dialogs and full-page forms never wider than the screen */
   :is(main, body) .fixed.inset-0 > :is(div, section) { max-width: 100vw; }
 }
+
+/* Users & Employees → Access: row buttons a user may not use on the open page (see AppShell) */
+html body main [data-pa-hide][data-pa-hide][data-pa-hide][data-pa-hide][data-pa-hide] {
+  display: none !important;
+}
+main[data-no-edit] :is(button, a):is([title^="Edit" i], [aria-label^="Edit" i]),
+main[data-no-delete] :is(button, a):is([title^="Delete" i], [aria-label^="Delete" i]) {
+  display: none !important;
+}

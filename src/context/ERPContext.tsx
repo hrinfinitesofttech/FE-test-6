@@ -5794,11 +5794,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
 
-    // 2. Export check
-    if (action === 'export' && currentUser.canExportData === false) {
-      return false;
-    }
-
     // 2b. Page-level access (Users & Employees → Access tab). Strict allow-list per page & action.
     {
       const pageGrants = getPageGrants(currentUser);
@@ -5810,6 +5805,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         const m = getModule(mod);
         return !!m && m.pages.some((p) => Array.isArray(pageGrants[p.key]) && pageGrants[p.key].includes(action));
       }
+    }
+
+    // Export flag of the old module-level access (page-level access above decides by itself)
+    if (action === 'export' && currentUser.canExportData === false) {
+      return false;
     }
 
     // 3. Explicit restrictions check (overrides all grants)
@@ -8536,7 +8536,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteProjectTask = (id: string) => {
-    if (!can('project', 'tasks', 'delete')) {
+    if (!can('projects', 'tasks', 'delete')) {
       throw new Error('Unauthorized: You do not have project.delete permission');
     }
     setProjectTasks((prev) => {
@@ -9936,7 +9936,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProjectCost = (id: string, costUpdates: Partial<ProjectCostItem>) => {
-    if (!can('project', 'cost', 'edit') && !currentUser.roleName?.toLowerCase().includes('admin')) {
+    if (!can('projects', 'cost', 'edit') && !currentUser.roleName?.toLowerCase().includes('admin')) {
       throw new Error('Unauthorized: You do not have permission to modify financial project cost data.');
     }
     setProjectCosts((prev) =>

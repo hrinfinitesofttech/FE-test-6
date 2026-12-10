@@ -833,6 +833,7 @@ function MaterialIssueContent() {
                     onChange={(e) => handleBomChange(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-500 font-mono font-medium"
                   >
+                    <option value="">-- Select --</option>
                     {availableJobBoms.map((b) => {
                       const bCode = b.bomNumber || (b as any).bom_number || b.id;
                       const bRev = b.activeRevision || b.revision ? ` (${b.activeRevision || b.revision})` : '';

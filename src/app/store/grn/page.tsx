@@ -108,37 +108,37 @@ function GoodsReceiptContent() {
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id || '');
   const [authorized, setAuthorized] = useState<'Yes' | 'No'>('Yes');
   const [inspectionRequired, setInspectionRequired] = useState<'Yes' | 'No'>('Yes');
-  const [preparedBy, setPreparedBy] = useState('EDP / PREPARED BY');
-  const [storeManager, setStoreManager] = useState('STORE MANAGER');
-  const [inspectedBy, setInspectedBy] = useState('INSPECTED BY');
-  const [hod, setHod] = useState('H.O.D.');
-  const [accountManager, setAccountManager] = useState('ACCOUNT MANAGER');
+  const [preparedBy, setPreparedBy] = useState('');
+  const [storeManager, setStoreManager] = useState('');
+  const [inspectedBy, setInspectedBy] = useState('');
+  const [hod, setHod] = useState('');
+  const [accountManager, setAccountManager] = useState('');
   const [remarks, setRemarks] = useState('');
 
   // Form State - Line Items (15 Columns matching image)
   const [inwardItems, setInwardItems] = useState<InwardItemRow[]>([
     {
       id: 'ITM-1',
-      poNumber: '0050/17-18',
-      poDate: '2026-03-16',
-      indentNumber: 'MMPR/0017/17-18',
-      indentDate: '2026-03-16',
-      itemCode: '0501040165',
-      itemName: 'BEARING 2025',
-      description: 'BEARING 2025',
-      makeBrand: 'AIRMAX',
-      heatSerialNo: '1236,1234,1235,1237,1238',
+      poNumber: '',
+      poDate: '',
+      indentNumber: '',
+      indentDate: '',
+      itemCode: '',
+      itemName: '',
+      description: '',
+      makeBrand: '',
+      heatSerialNo: '',
       dept: 'MEC',
       uom: 'KG',
-      challanQuantity: 5,
-      receivedQuantity: 5,
+      challanQuantity: 0,
+      receivedQuantity: 0,
       shortQuantity: 0,
       excessQuantity: 0,
-      rejectedQuantity: 1,
-      acceptedQuantity: 4,
-      rate: 1900,
+      rejectedQuantity: 0,
+      acceptedQuantity: 0,
+      rate: 0,
       discount: 0,
-      totalValue: 7600,
+      totalValue: 0,
     },
   ]);
 
@@ -679,10 +679,10 @@ function GoodsReceiptContent() {
                   <div className="pt-1">
                     <span className="font-bold block">From,</span>
                     <div className="font-bold pl-2 text-slate-950">
-                      {selectedGrnForDetails.supplierName || 'ABC Industries'}
+                      {selectedGrnForDetails.supplierName || '—'}
                     </div>
                     <div className="pl-2 text-[10px] text-slate-700 whitespace-pre-line">
-                      {selectedGrnForDetails.supplierAddress || 'Kurla, MUMBAI, MAHARASHTRA, INDIA'}
+                      {selectedGrnForDetails.supplierAddress || '—'}
                     </div>
                   </div>
                 </div>
@@ -695,7 +695,7 @@ function GoodsReceiptContent() {
                   </div>
                   <div className="flex justify-between">
                     <span className="font-bold w-28">G.E. NO.</span>
-                    <span className="font-mono">: {selectedGrnForDetails.gateEntryNumber || `0040/17-18/Process-[${selectedGrnForDetails.grnDate}]`}</span>
+                    <span className="font-mono">: {selectedGrnForDetails.gateEntryNumber || '—'}</span>
                   </div>
                   <div className="grid grid-cols-2">
                     <div className="flex">
@@ -710,7 +710,7 @@ function GoodsReceiptContent() {
                   <div className="grid grid-cols-2">
                     <div className="flex">
                       <span className="font-bold w-20">CHALLAN NO.</span>
-                      <span>: {selectedGrnForDetails.deliveryChallanNumber || '65652'}</span>
+                      <span>: {selectedGrnForDetails.deliveryChallanNumber || '—'}</span>
                     </div>
                     <div className="flex justify-end">
                       <span className="font-bold">DATE :</span>
@@ -723,11 +723,11 @@ function GoodsReceiptContent() {
                   </div>
                   <div className="flex">
                     <span className="font-bold w-28">TRANSPORTER</span>
-                    <span>: {selectedGrnForDetails.transporterName || 'A.R.C.'}</span>
+                    <span>: {selectedGrnForDetails.transporterName || '—'}</span>
                   </div>
                   <div className="flex">
                     <span className="font-bold w-28">VEHICLE NO.</span>
-                    <span>: {selectedGrnForDetails.vehicleNumber || 'MH 12 HY 8907'}</span>
+                    <span>: {selectedGrnForDetails.vehicleNumber || '—'}</span>
                   </div>
                 </div>
               </div>
@@ -757,9 +757,9 @@ function GoodsReceiptContent() {
                   <tbody className="divide-y divide-slate-300">
                     {selectedGrnForDetails.items && selectedGrnForDetails.items.length > 0 ? (
                       selectedGrnForDetails.items.map((itm: any, idx: number) => {
-                        const poStr = itm.poNumber || selectedGrnForDetails.poNumber || '0050/17-18';
+                        const poStr = itm.poNumber || selectedGrnForDetails.poNumber || '—';
                         const poDt = itm.poDate ? formatDate(itm.poDate) : formatDate(selectedGrnForDetails.poDate || selectedGrnForDetails.grnDate);
-                        const indentStr = itm.indentNumber || selectedGrnForDetails.indentNumber || 'MMPR/0017/17-18';
+                        const indentStr = itm.indentNumber || selectedGrnForDetails.indentNumber || '—';
                         const indentDt = itm.indentDate ? formatDate(itm.indentDate) : formatDate(selectedGrnForDetails.indentDate || selectedGrnForDetails.grnDate);
 
                         const chQty = Number(itm.challanQuantity ?? itm.poQuantity ?? 5);
@@ -781,7 +781,7 @@ function GoodsReceiptContent() {
                             </td>
                             <td className="p-1 font-mono font-semibold">{itm.itemCode || '-'}</td>
                             <td className="p-1 leading-tight">
-                              <div className="font-bold text-slate-900">{itm.itemName || itm.description || 'BEARING 2025'}</div>
+                              <div className="font-bold text-slate-900">{itm.itemName || itm.description || '—'}</div>
                               {itm.makeBrand && <div className="text-slate-600">Make : {itm.makeBrand}</div>}
                               {itm.heatSerialNo && <div className="text-slate-600 font-mono text-[9px]">{itm.heatSerialNo}</div>}
                             </td>
@@ -800,30 +800,7 @@ function GoodsReceiptContent() {
                         );
                       })
                     ) : (
-                      <tr className="divide-x divide-slate-900 align-top">
-                        <td className="p-1 text-center font-bold">1</td>
-                        <td className="p-1 leading-tight font-mono text-[9px]">
-                          <div>0050/17-18 Dt. 16/03/2018</div>
-                          <div>MMPR/0017/17-18 Dt. 16/03/2018</div>
-                        </td>
-                        <td className="p-1 font-mono font-semibold">0501040165</td>
-                        <td className="p-1 leading-tight">
-                          <div className="font-bold">BEARING 2025</div>
-                          <div>Make : AIRMAX</div>
-                          <div className="font-mono text-[9px]">1236,1234,1235,1237,1238</div>
-                        </td>
-                        <td className="p-1 text-center">MEC</td>
-                        <td className="p-1 text-center">KG</td>
-                        <td className="p-1 text-right font-mono">5.000</td>
-                        <td className="p-1 text-right font-mono">5.000</td>
-                        <td className="p-1 text-right font-mono">0.000</td>
-                        <td className="p-1 text-right font-mono">0.000</td>
-                        <td className="p-1 text-right font-mono">1.000</td>
-                        <td className="p-1 text-right font-mono font-bold">4.000</td>
-                        <td className="p-1 text-right font-mono">1900.00</td>
-                        <td className="p-1 text-right font-mono">0.00</td>
-                        <td className="p-1 text-right font-mono font-bold">7600.00</td>
-                      </tr>
+                      <tr><td colSpan={15} className="p-2 text-center text-slate-500">No material lines</td></tr>
                     )}
 
                     {/* Minimum space rows for clean printed look */}

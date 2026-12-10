@@ -329,6 +329,7 @@ export default function CreditNotesPage() {
                     onChange={(e) => handleInvoiceChange(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono font-semibold"
                   >
+                    <option value="">-- Select --</option>
                     {customerInvoices.map((inv) => (
                       <option key={inv.id} value={inv.invoiceNumber}>
                         {inv.invoiceNumber} — Total: ₹{Number(inv.grandTotal || 0).toLocaleString('en-IN')} (Dated: {inv.invoiceDate})

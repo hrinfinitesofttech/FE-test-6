@@ -503,6 +503,7 @@ function SupplierPaymentsContent() {
                   onChange={(e) => handleInvoiceChange(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-mono focus:ring-2 focus:ring-rose-500"
                 >
+                  <option value="">-- Select --</option>
                   <option value="Direct Payment">Direct Payment (Advance / Non-Bill)</option>
                   {pendingInvoicesForSupplier.map((inv) => {
                     const grandTotal = Number(inv.grandTotal ?? (inv as any).grand_total ?? 0);
@@ -544,6 +545,7 @@ function SupplierPaymentsContent() {
                     onChange={(e) => setBankAccountId(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-semibold focus:ring-2 focus:ring-rose-500"
                   >
+                    <option value="">-- Select --</option>
                     {activeBankAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.bankName} (Bal: ₹{Number(b.currentBalance || 0).toLocaleString('en-IN')})

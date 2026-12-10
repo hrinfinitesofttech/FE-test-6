@@ -543,6 +543,7 @@ function CustomerReceiptsContent() {
                   onChange={(e) => handleCustomerChange(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-bold text-sm"
                 >
+                  <option value="">-- Select --</option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.companyName || (c as any).name} • GST: {c.gstin || 'Unregistered'}
@@ -566,6 +567,7 @@ function CustomerReceiptsContent() {
                   onChange={(e) => handleInvoiceChange(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2.5 text-[color:var(--crm-text-primary)] font-mono font-bold"
                 >
+                  <option value="">-- Select --</option>
                   <option value="DIRECT_ADVANCE">-- Direct Advance Payment / On Account (No Invoice) --</option>
                   {customerInvoices.map((inv) => {
                     const total = Number(inv.grandTotal ?? (inv as any).grand_total ?? 0);
@@ -641,6 +643,7 @@ function CustomerReceiptsContent() {
                     onChange={(e) => setBankAccountId(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-semibold"
                   >
+                    <option value="">-- Select --</option>
                     {activeBankAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.bankName} - A/C {b.accountNumber ? b.accountNumber.slice(-4) : 'Current'}

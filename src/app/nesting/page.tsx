@@ -1,5 +1,6 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Package, Plus, RefreshCw, Scissors, Undo2, X } from 'lucide-react';
@@ -21,6 +22,14 @@ export default function NestingWorkPage() {
   const [problem, setProblem] = useState('');
   const [tab, setTab] = useState('open');
   const [dialog, setDialog] = useState<{ kind: 'new' | 'take' | 'done' | 'return' | 'reject'; work?: any; use?: any } | null>(null);
+
+  const perms = usePagePerms();
+  useEffect(() => {
+    if (perms.create && new URLSearchParams(window.location.search).get('new') === '1') {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+      setDialog({ kind: 'new' });
+    }
+  }, [perms.create]);
 
   const load = useCallback(async () => {
     try {
@@ -51,7 +60,7 @@ export default function NestingWorkPage() {
         <div className="flex flex-wrap gap-2">
           <button className={btnGhost} onClick={load}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
           <Link className={btnGhost} href="/nesting/store"><Package className="w-3.5 h-3.5" /> Sheet Store</Link>
-          <button className={btnPrimary} onClick={() => setDialog({ kind: 'new' })}><Plus className="w-3.5 h-3.5" /> New Work</button>
+          {perms.create && <button className={btnPrimary} onClick={() => setDialog({ kind: 'new' })}><Plus className="w-3.5 h-3.5" /> New Work</button>}
         </div>
       </div>
 

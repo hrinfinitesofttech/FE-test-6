@@ -543,6 +543,7 @@ function EWayBillPageContent() {
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold focus:ring-2 focus:ring-sky-500"
                       required
                     >
+                      <option value="">-- Select --</option>
                       {eligibleInvoices.map((inv) => (
                         <option key={inv.id} value={inv.invoiceNumber || inv.id}>
                           {inv.invoiceNumber || inv.id} — {inv.customerName} (₹{Number(inv.grandTotal || 0).toLocaleString('en-IN')})

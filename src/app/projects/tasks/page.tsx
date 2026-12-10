@@ -1,5 +1,6 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -83,6 +84,7 @@ export default function TaskManagementPage() {
     updateMasterTask,
     deleteMasterTask,
   } = useERP();
+  const perms = usePagePerms();
 
   // Filters & Search
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('all');
@@ -515,7 +517,7 @@ export default function TaskManagementPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 ml-auto">
-              {selectedDeptFilter !== 'all' && (
+              {perms.create && selectedDeptFilter !== 'all' && (
                 <button
                   onClick={() => handleOpenMultiModal(selectedDeptFilter)}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-crm-brand-700 hover:text-crm-brand-800"
@@ -524,13 +526,13 @@ export default function TaskManagementPage() {
                   <span>Add more tasks to {selectedDeptFilter}</span>
                 </button>
               )}
-              <button
+              {perms.create && <button
                 onClick={() => handleOpenMultiModal()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-crm-brand-700 hover:bg-crm-brand-800 rounded-lg shadow-sm transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Department Tasks (Multi-Line)</span>
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -541,13 +543,13 @@ export default function TaskManagementPage() {
               <p className="text-xs text-[color:var(--crm-text-secondary)] max-w-sm mx-auto">
                 No tasks match your current filter or department. Click below to add tasks for this department using the multi-line builder.
               </p>
-              <button
+              {perms.create && <button
                 onClick={() => handleOpenMultiModal(selectedDeptFilter === 'all' ? 'Production' : selectedDeptFilter)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-crm-brand-700 hover:bg-crm-brand-800 rounded-lg shadow-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Tasks to {selectedDeptFilter === 'all' ? 'Department' : selectedDeptFilter}</span>
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="overflow-x-auto">

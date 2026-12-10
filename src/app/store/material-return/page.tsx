@@ -558,6 +558,7 @@ function MaterialReturnContent() {
                       onChange={(e) => handleIssueChange(e.target.value)}
                       className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"
                     >
+                      <option value="">-- Select --</option>
                       {jobIssues.map((iss) => (
                         <option key={iss.id} value={iss.issueNumber}>
                           {iss.issueNumber} ({iss.items?.length || 1} items)

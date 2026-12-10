@@ -50,6 +50,7 @@ export default function ProjectListPage() {
     deleteProject,
     projectPlanningRecords,
     can,
+    loadedModules = [],
   } = useERP();
 
   // Customer POs that do not yet have a project created
@@ -454,8 +455,8 @@ export default function ProjectListPage() {
         breadcrumbs={['Dashboard', 'Projects', 'Project Directory']}
         columns={columns}
         data={filteredProjects}
-        addNewLabel={can('project', 'projects', 'create') ? 'Create Project' : undefined}
-        onAddNew={can('project', 'projects', 'create') ? () => setIsCreateModalOpen(true) : undefined}
+        addNewLabel={can('projects', 'projects', 'create') ? 'Create Project' : undefined}
+        onAddNew={can('projects', 'projects', 'create') ? () => setIsCreateModalOpen(true) : undefined}
         extraHeaderActions={
           <div className="flex items-center gap-2">
             <select
@@ -702,7 +703,9 @@ export default function ProjectListPage() {
                 </label>
                 {projectSourceOptions.length === 0 ? (
                   <div className="p-4 border border-dashed border-amber-300 rounded-xl bg-amber-50 text-amber-800 text-xs">
-                    All leads and Customer POs already have projects. Add a new Lead or Customer PO in CRM first.
+                    {loadedModules.includes('crm')
+                      ? 'All leads and Customer POs already have projects. Add a new Lead or Customer PO in CRM first.'
+                      : 'Loading leads and customer POs…'}
                   </div>
                 ) : (
                   <CustomSelect

@@ -120,6 +120,7 @@ export default function MyLeavesPage() {
             {success && <Notice kind="success">{success}</Notice>}
             <Field label="Leave type">
               <select className={inputCls} value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)}>
+                <option value="">-- Select --</option>
                 {types.map((t) => (
                   <option key={t.id} value={t.id}>{t.leaveName || t.leave_name}</option>
                 ))}

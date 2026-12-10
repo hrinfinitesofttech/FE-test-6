@@ -2,6 +2,8 @@
 
 import { EmployeeHome } from '../components/dashboard/EmployeeHome';
 import { ApprovalsBox } from '../components/dashboard/ApprovalsBox';
+import { QuickActions } from '../components/dashboard/QuickActions';
+import { userModuleIds } from '../lib/departmentModules';
 import { ExecutiveCharts } from '../components/dashboard/ExecutiveCharts';
 import { isCompanyAdmin } from '../lib/companyAdmin';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -592,14 +594,13 @@ export default function DashboardPage() {
               ))}
             </div>
           )}
-          <Link
-            href="/projects/planning"
-            className="px-3.5 py-2 rounded-lg bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[13px] font-semibold transition flex items-center gap-1.5"
-          >
-            <Briefcase className="w-3.5 h-3.5" /> Job order
-          </Link>
         </div>
       </div>
+
+      {/* shortcuts: the admin's own department first, then the daily work of the others */}
+      {companyAdmin && (
+        <QuickActions limit={8} modules={Array.from(new Set([...userModuleIds(currentUser).slice(0, 2), 'crm', 'projects', 'purchase', 'store', 'accounting', 'hr']))} />
+      )}
 
       {viewMode === 'executive' ? (
         <div className="space-y-2.5">

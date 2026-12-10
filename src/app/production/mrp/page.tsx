@@ -750,6 +750,7 @@ function MRPContent() {
                   onChange={(e) => setIssueWo(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs text-[color:var(--crm-text-primary)] font-semibold focus:outline-none focus:border-crm-brand-700"
                 >
+                  <option value="">-- Select --</option>
                   {workOrders.map((w) => (
                     <option key={w.id} value={w.workOrderNumber}>
                       {w.workOrderNumber} - {w.productName} ({w.jobNumber})
@@ -765,6 +766,7 @@ function MRPContent() {
                   onChange={(e) => setIssueItemCode(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs text-[color:var(--crm-text-primary)] font-semibold focus:outline-none focus:border-crm-brand-700"
                 >
+                  <option value="">-- Select --</option>
                   {itemMasters.map((i) => (
                     <option key={i.id} value={i.itemCode}>
                       {i.itemCode} - {i.itemName} ({i.category})

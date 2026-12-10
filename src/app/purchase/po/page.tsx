@@ -1345,6 +1345,7 @@ function PurchaseOrdersHubContent() {
                       onChange={(e) => setSelectedQuoteId(e.target.value)}
                       className="w-full p-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-crm-brand-700"
                     >
+                      <option value="">-- Select --</option>
                       {supplierQuotations.map((sq) => (
                         <option key={sq.id} value={sq.id}>
                           {sq.quotationNumber} • {sq.supplierName} • {formatCurrency(sq.grandTotal)}

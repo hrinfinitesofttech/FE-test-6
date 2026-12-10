@@ -289,7 +289,7 @@ export function Sidebar() {
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
     if (pathname === href) return true;
-    if (href === '/crm' || href === '/designer' || href === '/nesting') return pathname === href;
+    if (href === '/crm' || href === '/designer' || href === '/nesting' || href === '/designer/bom') return pathname === href;
     return pathname.startsWith(href + '/');
   };
 
@@ -702,6 +702,12 @@ export function Sidebar() {
 <Link href="/designer/bom" className={subNavItemClass('/designer/bom')}>
                 <FileSpreadsheet className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
                 {!sidebarCollapsed && <span>BOM</span>}
+              </Link>
+)}
+              {pageVisible('/designer/bom/templates') && (
+<Link href="/designer/bom/templates" className={subNavItemClass('/designer/bom/templates')}>
+                <FileSpreadsheet className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                {!sidebarCollapsed && <span>Default BOM</span>}
               </Link>
 )}
             </div>

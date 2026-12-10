@@ -35,6 +35,8 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
+import Link from 'next/link';
+import { BomTemplate, copyLines, loadTemplates } from '../../../components/designer/bomTemplates';
 import { NumInput } from '@/components/ui/NumInput';
 
 interface NewBOMFormItem {
@@ -316,6 +318,23 @@ export default function MasterBOMPage() {
     },
   ]);
 
+  // Ready ("default") BOMs, and copying the lines of one of them or of an older project BOM
+  const [templates, setTemplates] = useState<BomTemplate[]>([]);
+  useEffect(() => {
+    if (isCreateBOMModalOpen) loadTemplates().then(setTemplates).catch(() => {});
+  }, [isCreateBOMModalOpen]);
+  const [copiedFrom, setCopiedFrom] = useState('');
+  const handleCopyFrom = (value: string) => {
+    const [kind, key] = [value.slice(0, 1), value.slice(2)];
+    const source: any = kind === 't' ? templates.find((t) => String(t.id) === key) : (boms || []).find((b: any) => String(b.id) === key);
+    if (!source?.items?.length) return;
+    const typed = createMaterialLines.some((l) => l.description || l.thk || l.size);
+    if (typed && !window.confirm('Replace the lines in this form with the copied items?')) return;
+    setCreateMaterialLines(copyLines(source.items));
+    setCopiedFrom(value);
+    toast.success(`${source.items.length} items copied. Change what you need, then save.`);
+  };
+
   // When opening Create Modal, default to clean selection or provided project
   const handleOpenCreateModal = (defaultProjId?: string) => {
     const targetProjId = defaultProjId || (projectJobs[0]?.id || projectJobs[0]?.projectNumber || '');
@@ -338,6 +357,7 @@ export default function MasterBOMPage() {
       setCreateBomName('');
     }
 
+    setCopiedFrom('');
     setCreateVersion('V1');
     setCreateProductQuantity(1);
     setCreateMaterialLines([
@@ -1489,6 +1509,29 @@ export default function MasterBOMPage() {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Copy the items of a default BOM or of an older BOM */}
+              <div className="p-4 rounded-xl bg-crm-brand-50 border border-[color:var(--crm-border-default)] flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
+                    Copy items from a Default BOM or an older BOM (optional):
+                  </label>
+                  <select
+                    value={copiedFrom}
+                    onChange={(e) => handleCopyFrom(e.target.value)}
+                    className="w-full bg-white border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs font-bold"
+                  >
+                    <option value="">-- Select a BOM to copy --</option>
+                    {templates.map((t) => (
+                      <option key={`t-${t.id}`} value={`t:${t.id}`}>Default: {t.name}{t.machineName ? ` · ${t.machineName}` : ''} ({t.items?.length || 0} items)</option>
+                    ))}
+                    {(boms || []).map((b: any) => (
+                      <option key={`b-${b.id}`} value={`b:${b.id}`}>Old: {b.bomNumber} — {b.machineName || b.product || b.jobNumber} ({b.items?.length || 0} items)</option>
+                    ))}
+                  </select>
+                </div>
+                <Link href="/designer/bom/templates" className="text-xs font-bold text-crm-brand-700 hover:underline">Manage Default BOMs</Link>
               </div>
 
               {/* Step 3: Material Component Lines */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft,
@@ -98,12 +99,14 @@ export function ERPCalendarView({
   subtitle,
   onSelectDate,
   onSelectEvent,
-  onAddEvent,
+  onAddEvent: addEventHandler,
   addEventLabel = 'Add Entry',
   initialDate,
   categories,
   className,
 }: ERPCalendarViewProps) {
+  const perms = usePagePerms();
+  const onAddEvent = perms.create ? addEventHandler : undefined;
   const [currentDate, setCurrentDate] = useState<Date>(() => initialDate || new Date());
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [selectedDayEvents, setSelectedDayEvents] = useState<{

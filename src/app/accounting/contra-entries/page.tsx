@@ -310,6 +310,7 @@ export default function ContraEntriesPage() {
                     onChange={(e) => setFromAccountId(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-medium"
                   >
+                    <option value="">-- Select --</option>
                     {availableAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.bankName || (b as any).accountName}
@@ -325,6 +326,7 @@ export default function ContraEntriesPage() {
                     onChange={(e) => setToAccountId(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-medium"
                   >
+                    <option value="">-- Select --</option>
                     {availableAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.bankName || (b as any).accountName}

@@ -1,6 +1,7 @@
 'use client';
 
 import { ApprovalsBox } from './ApprovalsBox';
+import { QuickActions } from './QuickActions';
 import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -24,6 +25,7 @@ const DASHBOARDS: Record<string, { href: string; View: React.ComponentType }> = 
   production: { href: '/production/dashboard', View: dynamic(() => import('../../app/production/dashboard/page'), { loading }) },
   accounting: { href: '/accounting/dashboard', View: dynamic(() => import('../../app/accounting/dashboard/page'), { loading }) },
   maintenance: { href: '/maintenance/dashboard', View: dynamic(() => import('../../app/maintenance/dashboard/page'), { loading }) },
+  nesting: { href: '/nesting', View: dynamic(() => import('./NestingGraphs'), { loading }) },
   hr: { href: '/hr/dashboard', View: dynamic(() => import('../../app/hr/dashboard/page'), { loading }) },
 };
 
@@ -91,6 +93,9 @@ export function EmployeeHome() {
           </button>
         ))}
       </div>
+
+      {/* shortcuts for the work done most in this tab */}
+      <QuickActions modules={[tab]} />
 
       {/* the department's own graph dashboard */}
       <div data-embedded-dashboard className="min-w-0">

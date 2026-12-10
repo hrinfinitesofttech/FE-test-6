@@ -1,5 +1,6 @@
 'use client';
 
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useMemo } from 'react';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { sortByLatestDesc } from '@/lib/sortHelper';
@@ -51,8 +52,8 @@ export function ERPListPageLayout<T extends Record<string, any>>({
   addNewHref,
   addNewLabel = 'Add New',
   onExport,
-  onEdit,
-  onDelete,
+  onEdit: editHandler,
+  onDelete: deleteHandler,
   onView,
   onRowClick,
   isLoading = false,
@@ -63,6 +64,9 @@ export function ERPListPageLayout<T extends Record<string, any>>({
   pageSizeOptions = [10, 25, 50, 100],
   getRowKey,
 }: ERPListPageLayoutProps<T>) {
+  const perms = usePagePerms();
+  const onEdit = perms.edit ? editHandler : undefined;
+  const onDelete = perms.delete ? deleteHandler : undefined;
   const sorted = useMemo(() => sortByLatestDesc(data), [data]);
 
   const rawTitle = title || breadcrumbs[breadcrumbs.length - 1] || '';

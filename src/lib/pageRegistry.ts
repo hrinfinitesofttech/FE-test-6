@@ -277,7 +277,7 @@ const BY_KEY = new Map(ALL_PAGES.map((p) => [p.key, p]));
 const BY_HREF_DESC = [...ALL_PAGES].sort((a, b) => b.href.length - a.href.length);
 
 /** Sidebar uses a few module aliases. */
-const MODULE_ALIASES: Record<string, string> = { design: 'designer', foundation: 'settings' };
+const MODULE_ALIASES: Record<string, string> = { design: 'designer', foundation: 'settings', project: 'projects', accounts: 'accounting' };
 export const normalizeModuleId = (m: string) => {
   const k = (m || '').toLowerCase().trim();
   return MODULE_ALIASES[k] || k;

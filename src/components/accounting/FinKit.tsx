@@ -4,6 +4,7 @@
  * Small building blocks shared by the finance screens: money formatting, API helpers, tabs, stat tiles,
  * a plain data table, a form modal driven by a field list, and CrudTable (list + add / edit / delete for one resource).
  */
+import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { request } from '../../lib/apiClient';
@@ -202,6 +203,7 @@ export function CrudTable({ path, cols, fields, title, defaults, query = '', can
   const [editing, setEditing] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
   const rows = data || [];
+  const perms = usePagePerms();
 
   const save = async (v: any) => {
     setBusy(true);
@@ -218,13 +220,13 @@ export function CrudTable({ path, cols, fields, title, defaults, query = '', can
   const allCols: Col[] = [...cols, { key: '_act', label: '', right: true, render: (r) => (
     <span className="whitespace-nowrap inline-flex gap-1">
       {extra?.(r, reload)}
-      {canEdit && <button className={btn} onClick={() => setEditing(r)} aria-label="Edit"><Pencil className="w-3 h-3" /></button>}
-      {canDelete && <button className={btnDanger} onClick={() => remove(r)} aria-label="Delete"><Trash2 className="w-3 h-3" /></button>}
+      {canEdit && perms.edit && <button className={btn} onClick={() => setEditing(r)} aria-label="Edit"><Pencil className="w-3 h-3" /></button>}
+      {canDelete && perms.delete && <button className={btnDanger} onClick={() => remove(r)} aria-label="Delete"><Trash2 className="w-3 h-3" /></button>}
     </span>) }];
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">{title} <span className="text-slate-400 font-mono text-xs">({rows.length})</span></h2>
-        <button className={btnPrimary} onClick={() => setEditing({ ...(defaults || {}) })}><Plus className="w-3.5 h-3.5" /> {addLabel}</button></div>
+        {perms.create && <button className={btnPrimary} onClick={() => setEditing({ ...(defaults || {}) })}><Plus className="w-3.5 h-3.5" /> {addLabel}</button>}</div>
       {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={reload} /> : <DataTable cols={allCols} rows={rows} footer={footer?.(rows)} empty={empty} />}
       {editing && <FormModal title={editing.id ? `Edit ${title}` : `${addLabel} ${title}`} fields={fields} initial={editing} onSubmit={save} onClose={() => setEditing(null)} busy={busy} />}
     </div>

@@ -610,8 +610,8 @@ export default function ProjectPlanningPage() {
             breadcrumbs={['Dashboard', 'Projects', 'Project Planning']}
             columns={columns}
             data={filteredRecords}
-            addNewLabel={can('project', 'projects', 'create') ? 'New Planning' : undefined}
-            onAddNew={can('project', 'projects', 'create') ? handleOpenCreateForm : undefined}
+            addNewLabel={can('projects', 'projects', 'create') ? 'New Planning' : undefined}
+            onAddNew={can('projects', 'projects', 'create') ? handleOpenCreateForm : undefined}
             searchPlaceholder="Search by Project #, Plan #, Customer, Scope..."
             extraHeaderActions={
               <select
