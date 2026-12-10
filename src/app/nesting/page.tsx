@@ -1,222 +1,246 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, Layers, Scissors, Search, Share2, Truck } from 'lucide-react';
+import { Check, Package, Plus, RefreshCw, Scissors, Undo2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
-import { ShareToNestingModal } from '../../components/nesting/ShareToNestingModal';
-import { BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ShortcutGrid, titleCase } from '../../components/dashboard/DashboardKit';
-import { Badge, JOB_STATUS, ProgressBar, btnPrimary, cardCls, fmtWhen, inputCls, thCls } from '../../components/nesting/common';
+import { useERP } from '../../context/ERPContext';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import { FormModal, Field } from '../../components/shared/listKit';
+import { btnGhost, btnPrimary, cardCls, errText, inputCls, labelCls, ProgressBar } from '../../components/shared/ui';
+import { f, NEST, nestGet, nestPost, sheetSize, WORK_STATUS, when } from '../../components/shared/nesting';
 
-export default function NestingJobsPage() {
-  const router = useRouter();
-  const [jobs, setJobs] = useState<any[]>([]);
-  const [stats, setStats] = useState<any>(null);
-  const [material, setMaterial] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState('all');
-  const [search, setSearch] = useState('');
-  const [shareOpen, setShareOpen] = useState(false);
+const OPEN = ['requested', 'accepted', 'cutting'];
+const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
+
+export default function NestingWorkPage() {
+  const [works, setWorks] = useState<any[] | null>(null);
+  const [canApprove, setCanApprove] = useState(false);
+  const [sheets, setSheets] = useState<any[]>([]);
+  const [problem, setProblem] = useState('');
+  const [tab, setTab] = useState('open');
+  const [dialog, setDialog] = useState<{ kind: 'new' | 'take' | 'done' | 'return' | 'reject'; work?: any; use?: any } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [j, s, m] = await Promise.all([
-        api.get('/nesting/jobs/'),
-        api.get('/nesting/jobs/stats/'),
-        api.get('/nesting/jobs/project-summary/').catch(() => []),
-      ]);
-      setJobs(Array.isArray(j) ? j : []);
-      setStats(s);
-      setMaterial(Array.isArray(m) ? m : []);
-    } catch {
-      setJobs([]);
-    } finally {
-      setLoading(false);
+      const [w, s]: any[] = await Promise.all([nestGet('works/'), nestGet('sheets/')]);
+      setWorks(w?.items || []);
+      setCanApprove(!!f(w, 'can_approve'));
+      setSheets(s?.items || []);
+      setProblem('');
+    } catch (e: any) {
+      setWorks([]);
+      setProblem(errText(e, 'Could not load the cutting works'));
     }
   }, []);
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return jobs.filter((j) => {
-      if (status !== 'all' && j.status !== status) return false;
-      if (!q) return true;
-      return [j.nestingNumber, j.customerName, j.productName, j.jobNumber, j.projectNumber]
-        .some((v) => String(v || '').toLowerCase().includes(q));
-    });
-  }, [jobs, status, search]);
-
-  const totals = useMemo(() => {
-    const t = { required: 0, cut: 0, accepted: 0, sheetsUsed: 0, sheetsLeft: 0, netKg: 0, netCost: 0 };
-    jobs.forEach((j) => {
-      const s = j.summary || {};
-      t.required += s.requiredQty || 0; t.cut += s.cutQty || 0; t.accepted += s.acceptedQty || 0;
-      t.sheetsUsed += s.sheetsUsed || 0; t.sheetsLeft += s.sheetsLeftover || 0;
-      t.netKg += s.netWeightKg || 0; t.netCost += s.netCost || 0;
-    });
-    return t;
-  }, [jobs]);
-
-  const statusSlices = useMemo(
-    () => Object.entries(stats?.byStatus || {}).map(([k, v]) => ({ name: JOB_STATUS[k]?.label || titleCase(k), value: Number(v) })),
-    [stats],
-  );
-
-  const partsPerJob = useMemo(
-    () => jobs.filter((j) => j.status !== 'closed').slice(0, 8).map((j) => ({
-      name: j.nestingNumber, required: j.summary?.requiredQty || 0, cut: j.summary?.cutQty || 0, accepted: j.summary?.acceptedQty || 0,
-    })),
-    [jobs],
-  );
-
-  const thicknessRows = useMemo(() => {
-    const m: Record<string, { name: string; used: number; left: number; mm: number }> = {};
-    material.forEach((g) => (g.byThickness || []).forEach((t: any) => {
-      const k = String(t.thicknessMm);
-      m[k] = m[k] || { name: `${t.thicknessMm} mm`, used: 0, left: 0, mm: Number(t.thicknessMm) };
-      m[k].used += t.sheetsUsed || 0; m[k].left += t.sheetsLeftover || 0;
-    }));
-    return Object.values(m).sort((a, b) => a.mm - b.mm);
-  }, [material]);
-
-  const cards = [
-    { label: 'Open jobs', value: jobs.filter((j) => j.status !== 'closed').length, icon: Layers, tone: 'text-crm-brand-700' },
-    { label: 'Cutting in progress', value: stats?.byStatus?.cutting || 0, icon: Scissors, tone: 'text-amber-600' },
-    { label: 'With Production for review', value: stats?.awaitingProductionReview || 0, icon: Truck, tone: 'text-violet-600' },
-    { label: 'Rework / rejected (open)', value: stats?.openReworkQty || 0, icon: AlertTriangle, tone: 'text-red-600' },
-    { label: 'Accepted jobs', value: stats?.byStatus?.closed || 0, icon: CheckCircle2, tone: 'text-emerald-600' },
-  ];
+  const inTab = (w: any, key: string) => (key === 'all' ? true : key === 'open' ? OPEN.includes(w.status) : w.status === key);
+  const shown = (works || []).filter((w) => inTab(w, tab));
+  const act = async (path: string, done: string) => { if (await nestPost(path, {}, done)) load(); };
+  const close = () => { setDialog(null); load(); };
 
   return (
-    <div className="p-6 space-y-5">
-      <div className={`${cardCls} p-5 flex flex-col md:flex-row md:items-center justify-between gap-3`}>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-[color:var(--crm-text-primary)] tracking-tight">Nesting & Plate Cutting</h1>
-          <p className="text-xs text-[color:var(--crm-text-secondary)] mt-1">
-            Design files → Nesting → Cutting → Production. Track parts cut, rework and MS sheet usage per project.
-          </p>
+          <h1 className="text-xl font-black text-[color:var(--crm-text-primary)]">Nesting Work</h1>
+          <p className="text-xs text-[color:var(--crm-text-secondary)]">Add a cutting work, get it accepted, take sheets, cut and mark it done.</p>
         </div>
-        <button className={btnPrimary} onClick={() => setShareOpen(true)}>
-          <Share2 className="w-3.5 h-3.5" /> Share files from Design
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button className={btnGhost} onClick={load}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+          <Link className={btnGhost} href="/nesting/store"><Package className="w-3.5 h-3.5" /> Sheet Store</Link>
+          <button className={btnPrimary} onClick={() => setDialog({ kind: 'new' })}><Plus className="w-3.5 h-3.5" /> New Work</button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {cards.map((c) => (
-          <div key={c.label} className={`${cardCls} p-4`}>
-            <c.icon className={`w-4 h-4 ${c.tone}`} />
-            <div className="text-2xl font-black text-[color:var(--crm-text-primary)] mt-2">{c.value}</div>
-            <div className="text-[11px] text-[color:var(--crm-text-secondary)]">{c.label}</div>
-          </div>
+      <div className="flex flex-wrap gap-2">
+        {TABS.map(([key, label]) => (
+          <button key={key} onClick={() => setTab(key)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${tab === key ? 'bg-crm-brand-700 text-white border-transparent' : 'bg-white border-[color:var(--crm-border-default)]'}`}>
+            {label} ({(works || []).filter((w) => inTab(w, key)).length})
+          </button>
         ))}
       </div>
 
-      {/* ---------- dashboard charts ---------- */}
-      <KpiGrid cols={4}>
-        <KpiTile label="Parts to cut" value={totals.required} sub={`${totals.cut} cut so far`} icon={Scissors} href="/nesting" />
-        <KpiTile label="Accepted by Production" value={totals.accepted} icon={CheckCircle2} tone="green" href="/nesting/production-review" />
-        <KpiTile label="MS sheets used" value={totals.sheetsUsed} sub={`${totals.sheetsLeft} left over`} icon={Layers} tone="violet" href="/nesting/material-estimate" />
-        <KpiTile label="Net steel consumed" value={`${Math.round(totals.netKg).toLocaleString('en-IN')} kg`} sub={`₹${Math.round(totals.netCost).toLocaleString('en-IN')}`} icon={Truck} tone="amber" href="/nesting/material-estimate" />
-      </KpiGrid>
+      {problem && <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 p-3 rounded-xl">{problem}</p>}
+      {works === null && <p className="text-xs text-slate-500 p-4">Loading…</p>}
+      {works && !shown.length && !problem && <p className={`${cardCls} text-xs text-slate-500 p-6 text-center`}>No work here. Press “New Work” to add one.</p>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <DonutPanel title="Jobs by status" data={statusSlices} centerLabel="jobs" />
-        <BarPanel title="Parts per job" subtitle="Required vs cut vs accepted (open jobs)" data={partsPerJob} xKey="name"
-          series={[
-            { key: 'required', label: 'Required', color: CHART_COLORS[7] },
-            { key: 'cut', label: 'Cut', color: CHART_COLORS[0] },
-            { key: 'accepted', label: 'Accepted', color: CHART_COLORS[1] },
-          ]} />
-        <BarPanel title="MS sheets by thickness" subtitle="Used vs left over" data={thicknessRows} xKey="name"
-          series={[{ key: 'used', label: 'Used', color: CHART_COLORS[2] }, { key: 'left', label: 'Left over', color: CHART_COLORS[1] }]} />
-      </div>
+      {shown.map((w) => {
+        const status = WORK_STATUS[w.status] || { label: w.status, cls: '' };
+        const done = Number(f(w, 'done_qty') || 0);
+        const external = f(w, 'project_type') === 'external';
+        const uses: any[] = w.uses || [];
+        const active = w.status === 'accepted' || w.status === 'cutting';
+        return (
+          <div key={w.id} className={`${cardCls} p-4 space-y-3`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[color:var(--crm-text-primary)]">{f(w, 'task_name')} <span className="font-normal text-slate-500">× {w.quantity}</span></div>
+                <div className="text-xs text-slate-600">
+                  {w.number} · <b>{external ? 'External' : 'Internal'}</b>: {external ? f(w, 'customer_name') : f(w, 'project_name')}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Asked by {f(w, 'requested_by')} on {when(f(w, 'requested_at'))}
+                  {f(w, 'required_date') ? ` · needed by ${f(w, 'required_date')}` : ''}
+                  {f(w, 'material_note') ? ` · material: ${f(w, 'material_note')}` : ''}
+                </div>
+                {w.remarks && <div className="text-[11px] text-slate-500">Note: {w.remarks}</div>}
+                {f(w, 'decided_by') && (
+                  <div className="text-[11px] text-slate-500">
+                    {w.status === 'rejected' ? 'Rejected' : 'Accepted'} by {f(w, 'decided_by')} on {when(f(w, 'decided_at'))}
+                    {f(w, 'reject_reason') ? ` — ${f(w, 'reject_reason')}` : ''}
+                  </div>
+                )}
+              </div>
+              <span className={`px-2.5 py-1 rounded-lg border text-xs font-bold whitespace-nowrap ${status.cls}`}>{status.label}</span>
+            </div>
 
-      <ShortcutGrid items={[
-        { label: 'Production Review', href: '/nesting/production-review', icon: CheckCircle2, hint: `${stats?.awaitingProductionReview || 0} waiting` },
-        { label: 'Sheet & Material Estimate', href: '/nesting/material-estimate', icon: Layers },
-        { label: 'Design Jobs (share files)', href: '/designer/jobs', icon: Share2 },
-        { label: 'Rework / rejected', href: '/nesting/production-review', icon: AlertTriangle, hint: `${stats?.openReworkQty || 0} parts` },
-      ]} />
+            {(active || w.status === 'done') && (
+              <div>
+                <div className="text-[11px] font-semibold text-slate-600 mb-1">Cut {done} of {w.quantity}{f(w, 'done_by') ? ` · done by ${f(w, 'done_by')} on ${when(f(w, 'done_at'))}` : ''}</div>
+                <ProgressBar value={(done / w.quantity) * 100} tone={w.status === 'done' ? 'green' : 'brand'} />
+              </div>
+            )}
 
-      <div className="flex flex-wrap gap-3 items-center">
-        <div className="relative w-72">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--crm-text-secondary)]" />
-          <input className={`${inputCls} pl-9`} placeholder="Search job, customer, product..." value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        <select className={`${inputCls} w-56`} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="all">All statuses</option>
-          {Object.entries(JOB_STATUS).map(([k, v]) => (
-            <option key={k} value={k}>{v.label}</option>
-          ))}
-        </select>
-      </div>
+            {uses.length > 0 && (
+              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                {uses.map((u) => {
+                  const out = u.quantity - Number(f(u, 'returned_qty') || 0);
+                  return (
+                    <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <b>{f(u, 'sheet_no')}</b> · {sheetSize(u)}
+                        <div className="text-[11px] text-slate-500">
+                          Taken {u.quantity}, returned {f(u, 'returned_qty') || 0}, used {f(u, 'used_qty')} · {u.by}
+                          {u.offcuts?.length ? ` · left-over put back: ${u.offcuts.join(', ')}` : ''}
+                        </div>
+                      </div>
+                      <button className={btnGhost} onClick={() => setDialog({ kind: 'return', work: w, use: u })}><Undo2 className="w-3.5 h-3.5" /> {out > 0 ? 'Put back / left-over' : 'Add left-over'}</button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
-      <div className={`${cardCls} overflow-hidden`}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-[color:var(--crm-text-secondary)]">
-            <thead className="bg-[#F4F6FA]/90 border-b border-[color:var(--crm-border-default)]">
-              <tr>
-                <th className={thCls}>Nesting No.</th>
-                <th className={thCls}>Customer / Product</th>
-                <th className={thCls}>Project / Job</th>
-                <th className={thCls}>Status</th>
-                <th className={`${thCls} w-44`}>Parts cut</th>
-                <th className={thCls}>Rework</th>
-                <th className={thCls}>Sheets used</th>
-                <th className={thCls}>Shared</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[color:var(--crm-border-default)]">
-              {loading && (
-                <tr><td colSpan={8} className="p-6 text-center">Loading...</td></tr>
+            <div className="flex flex-wrap gap-2">
+              {w.status === 'requested' && canApprove && (
+                <>
+                  <button className={btnPrimary} onClick={() => act(`works/${w.id}/accept/`, 'Work accepted')}><Check className="w-3.5 h-3.5" /> Accept</button>
+                  <button className={btnGhost} onClick={() => setDialog({ kind: 'reject', work: w })}><X className="w-3.5 h-3.5" /> Reject</button>
+                </>
               )}
-              {!loading && rows.length === 0 && (
-                <tr><td colSpan={8} className="p-8 text-center">No nesting jobs yet. Design shares files with “Share files from Design”.</td></tr>
+              {w.status === 'requested' && !canApprove && <span className="text-[11px] text-amber-700 font-semibold self-center">Cutting can start after Pankajbhai / Admin accepts.</span>}
+              {active && (
+                <>
+                  <button className={btnGhost} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take sheet</button>
+                  <button className={btnPrimary} onClick={() => setDialog({ kind: 'done', work: w })}><Scissors className="w-3.5 h-3.5" /> Mark cutting done</button>
+                </>
               )}
-              {rows.map((j) => {
-                const s = j.summary || {};
-                const hasRework = (s.reworkQty || 0) > 0;
-                return (
-                  <tr
-                    key={j.id}
-                    onClick={() => router.push(`/nesting/${encodeURIComponent(j.id)}`)}
-                    className={`cursor-pointer hover:bg-[#F4F6FA]/50 ${hasRework ? 'bg-red-50/60' : ''}`}
-                  >
-                    <td className="p-3 font-mono font-bold text-crm-brand-700">
-                      <Link href={`/nesting/${encodeURIComponent(j.id)}`} onClick={(e) => e.stopPropagation()}>{j.nestingNumber}</Link>
-                    </td>
-                    <td className="p-3">
-                      <div className="font-semibold text-[color:var(--crm-text-primary)]">{j.productName || '-'}</div>
-                      <div>{j.customerName}</div>
-                    </td>
-                    <td className="p-3 font-mono">{j.projectNumber || '-'}<br />{j.jobNumber || ''}</td>
-                    <td className="p-3"><Badge map={JOB_STATUS} value={j.status} /></td>
-                    <td className="p-3">
-                      <div className="flex justify-between mb-1 font-mono"><span>{s.cutQty || 0} / {s.requiredQty || 0}</span><span>{s.progressPercent || 0}%</span></div>
-                      <ProgressBar value={s.progressPercent || 0} tone={s.progressPercent >= 100 ? 'green' : 'brand'} />
-                    </td>
-                    <td className="p-3">
-                      {hasRework ? (
-                        <span className="inline-flex items-center gap-1 text-red-700 font-bold"><AlertTriangle className="w-3.5 h-3.5" />{s.reworkQty} pcs</span>
-                      ) : (
-                        <span>-</span>
-                      )}
-                    </td>
-                    <td className="p-3 font-mono">{s.sheetsUsed || 0}{s.sheetsLeftover ? ` (+${s.sheetsLeftover} left)` : ''}</td>
-                    <td className="p-3">{j.sharedBy}<div className="text-[10px]">{fmtWhen(j.sharedAt)}</div></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+              {(w.status === 'requested' || (w.status === 'accepted' && !uses.length)) && (
+                <button className={btnGhost} onClick={() => window.confirm('Cancel this work?') && act(`works/${w.id}/cancel/`, 'Work cancelled')}>Cancel work</button>
+              )}
+            </div>
+          </div>
+        );
+      })}
 
-      <ShareToNestingModal isOpen={shareOpen} onClose={() => setShareOpen(false)} onShared={(job) => { load(); if (job?.id) router.push(`/nesting/${encodeURIComponent(job.id)}`); }} />
+      {dialog?.kind === 'new' && <NewWork onClose={close} />}
+      {dialog?.kind === 'take' && <TakeSheet work={dialog.work} sheets={sheets} onClose={close} />}
+      {dialog?.kind === 'done' && <MarkDone work={dialog.work} onClose={close} />}
+      {dialog?.kind === 'return' && <PutBack use={dialog.use} onClose={close} />}
+      {dialog?.kind === 'reject' && <Reject work={dialog.work} onClose={close} />}
     </div>
+  );
+}
+
+function NewWork({ onClose }: { onClose: () => void }) {
+  const { projectJobs, customers } = useERP();
+  const [v, setV] = useState({ projectType: 'internal', projectId: '', projectName: '', customerName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });
+  const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
+  const projects = (projectJobs || []).map((p: any) => ({
+    value: String(p.id),
+    label: [p.projectNumber || p.jobNumber || p.id, p.productName, p.customerName].filter(Boolean).join(' · '),
+  }));
+  return (
+    <FormModal title="New cutting work" onClose={onClose} onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 0 })}>
+      <Field label="Project type *">
+        <select className={inputCls} value={v.projectType} onChange={(e) => setV((p) => ({ ...p, projectType: e.target.value, projectId: '', projectName: '', customerName: '' }))}>
+          <option value="internal">Internal project</option>
+          <option value="external">External project (outside customer)</option>
+        </select>
+      </Field>
+      {v.projectType === 'internal' ? (
+        <div>
+          <span className={labelCls}>Project *</span>
+          <SearchableSelect placeholder="Type to search a project" value={v.projectId} options={projects}
+            onChange={(id) => setV((p) => ({ ...p, projectId: id, projectName: projects.find((o) => o.value === id)?.label || '' }))} />
+        </div>
+      ) : (
+        <Field label="Customer name *">
+          <input className={inputCls} list="nest-customers" value={v.customerName} onChange={(e) => set('customerName', e.target.value)} placeholder="Type the customer name" />
+          <datalist id="nest-customers">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
+        </Field>
+      )}
+      <Field label="What has to be cut (part / shape) *"><input className={inputCls} value={v.taskName} onChange={(e) => set('taskName', e.target.value)} placeholder="e.g. Flange ring" /></Field>
+      <Field label="Quantity *"><input className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
+      <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} placeholder="e.g. SS 304, 3 mm" /></Field>
+      <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
+      <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
+    </FormModal>
+  );
+}
+
+function TakeSheet({ work, sheets, onClose }: { work: any; sheets: any[]; onClose: () => void }) {
+  const [sheetId, setSheetId] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const options = sheets.filter((s) => s.quantity > 0).map((s) => ({ value: String(s.id), label: `${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store` }));
+  return (
+    <FormModal title={`Take sheet — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/take/`, { sheetId, quantity })}>
+      <div className="sm:col-span-2">
+        <span className={labelCls}>Sheet from store *</span>
+        <SearchableSelect placeholder="Type sheet no., material or thickness" value={sheetId} onChange={setSheetId} options={options} />
+        {!options.length && <p className="text-[11px] text-amber-700 mt-1">No sheet in the store. Add sheets in the <Link className="underline" href="/nesting/store">Sheet Store</Link> first.</p>}
+      </div>
+      <Field label="Number of sheets *"><input className={inputCls} type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+    </FormModal>
+  );
+}
+
+function MarkDone({ work, onClose }: { work: any; onClose: () => void }) {
+  const left = work.quantity - Number(f(work, 'done_qty') || 0);
+  const [quantity, setQuantity] = useState(String(left));
+  return (
+    <FormModal title={`Cutting done — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/done/`, { quantity })}>
+      <Field label={`How many are cut now? (${left} remaining) *`}><input className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <p className="text-[11px] text-slate-500 self-end">Production is informed of the cut quantity.</p>
+    </FormModal>
+  );
+}
+
+function PutBack({ use, onClose }: { use: any; onClose: () => void }) {
+  const out = use.quantity - Number(f(use, 'returned_qty') || 0);
+  const [v, setV] = useState({ quantity: '', offcutLengthMm: '', offcutWidthMm: '', offcutQuantity: '' });
+  const num = (k: keyof typeof v, label: string) => (
+    <Field label={label}><input className={inputCls} type="number" min={0} value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
+  );
+  return (
+    <FormModal title={`Put back — ${f(use, 'sheet_no')}`} onClose={onClose} onSave={() => api.post(`${NEST}/uses/${use.id}/return/`, v)}>
+      {num('quantity', `Full unused sheets returned (max ${out})`)}
+      <p className="text-[11px] text-slate-500 self-end">Left-over (cut) piece, if any: it is added to the store as a new piece.</p>
+      {num('offcutLengthMm', 'Left-over length (mm)')}
+      {num('offcutWidthMm', 'Left-over width (mm)')}
+      {num('offcutQuantity', 'Number of left-over pieces')}
+    </FormModal>
+  );
+}
+
+function Reject({ work, onClose }: { work: any; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  return (
+    <FormModal title={`Reject — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/reject/`, { reason })}>
+      <Field label="Why is it rejected? *" wide><input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+    </FormModal>
   );
 }

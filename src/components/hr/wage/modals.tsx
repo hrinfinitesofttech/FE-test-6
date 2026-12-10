@@ -6,8 +6,8 @@ import { api, request } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import NumberInput from '../../common/NumberInput';
 import { ERPModal } from '../../ui/ERPModal';
-import { btnGhost, btnPrimary, errText, inputCls, thCls } from '../../nesting/common';
-import { Field, FormModal, today } from '../../nesting/jobwork/shared';
+import { btnGhost, btnPrimary, errText, inputCls, thCls } from '../../shared/ui';
+import { Field, FormModal, today } from '../../shared/listKit';
 import { BASE, hm, monthName, printSlip, rupees, shortDate } from './lib';
 
 const cell = 'p-2 align-middle';

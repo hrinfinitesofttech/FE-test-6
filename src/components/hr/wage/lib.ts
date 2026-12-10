@@ -1,4 +1,4 @@
-import { downloadCsv } from '../../nesting/jobwork/shared';
+import { downloadCsv } from '../../shared/listKit';
 
 export const BASE = '/hr/wage-sheet';
 

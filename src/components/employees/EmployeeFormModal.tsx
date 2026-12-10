@@ -269,18 +269,19 @@ export function EmployeeFormModal({
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    const nameRegex = /^[a-zA-Z\s]+$/;
+    // Names like "Mr. Hardik", "D'Souza", "Anne-Marie" or Gujarati script are valid
+    const nameRegex = new RegExp("^[\\p{L}\\p{M}\\s.'-]+$", 'u');
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
     const fn = formData.firstName.trim();
     if (!fn) errs.firstName = 'First name is required.';
-    else if (!nameRegex.test(fn)) errs.firstName = 'Letters only.';
+    else if (!nameRegex.test(fn)) errs.firstName = 'Numbers and symbols are not allowed.';
     else if (fn.length < 2) errs.firstName = 'At least 2 characters.';
 
     // Only First Name is mandatory. Everything else is optional,
     // but if a value IS entered it must still be well-formed.
     const ln = formData.lastName.trim();
-    if (ln && !nameRegex.test(ln)) errs.lastName = 'Letters only.';
+    if (ln && !nameRegex.test(ln)) errs.lastName = 'Numbers and symbols are not allowed.';
 
     const cleanMobile = formData.mobile.replace(/\D/g, '');
     if (cleanMobile && cleanMobile.length !== 10) errs.mobile = 'Must be exactly 10 digits.';
@@ -293,7 +294,13 @@ export function EmployeeFormModal({
     }
 
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    const failed = Object.keys(errs);
+    if (failed.length) {
+      // Open the tab holding the first problem, otherwise Save looks like it does nothing
+      setActiveTab(errs.password || errs.username ? 'login' : 'personal');
+    }
+    setServerError(failed.length ? `Not saved. ${Object.values(errs).join(' ')}` : '');
+    return failed.length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -301,7 +308,6 @@ export function EmployeeFormModal({
     if (!validate()) return;
 
     setIsSubmitting(true);
-    setServerError('');
 
     const cleanMobile = formData.mobile.replace(/\D/g, '').slice(0, 10);
     const dept = departments.find((d) => d.id === formData.departmentId);

@@ -40,7 +40,7 @@ export default function NewUserPage() {
     isFamilyMember: false,
   });
 
-  const nameRegex = /^[a-zA-Z\s]+$/;
+  const nameRegex = new RegExp("^[\\p{L}\\p{M}\\s.'-]+$", 'u');
 
   const validateForm = () => {
     const errs: Record<string, string> = {};
@@ -134,14 +134,14 @@ export default function NewUserPage() {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">First Name (Letters only, max 50) *</label>
+                <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">First Name *</label>
                 <input
                   type="text"
                   required
                   maxLength={50}
                   value={formData.firstName}
                   onChange={(e) => {
-                    const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                    const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                     setFormData({ ...formData, firstName: clean });
                     if (errors.firstName) setErrors(prev => ({ ...prev, firstName: '' }));
                   }}
@@ -157,14 +157,14 @@ export default function NewUserPage() {
                 )}
               </div>
               <div>
-                <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Last Name (Letters only, max 50) *</label>
+                <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Last Name *</label>
                 <input
                   type="text"
                   required
                   maxLength={50}
                   value={formData.lastName}
                   onChange={(e) => {
-                    const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                    const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                     setFormData({ ...formData, lastName: clean });
                     if (errors.lastName) setErrors(prev => ({ ...prev, lastName: '' }));
                   }}

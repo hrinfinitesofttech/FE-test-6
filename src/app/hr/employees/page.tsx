@@ -136,7 +136,7 @@ function EmployeeMasterContent() {
   const [attYear, setAttYear] = useState('2026');
   const [attPage, setAttPage] = useState(1);
 
-  const nameRegex = /^[a-zA-Z\s]+$/;
+  const nameRegex = new RegExp("^[\\p{L}\\p{M}\\s.'-]+$", 'u');
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
   const getDeptDesignations = (deptIdOrName: string): string[] => {
@@ -1277,14 +1277,14 @@ function EmployeeMasterContent() {
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">First Name (Letters only, max 50) *</label>
+                    <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">First Name *</label>
                     <input
                       type="text"
                       required
                       maxLength={50}
                       value={addForm.firstName}
                       onChange={(e) => {
-                        const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                        const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                         setAddForm((f) => ({ ...f, firstName: clean }));
                         if (addErrors.firstName) setAddErrors(prev => ({ ...prev, firstName: '' }));
                       }}
@@ -1300,14 +1300,14 @@ function EmployeeMasterContent() {
                     )}
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">Last Name (Letters only, max 50) *</label>
+                    <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">Last Name *</label>
                     <input
                       type="text"
                       required
                       maxLength={50}
                       value={addForm.lastName}
                       onChange={(e) => {
-                        const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                        const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                         setAddForm((f) => ({ ...f, lastName: clean }));
                         if (addErrors.lastName) setAddErrors(prev => ({ ...prev, lastName: '' }));
                       }}
@@ -1824,14 +1824,14 @@ function EmployeeMasterContent() {
             >
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">First Name (Letters only, max 50) *</label>
+                  <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">First Name *</label>
                   <input
                     type="text"
                     required
                     maxLength={50}
                     value={editingEmployee.firstName || ''}
                     onChange={(e) => {
-                      const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                      const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                       setEditingEmployee({ ...editingEmployee, firstName: clean });
                       if (editErrors.firstName) setEditErrors(prev => ({ ...prev, firstName: '' }));
                     }}
@@ -1846,14 +1846,14 @@ function EmployeeMasterContent() {
                   )}
                 </div>
                 <div>
-                  <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Last Name (Letters only, max 50) *</label>
+                  <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Last Name *</label>
                   <input
                     type="text"
                     required
                     maxLength={50}
                     value={editingEmployee.lastName || ''}
                     onChange={(e) => {
-                      const clean = e.target.value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50);
+                      const clean = e.target.value.replace(new RegExp("[^\\p{L}\\p{M}\\s.'-]", 'gu'), '').slice(0, 50);
                       setEditingEmployee({ ...editingEmployee, lastName: clean });
                       if (editErrors.lastName) setEditErrors(prev => ({ ...prev, lastName: '' }));
                     }}

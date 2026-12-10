@@ -1,48 +1,44 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus } from 'lucide-react';
-import { Header, Table } from '../../../components/nesting/jobwork/shared';
-import { btnGhost, btnPrimary, ProgressBar } from '../../../components/nesting/common';
-import { Chip, dmy, useLoad } from '../../../components/nesting/cutting/lib';
-import JobForm from '../../../components/nesting/cutting/JobForm';
-import { ReceiveModal } from '../../../components/nesting/cutting/actions';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
-/** Production's view: ask Nesting to cut, watch the daily progress, collect the parts. */
+import { Header, Table } from '../../../components/shared/listKit';
+import { btnGhost, errText, ProgressBar } from '../../../components/shared/ui';
+import { f, nestGet, WORK_STATUS, when } from '../../../components/shared/nesting';
+
+/** Production's view of Nesting: what has been cut and in what quantity, so the next work can start. */
 export default function ProductionCuttingPage() {
-  const jobs = useLoad<any[]>('jobs/?job_type=internal');
-  const sent = useLoad<any[]>('dispatches/?kind=handover');
-  const [adding, setAdding] = useState(false);
-  const [receiving, setReceiving] = useState<any>(null);
-  const reload = () => { jobs.load(); sent.load(); };
-  const waiting = sent.data && sent.data.filter((d) => d.status === 'sent');
-  return (
-    <div className="p-6 space-y-4">
-      <Header title="Cutting Requests & Progress" problem={jobs.problem || sent.problem} hint="Request cutting for a project, see what is cut each day and confirm the parts you collect."
-        action={<div className="flex gap-2"><button className={btnGhost} onClick={reload}>Refresh</button><button className={btnPrimary} onClick={() => setAdding(true)}><Plus className="w-3.5 h-3.5" /> New cutting request</button></div>} />
+  const [works, setWorks] = useState<any[] | null>(null);
+  const [problem, setProblem] = useState('');
+  const load = useCallback(async () => {
+    try {
+      const data: any = await nestGet('works/');
+      setWorks((data?.items || []).filter((w: any) => ['accepted', 'cutting', 'done'].includes(w.status)));
+      setProblem('');
+    } catch (e: any) {
+      setWorks([]);
+      setProblem(errText(e, 'Could not load the cutting status'));
+    }
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
 
-      <h2 className="text-sm font-black">Parts waiting for you to collect</h2>
-      <Table head={['Hand-over', 'Project', 'Parts', 'Date', '']} rows={waiting} empty="Nothing waiting">
-        {waiting?.map((d) => (
-          <tr key={d.id}><td className="font-bold">{d.number}<div className="font-normal text-slate-500">{d.jobNumber}</div></td><td>{d.party}</td>
-            <td>{d.lines.map((l: any) => `${l.partName}: ${l.qty}`).join(', ')}</td><td>{dmy(d.date)}<div className="text-slate-500">{d.issuedBy}</div></td>
-            <td><button className={btnPrimary} onClick={() => setReceiving(d)}>Confirm receipt</button></td></tr>
+  return (
+    <div className="space-y-3">
+      <Header title="Cutting Status" hint="Cutting done by Nesting, with the quantity ready for the next work." problem={problem}
+        action={<button className={btnGhost} onClick={load}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>} />
+      <Table head={['Work', 'Project', 'Part', 'Cut', 'Status']} rows={works} empty="No cutting work yet">
+        {works?.map((w) => (
+          <tr key={w.id}>
+            <td className="font-bold">{w.number}</td>
+            <td>{f(w, 'project_type') === 'external' ? f(w, 'customer_name') : f(w, 'project_name')}</td>
+            <td>{f(w, 'task_name')}</td>
+            <td className="min-w-[120px]"><b>{f(w, 'done_qty')}</b> of {w.quantity}<ProgressBar value={(f(w, 'done_qty') / w.quantity) * 100} tone={w.status === 'done' ? 'green' : 'brand'} /></td>
+            <td><span className={`px-2 py-0.5 rounded-md border font-bold whitespace-nowrap ${WORK_STATUS[w.status]?.cls}`}>{WORK_STATUS[w.status]?.label}</span>
+              {f(w, 'done_at') && <div className="text-[11px] text-slate-500">{when(f(w, 'done_at'))}</div>}</td>
+          </tr>
         ))}
       </Table>
-
-      <h2 className="text-sm font-black">Cutting progress of our projects</h2>
-      <Table head={['Request', 'Project', 'Part', 'Required', 'Cut', 'Pending', 'Received', 'Due', 'Status']} rows={jobs.data} empty="No cutting request yet">
-        {jobs.data?.flatMap((j) => j.parts.map((p: any, i: number) => (
-          <tr key={`${j.id}-${p.id}`}>
-            <td className="font-bold">{i === 0 ? j.number : ''}</td><td>{i === 0 ? j.party : ''}</td>
-            <td>{p.partName} · {p.thicknessMm} mm<div className="text-slate-500">{p.drawingNumber}</div></td><td>{p.requiredQty}</td>
-            <td className="min-w-24 font-bold text-emerald-700">{p.goodQty}<ProgressBar value={(p.goodQty * 100) / p.requiredQty} /></td>
-            <td className="font-bold">{p.pendingQty}</td><td>{p.receivedQty}</td><td>{dmy(j.expectedDate)}</td><td><Chip value={j.status} /></td>
-          </tr>
-        )))}
-      </Table>
-      {adding && <JobForm type="internal" onClose={() => setAdding(false)} onSaved={reload} />}
-      {receiving && <ReceiveModal dispatch={receiving} onClose={() => setReceiving(null)} onSaved={reload} />}
     </div>
   );
 }

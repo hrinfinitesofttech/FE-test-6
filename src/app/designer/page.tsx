@@ -55,7 +55,7 @@ export default function DesignerDashboardPage() {
   const shortcuts = [
     ...registry.filter((p) => !strict || canViewPageHref(currentUser, p.href)).map((p) => ({ label: p.label, href: p.href })),
     { label: 'Design Approvals', href: '/designer/approval' },
-    { label: 'Nesting Jobs (shared files)', href: '/nesting' },
+    { label: 'Nesting Work', href: '/nesting' },
   ];
 
   return (

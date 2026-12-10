@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Banknote, Download, HandCoins, IndianRupee, Printer, Settings2 } from 'lucide-react';
 import { request } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
-import { btnGhost, btnPrimary, cardCls, errText, inputCls, thCls } from '../../../components/nesting/common';
+import { btnGhost, btnPrimary, cardCls, errText, inputCls, thCls } from '../../../components/shared/ui';
 import { BASE, exportSheet, hm, monthName, printSheet, rupees, thisMonth } from '../../../components/hr/wage/lib';
 import { AdvanceModal, EmployeeModal, PayModal, RatesModal, SettingsModal } from '../../../components/hr/wage/modals';
 

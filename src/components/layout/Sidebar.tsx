@@ -1,6 +1,5 @@
 'use client';
 
-import { NESTING_GROUPS, groupOfPath, visibleGroupPages } from '../../lib/nestingGroups';
 import { userModuleIds } from '../../lib/departmentModules';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -290,9 +289,7 @@ export function Sidebar() {
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
     if (pathname === href) return true;
-    if (href === '/crm' || href === '/designer') return pathname === href;
-    // Nesting dashboard / job pages: highlighted for /nesting and /nesting/<job>, but not for its two report pages
-    if (href === '/nesting') return !['production-review', 'material-estimate', 'cutting', 'job-work'].some((x) => pathname.startsWith(`/nesting/${x}`)) && pathname.startsWith('/nesting');
+    if (href === '/crm' || href === '/designer' || href === '/nesting') return pathname === href;
     return pathname.startsWith(href + '/');
   };
 
@@ -755,17 +752,18 @@ export function Sidebar() {
 
           {nestingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
-              {NESTING_GROUPS.map((g) => {
-                const pages = visibleGroupPages(currentUser, g.keys);
-                if (pages.length === 0) return null;
-                const inGroup = groupOfPath(pathname)?.id === g.id;
-                return (
-                  <Link key={g.id} href={pages[0].href} className={cn(subNavItemClass('/__none__'), inGroup && 'bg-crm-brand-700 text-white font-medium shadow-xs hover:bg-crm-brand-800 hover:text-white [&_svg]:!text-white [&_span]:!text-white')}>
-                    <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                    <span>{g.label}</span>
-                  </Link>
-                );
-              })}
+              {pageVisible('/nesting') && (
+                <Link href="/nesting" className={subNavItemClass('/nesting')}>
+                  <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  <span>Nesting Work</span>
+                </Link>
+              )}
+              {pageVisible('/nesting/store') && (
+                <Link href="/nesting/store" className={subNavItemClass('/nesting/store')}>
+                  <Package className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  <span>Sheet Store</span>
+                </Link>
+              )}
             </div>
           )}
         </div>

@@ -17,7 +17,46 @@ import { toast } from '@/context/ToastContext';
 
 export default function VisitsPage() {
   const router = useRouter();
-  const { siteVisits, addSiteVisit, updateSiteVisit, deleteSiteVisit, leads, employees, isInitialLoading } = useERP();
+  const { siteVisits, addSiteVisit, updateSiteVisit, deleteSiteVisit, leads, employees, isInitialLoading, addFollowUp, updateLead } = useERP();
+
+  const [followFor, setFollowFor] = useState<SiteVisit | null>(null);
+  const [followDate, setFollowDate] = useState('');
+  const [followTime, setFollowTime] = useState('11:00');
+  const [followNote, setFollowNote] = useState('');
+  const today = new Date().toLocaleDateString('en-CA');
+
+  const openFollowUp = (v: SiteVisit) => {
+    setFollowFor(v);
+    setFollowDate('');
+    setFollowTime('11:00');
+    setFollowNote('');
+  };
+
+  const handleFollowUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = followFor;
+    if (!v || !followDate) return;
+    const [h, m] = (followTime || '11:00').split(':').map(Number);
+    const time = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+    addFollowUp({
+      leadOrCustomerId: v.leadId || v.customerId || v.id,
+      leadOrCustomerName: `${v.customerName}${v.contactPerson && v.contactPerson !== 'N/A' ? ` (${v.contactPerson})` : ''}`,
+      entityType: v.leadId ? 'lead' : v.enquiryId ? 'enquiry' : 'customer',
+      enquiryId: v.enquiryId || undefined,
+      type: 'call',
+      assignedToId: v.employeeId || 'EMP-001',
+      assignedToName: v.employeeName || 'Sales Team',
+      date: followDate,
+      time,
+      priority: 'medium',
+      purpose: `Site Visit Follow-up (${v.visitNo})`,
+      notes: followNote.trim(),
+      status: 'pending',
+    });
+    updateSiteVisit(v.id, { nextFollowUpDate: followDate, nextAction: `Next Follow-up on ${followDate}` });
+    if (v.leadId) updateLead(v.leadId, { nextFollowUpDate: followDate });
+    setFollowFor(null);
+  };
 
   const [showModal, setShowModal] = useState(false);
   const [viewingVisit, setViewingVisit] = useState<SiteVisit | null>(null);
@@ -196,6 +235,16 @@ export default function VisitsPage() {
               Follow-up: {formatDate(v.nextFollowUpDate)}
             </span>
           )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openFollowUp(v);
+            }}
+            className="mt-1 px-2 py-0.5 rounded border border-[color:var(--crm-brand-600)] text-[color:var(--crm-brand-700)] text-[10.5px] font-bold whitespace-nowrap cursor-pointer"
+          >
+            + Add Follow-up
+          </button>
         </div>
       ),
     },
@@ -233,6 +282,42 @@ export default function VisitsPage() {
         pageSizeOptions={[10, 25, 50, 100]}
         getRowKey={(v, i) => v.id || v.visitNo || i}
       />
+
+      {followFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+          <form onSubmit={handleFollowUp} className="bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-3 text-xs">
+            <div>
+              <h3 className="text-base font-bold text-[#1E293B]">Add Follow-up</h3>
+              <p className="text-[#64748B]">{followFor.customerName} • {followFor.visitNo}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="font-bold text-[#475569]">
+                Date *
+                <input type="date" required min={today} value={followDate} onChange={(e) => setFollowDate(e.target.value)}
+                  className="mt-1 w-full border border-[#E2E8F0] rounded-lg p-2 font-normal" />
+              </label>
+              <label className="font-bold text-[#475569]">
+                Time
+                <input type="time" value={followTime} onChange={(e) => setFollowTime(e.target.value)}
+                  className="mt-1 w-full border border-[#E2E8F0] rounded-lg p-2 font-normal" />
+              </label>
+            </div>
+            <label className="block font-bold text-[#475569]">
+              Note
+              <textarea rows={3} value={followNote} onChange={(e) => setFollowNote(e.target.value)}
+                className="mt-1 w-full border border-[#E2E8F0] rounded-lg p-2 font-normal" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setFollowFor(null)} className="px-4 py-2 font-semibold border border-[#E2E8F0] rounded-lg">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 font-bold bg-[color:var(--crm-brand-600)] text-white rounded-lg">
+                Save Follow-up
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* VIEW DETAILS MODAL */}
       {viewingVisit && (

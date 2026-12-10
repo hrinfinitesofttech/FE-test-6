@@ -1,5 +1,6 @@
 'use client';
 
+import { ApprovalsBox } from './ApprovalsBox';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Briefcase, Clock, UserCheck } from 'lucide-react';
@@ -7,7 +8,6 @@ import { useERP } from '../../context/ERPContext';
 import { api } from '../../lib/apiClient';
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin, type PageDef } from '../../lib/pageRegistry';
 import { userModuleIds } from '../../lib/departmentModules';
-import { NESTING_GROUPS, visibleGroupPages } from '../../lib/nestingGroups';
 import { moduleIcon, pageIcon } from '../../lib/moduleIcons';
 import MyHrmsDashboardPage from '../../app/my/dashboard/page';
 
@@ -50,15 +50,10 @@ export function EmployeeHome() {
     const allowed = (p: PageDef) => !strict || canViewPageHref(currentUser, p.href);
     return modules.map((id) => {
       const mod = PAGE_REGISTRY.find((m) => m.id === id)!;
-      let tiles: Tile[];
-      if (id === 'nesting') {
-        tiles = NESTING_GROUPS.map((g) => visibleGroupPages(currentUser, g.keys)[0] && { key: g.id, label: g.label, href: visibleGroupPages(currentUser, g.keys)[0].href }).filter(Boolean) as Tile[];
-      } else {
-        const order = MOST_USED[id];
-        const pages = mod.pages.filter(allowed);
-        const picked = order ? order.map((k) => pages.find((p) => p.key === `${id}.${k}`)).filter(Boolean) as PageDef[] : pages.slice(0, 8);
-        tiles = picked.map((p) => ({ key: p.key, label: p.label, href: p.href }));
-      }
+      const order = MOST_USED[id];
+      const pages = mod.pages.filter(allowed);
+      const picked = order ? order.map((k) => pages.find((p) => p.key === `${id}.${k}`)).filter(Boolean) as PageDef[] : pages.slice(0, 8);
+      const tiles: Tile[] = picked.map((p) => ({ key: p.key, label: p.label, href: p.href }));
       return { id, name: mod.name, tiles };
     }).filter((s) => s.tiles.length > 0);
   }, [modules, currentUser, strict]);
@@ -82,6 +77,8 @@ export function EmployeeHome() {
           {punched ? `Checked in ${today.checkIn}` : 'Not punched in yet'}
         </Link>
       </div>
+
+      <ApprovalsBox />
 
       <div className="inline-flex items-center bg-slate-200/60 p-1 rounded-xl" role="tablist" aria-label="Dashboard view">
         {([['dept', deptName, Briefcase], ['hrms', 'HRMS', UserCheck]] as const).map(([k, label, Icon]) => (

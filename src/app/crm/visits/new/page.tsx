@@ -335,25 +335,6 @@ function VisitFormContent() {
         updateSiteVisit(paramEditId, scheduledPayload);
       } else {
         addSiteVisit(scheduledPayload);
-
-        // Schedule follow up so it appears on CRM calendar / reminders
-        addFollowUp({
-          leadOrCustomerId: selectedEntityInfo.id,
-          leadOrCustomerName: targetName,
-          entityType,
-          enquiryId,
-          type: 'visit',
-          assignedToId: emp?.id || 'EMP-001',
-          assignedToName: empName,
-          date: visitDate,
-          time: visitTime ? (visitTime.includes(':') ? `${visitTime}` : '11:00 AM') : '11:00 AM',
-          priority: 'high',
-          purpose: purpose.trim() || `Scheduled Site Visit: ${selectedEntityInfo.name}`,
-          notes: `Site location: ${location.trim()}. Contact: ${selectedEntityInfo.contactPerson} (${selectedEntityInfo.mobile})`,
-          interestStatus: 'in_discussion',
-          productItem: selectedEntityInfo.product,
-          status: 'pending',
-        });
       }
 
       router.push('/crm/visits');
@@ -420,7 +401,9 @@ function VisitFormContent() {
       }
 
       // If Next Follow-up is scheduled from site visit, automatically create follow-up entry
-      if (hasScheduleNext && nextFollowUpDate) {
+      // Only a newly chosen date adds a follow-up (re-saving an old report must not repeat it)
+      const previousDate = paramEditId ? siteVisits.find((v) => v.id === paramEditId)?.nextFollowUpDate : undefined;
+      if (hasScheduleNext && nextFollowUpDate && nextFollowUpDate !== previousDate) {
         let nextTimeDisplay = '11:00 AM';
         if (nextFollowUpTime && nextFollowUpTime.includes(':')) {
           const [nh, nm] = nextFollowUpTime.split(':');

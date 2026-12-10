@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from './ToastContext';
+import { findCompanyFollowUp, mergeFollowUp, nextFollowUpNo } from '../lib/followUps';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getModule, getPageGrants, matchPageByLabel, normalizeModuleId } from '../lib/pageRegistry';
 import { usePathname } from 'next/navigation';
@@ -6457,10 +6458,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     // Auto-schedule initial follow-up if nextFollowUpDate was provided during lead registration
     if (newLead.nextFollowUpDate) {
-      const flwNo = `FLW-2026-${String(followUps.length + 1).padStart(4, '0')}`;
-      const initialFlw: FollowUp = {
-        id: flwNo,
-        followUpNo: flwNo,
+      addFollowUp({
         leadOrCustomerId: newLead.id,
         leadOrCustomerName: `${newLead.companyName} (${newLead.contactPerson})`,
         entityType: 'lead',
@@ -6473,15 +6471,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         purpose: `Initial inquiry follow-up for ${newLead.productName}`,
         notes: newLead.requirementDescription || 'Lead registration initial follow-up',
         status: 'pending',
-      };
-      setFollowUps((prev) => {
-        const updated = [initialFlw, ...prev.filter((f) => f.id !== flwNo)];
-        if (typeof window !== 'undefined') {
-          try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(updated)); } catch (_) {}
-        }
-        return updated;
       });
-      api.crm.followUps.create(initialFlw).catch((err) => console.warn('Failed to sync initial follow-up:', err));
     }
 
     return newLead;
@@ -6865,77 +6855,78 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Follow-ups & Visits & Exhibitions
-  const addFollowUp = (flwData: Omit<FollowUp, 'id' | 'followUpNo'>): FollowUp => {
-    const flwNo = `FLW-2026-${String(followUps.length + 1).padStart(4, '0')}`;
-    const newFlw: FollowUp = {
-      ...flwData,
-      id: flwNo,
-      followUpNo: flwNo,
-    };
-    setFollowUps((prev) => {
-      const updated = [newFlw, ...prev.filter((f) => f.id !== flwNo && f.followUpNo !== flwNo)];
-      if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(updated)); } catch (_) {}
+  // Latest list, also visible to a second call made before the next render
+  const followUpsRef = useRef<FollowUp[]>(followUps);
+  followUpsRef.current = followUps;
+  // Server calls for one follow-up run in order (create before update)
+  const followUpQueue = useRef<Record<string, Promise<string>>>({});
+
+  const saveFollowUps = (list: FollowUp[]) => {
+    followUpsRef.current = list;
+    setFollowUps(list);
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(list)); } catch (_) {}
+    }
+  };
+
+  const queueFollowUp = (id: string, job: (serverId: string) => Promise<any>) => {
+    const previous = followUpQueue.current[id] || Promise.resolve(id);
+    followUpQueue.current[id] = previous.then(async (serverId) => {
+      try {
+        const res: any = await job(serverId);
+        return String(res?.id || serverId);
+      } catch (err) {
+        console.warn('Failed to sync follow-up:', err);
+        return serverId;
       }
-      return updated;
     });
+  };
+
+  const addFollowUp = (flwData: Omit<FollowUp, 'id' | 'followUpNo'>): FollowUp => {
+    const list = followUpsRef.current;
+    const { id: _id, followUpNo: _no, ...data } = flwData as Partial<FollowUp>;
+    const existing = findCompanyFollowUp(list, flwData);
+
+    if (existing) {
+      const merged = mergeFollowUp(existing, data);
+      saveFollowUps([merged, ...list.filter((f) => f.id !== existing.id)]);
+      logAction('UPDATE', 'CRM', 'Follow-ups', merged.id, `Added follow-up for ${merged.leadOrCustomerName}`);
+      const { id, followUpNo, ...updates } = merged;
+      queueFollowUp(id, (serverId) => api.crm.followUps.update(serverId, updates));
+      toast.success(`Added to existing follow-up ${followUpNo || id}`);
+      return merged;
+    }
+
+    const flwNo = nextFollowUpNo(list);
+    const newFlw = { ...data, id: flwNo, followUpNo: flwNo } as FollowUp;
+    saveFollowUps([newFlw, ...list]);
     logAction('CREATE', 'CRM', 'Follow-ups', flwNo, `Scheduled follow-up for ${newFlw.leadOrCustomerName}`);
-    api.crm.followUps.create(newFlw).then((res) => {
-      if (res && (res.id || res.follow_up_no || res.followUpNo)) {
-        const syncedFlw: FollowUp = {
-          ...newFlw,
-          ...res,
-          id: String(res.id || newFlw.id),
-          followUpNo: res.followUpNo || res.follow_up_no || newFlw.followUpNo,
-          leadOrCustomerId: res.leadOrCustomerId || res.lead_or_customer_id || newFlw.leadOrCustomerId,
-          leadOrCustomerName: res.leadOrCustomerName || res.lead_or_customer_name || newFlw.leadOrCustomerName,
-          entityType: res.entityType || res.entity_type || newFlw.entityType,
-          enquiryId: res.enquiryId || res.enquiry_id || newFlw.enquiryId,
-          quotationId: res.quotationId || res.quotation_id || newFlw.quotationId,
-          outcome: res.outcome || newFlw.outcome,
-          customerResponse: res.customerResponse || res.customer_response || newFlw.customerResponse,
-          nextFollowUpDate: res.nextFollowUpDate || res.next_follow_up_date || newFlw.nextFollowUpDate,
-          interestStatus: res.interestStatus || res.interest_status || newFlw.interestStatus,
-          productItem: res.productItem || res.product_item || newFlw.productItem,
-        };
-        setFollowUps((prev) => {
-          const updated = prev.map((f) => (f.id === flwNo ? syncedFlw : f));
-          if (typeof window !== 'undefined') {
-            try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(updated)); } catch (_) {}
-          }
-          return updated;
-        });
+    queueFollowUp(flwNo, async () => {
+      const res: any = await api.crm.followUps.create(newFlw);
+      if (res?.id && res.id !== flwNo) {
+        const no = res.followUpNo || res.follow_up_no || res.id;
+        saveFollowUps(followUpsRef.current.map((f) => (f.id === flwNo ? { ...f, id: String(res.id), followUpNo: no } : f)));
+        followUpQueue.current[String(res.id)] = followUpQueue.current[flwNo];
       }
-    }).catch((err) => console.warn('Failed to sync follow-up:', err));
+      return res;
+    });
     return newFlw;
   };
 
   const updateFollowUp = (id: string, updates: Partial<FollowUp>) => {
-    setFollowUps((prev) => {
-      const updated = prev.map((f) =>
-        f.id === id || f.followUpNo === id ? { ...f, ...updates } : f
-      );
-      if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(updated)); } catch (_) {}
-      }
-      return updated;
-    });
+    saveFollowUps(followUpsRef.current.map((f) => (f.id === id || f.followUpNo === id ? { ...f, ...updates } : f)));
     logAction('UPDATE', 'CRM', 'Follow-ups', id, `Updated follow-up: ${id}`);
-    api.crm.followUps.update(id, updates).catch((err) => console.warn('Failed to update follow-up:', err));
+    queueFollowUp(id, (serverId) => api.crm.followUps.update(serverId, updates));
   };
 
   const completeFollowUp = (id: string, notes: string, nextDate?: string) => {
-    setFollowUps((prev) => {
-      const updated = prev.map((f) =>
-        f.id === id ? { ...f, status: 'completed' as const, completedNotes: notes, nextFollowUpDate: nextDate } : f
-      );
-      if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_followUps', JSON.stringify(updated)); } catch (_) {}
-      }
-      return updated;
-    });
+    saveFollowUps(followUpsRef.current.map((f) =>
+      f.id === id ? { ...f, status: 'completed' as const, completedNotes: notes, nextFollowUpDate: nextDate } : f
+    ));
     logAction('UPDATE', 'CRM', 'Follow-ups', id, `Completed follow-up: ${notes}`);
-    api.crm.followUps.complete(id, { notes, nextDate }).catch((err) => console.warn('Failed to complete follow-up:', err));
+    queueFollowUp(id, async (serverId) => {
+      await api.crm.followUps.complete(serverId, { notes, nextDate });
+    });
   };
 
   const addSiteVisit = (visitData: Omit<SiteVisit, 'id' | 'visitNo'>): SiteVisit => {
