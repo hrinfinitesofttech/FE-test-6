@@ -20,6 +20,7 @@ import {
   Download,
   X,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ChartOfAccountsPage() {
   const { chartOfAccounts, addChartOfAccount } = useERP();
@@ -239,7 +240,7 @@ export default function ChartOfAccountsPage() {
 
               <div>
                 <label className="block text-[color:var(--crm-text-secondary)] mb-1">Opening Balance (₹)</label>
-                <input
+                <NumInput
                   type="number"
                   placeholder="0"
                   value={openingBalance}

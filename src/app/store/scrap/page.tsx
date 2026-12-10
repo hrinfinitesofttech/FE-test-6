@@ -6,6 +6,7 @@ import { ScrapEntry, ScrapStatus } from '../../../types/store';
 import { Trash2, Plus, AlertTriangle, Cpu, X } from 'lucide-react';
 import { ERPListPageLayout } from '../../../components/ui/ERPListPageLayout';
 import { toast } from '@/context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ScrapPage() {
   const { scrapEntries, addScrapEntry, itemMasters, warehouses, projectJobs } = useERP();
@@ -245,7 +246,7 @@ export default function ScrapPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Quantity ({selectedItem?.uom})</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={qty}
                     onChange={(e) => setQty(Number(e.target.value))}
@@ -254,7 +255,7 @@ export default function ScrapPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Est. Scrap Value (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={val}
                     onChange={(e) => setVal(Number(e.target.value))}

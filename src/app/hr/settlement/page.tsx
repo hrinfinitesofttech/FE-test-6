@@ -26,6 +26,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { FullAndFinalSettlementItem } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function FullAndFinalSettlementPage() {
   const {
@@ -687,7 +688,7 @@ export default function FullAndFinalSettlementPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Pending Salary (Days)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.pendingSalaryDays}
                         onChange={(e) => {
@@ -700,7 +701,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Pending Salary (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.pendingSalaryAmount}
                         onChange={(e) => setFormData({ ...formData, pendingSalaryAmount: Number(e.target.value) })}
@@ -712,7 +713,7 @@ export default function FullAndFinalSettlementPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Leave Encash. (Days)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.leaveEncashmentDays}
                         onChange={(e) => {
@@ -725,7 +726,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Leave Encash. (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.leaveEncashmentAmount}
                         onChange={(e) => setFormData({ ...formData, leaveEncashmentAmount: Number(e.target.value) })}
@@ -737,7 +738,7 @@ export default function FullAndFinalSettlementPage() {
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="text-[10px] text-[color:var(--crm-text-secondary)] block">Bonus (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.bonusIncentive}
                         onChange={(e) => setFormData({ ...formData, bonusIncentive: Number(e.target.value) })}
@@ -746,7 +747,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[10px] text-[color:var(--crm-text-secondary)] block">Overtime (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.overtimeAmount}
                         onChange={(e) => setFormData({ ...formData, overtimeAmount: Number(e.target.value) })}
@@ -755,7 +756,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[10px] text-[color:var(--crm-text-secondary)] block">Expense (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.reimbursementsAmount}
                         onChange={(e) => setFormData({ ...formData, reimbursementsAmount: Number(e.target.value) })}
@@ -779,7 +780,7 @@ export default function FullAndFinalSettlementPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Advance Recovery (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.advanceRecovery}
                         onChange={(e) => setFormData({ ...formData, advanceRecovery: Number(e.target.value) })}
@@ -788,7 +789,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Loan Recovery (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.loanRecovery}
                         onChange={(e) => setFormData({ ...formData, loanRecovery: Number(e.target.value) })}
@@ -800,7 +801,7 @@ export default function FullAndFinalSettlementPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Notice Shortfall (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.noticePeriodRecovery}
                         onChange={(e) => setFormData({ ...formData, noticePeriodRecovery: Number(e.target.value) })}
@@ -809,7 +810,7 @@ export default function FullAndFinalSettlementPage() {
                     </div>
                     <div>
                       <label className="text-[11px] text-[color:var(--crm-text-secondary)] block">Other Deductions (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         value={formData.otherDeductions}
                         onChange={(e) => setFormData({ ...formData, otherDeductions: Number(e.target.value) })}

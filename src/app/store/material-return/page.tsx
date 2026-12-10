@@ -8,6 +8,7 @@ import { CornerUpLeft, Plus, Search, Cpu, CheckCircle, Printer, X, Eye, AlertCir
 import { ERPListPageLayout } from '../../../components/ui/ERPListPageLayout';
 import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
+import { NumInput } from '@/components/ui/NumInput';
 
 function MaterialReturnContent() {
   const searchParams = useSearchParams();
@@ -653,7 +654,7 @@ function MaterialReturnContent() {
                       </button>
                     )}
                   </div>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     min="0.01"

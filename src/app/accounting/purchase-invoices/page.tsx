@@ -7,6 +7,7 @@ import { PurchaseInvoice } from '../../../types/accounting';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { toast } from '../../../context/ToastContext';
 import { FileText, Search, Plus, Filter, CheckCircle2, Clock, Eye, Download, Building, ShieldCheck, Scale } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function PurchaseInvoicesPage() {
   const router = useRouter();
@@ -441,7 +442,7 @@ export default function PurchaseInvoicesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Taxable Amount (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     min="0.01"
@@ -454,7 +455,7 @@ export default function PurchaseInvoicesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">GST Rate (%)</label>
-                  <input
+                  <NumInput
                     type="number"
                     placeholder="18"
                     value={taxRate}
@@ -480,7 +481,7 @@ export default function PurchaseInvoicesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">TDS Rate (%)</label>
-                  <input
+                  <NumInput
                     type="number"
                     placeholder="0"
                     disabled={!tdsSection}

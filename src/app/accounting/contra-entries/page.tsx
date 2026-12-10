@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { RotateCcw, Plus, Search, Landmark, Coins, ArrowRightLeft, Trash2, CheckCircle2, AlertCircle, ArrowUpRight, ArrowDownLeft, X } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ContraEntriesPage() {
   const { currentUser, contraEntries, addContraEntry, deleteContraEntry, bankAccounts, chartOfAccounts } = useERP();
@@ -336,7 +337,7 @@ export default function ContraEntriesPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Transfer Amount (₹) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     min="1"

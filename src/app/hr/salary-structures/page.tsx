@@ -7,6 +7,7 @@ import { payrollApi, money, errorText } from '../../../lib/payrollApi';
 import {
   card, inputCls, btn, btnPrimary, thCls, Loading, ErrorBanner, Modal, Field, usePaged, Pager, downloadCsv, localISO,
 } from '../attendance/_parts/shared';
+import { NumInput } from '@/components/ui/NumInput';
 
 type Row = {
   employeeId: string; employeeName: string; department: string; designation: string; joiningDate: string;
@@ -141,7 +142,7 @@ export default function SalaryStructuresPage() {
   const cur = rows?.find((r) => r.employeeId === detail) || null;
   const numCell = (r: Row, k: (typeof NUM)[number]) => (
     <td key={k} className="px-1 py-1.5">
-      <input type="number" min={0} step="1" value={r[k]} onChange={(e) => patch(r.employeeId, { [k]: e.target.value } as any)} aria-label={`${r.employeeName} ${k}`}
+      <NumInput type="number" min={0} step="1" value={r[k]} onChange={(e) => patch(r.employeeId, { [k]: e.target.value } as any)} aria-label={`${r.employeeName} ${k}`}
         className="w-24 text-right font-mono text-xs bg-transparent border border-transparent hover:border-slate-300 focus:border-amber-500 rounded-lg px-2 py-1 focus:outline-none" />
     </td>
   );
@@ -209,7 +210,7 @@ export default function SalaryStructuresPage() {
                         {!r.bankOk && <div className="text-[10px] text-rose-600">No bank account on profile</div>}
                       </td>
                       <td className="px-2 py-1.5 whitespace-nowrap">
-                        <input type="number" min={0} placeholder="Gross" value={grossIn[r.employeeId] || ''} onChange={(e) => setGrossIn({ ...grossIn, [r.employeeId]: e.target.value })} aria-label={`${r.employeeName} gross to split`}
+                        <NumInput type="number" min={0} placeholder="Gross" value={grossIn[r.employeeId] || ''} onChange={(e) => setGrossIn({ ...grossIn, [r.employeeId]: e.target.value })} aria-label={`${r.employeeName} gross to split`}
                           className="w-20 text-right font-mono text-xs border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500" />
                         <button onClick={() => applySplit(r)} className="ml-1 p-1 rounded-lg hover:bg-slate-100 cursor-pointer" title="Split gross into components" aria-label="Split"><Wand2 className="w-3.5 h-3.5 text-amber-700" /></button>
                       </td>

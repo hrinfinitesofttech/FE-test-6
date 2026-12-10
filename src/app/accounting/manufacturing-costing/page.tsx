@@ -7,6 +7,7 @@ import { toast } from '../../../context/ToastContext';
 import {
   CrudTable, DataTable, ErrorBox, Field, Loading, PageHeader, Stat, Tabs, act, api, asList, btn, btnPrimary, card, fmtDate, inputCls, inr, today, useLoad,
 } from '../../../components/accounting/FinKit';
+import { NumInput } from '@/components/ui/NumInput';
 
 const KINDS = [
   { value: 'material', label: 'Raw material' }, { value: 'labour', label: 'Direct labour' }, { value: 'job_work', label: 'Job work' }, { value: 'overhead', label: 'Electricity & machinery' },
@@ -112,7 +113,7 @@ function JobCalc() {
     <div className={`${card} p-4 space-y-3 max-w-3xl`}>
       <h2 className="text-sm font-extrabold flex items-center gap-2"><Calculator className="w-4 h-4" /> Job costing calculator</h2>
       <p className="text-[11px] text-slate-500">Change the amounts to check the profit of an order before you quote. This is only a calculator - nothing is saved.</p>
-      <div className="grid sm:grid-cols-2 gap-3">{L.map(([k, label]) => <label key={k} className="text-xs font-semibold">{label} (₹)<input type="number" className={`${inputCls} mt-1`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}</div>
+      <div className="grid sm:grid-cols-2 gap-3">{L.map(([k, label]) => <label key={k} className="text-xs font-semibold">{label} (₹)<NumInput type="number" className={`${inputCls} mt-1`} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>)}</div>
       <div className="grid grid-cols-3 gap-3"><Stat label="Total job cost" value={`₹ ${inr(cost)}`} /><Stat label="Profit / loss" value={`₹ ${inr(profit)}`} tone={profit >= 0 ? 'good' : 'bad'} /><Stat label="Margin" value={n('sales') ? `${((profit / n('sales')) * 100).toFixed(2)}%` : '—'} tone={profit >= 0 ? 'good' : 'bad'} /></div>
     </div>
   );

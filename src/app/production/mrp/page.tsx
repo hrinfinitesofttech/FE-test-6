@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { NumInput } from '@/components/ui/NumInput';
 
 function MRPContent() {
   const searchParams = useSearchParams();
@@ -775,7 +776,7 @@ function MRPContent() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-[color:var(--crm-text-secondary)] mb-1">Quantity</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     value={issueQty}

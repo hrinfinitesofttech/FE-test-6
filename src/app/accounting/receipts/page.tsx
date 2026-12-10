@@ -12,6 +12,7 @@ import {
 import { BankAccount, SalesInvoice } from '../../../types/accounting';
 import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
+import { NumInput } from '@/components/ui/NumInput';
 
 function numberToIndianWords(num: number): string {
   if (!num || isNaN(num) || num <= 0) return 'Zero Rupees Only';
@@ -665,7 +666,7 @@ function CustomerReceiptsContent() {
                 <label className="block text-[color:var(--crm-text-secondary)] font-bold mb-1">Amount Received (₹) *</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-bold text-[color:var(--crm-text-secondary)]">₹</span>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     placeholder="e.g. 500000"

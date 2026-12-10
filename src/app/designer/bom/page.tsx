@@ -35,6 +35,7 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 interface NewBOMFormItem {
   id: string;
@@ -1605,7 +1606,7 @@ export default function MasterBOMPage() {
 
                           {/* QTY */}
                           <td className="p-1.5">
-                            <input
+                            <NumInput
                               type="number"
                               min="1"
                               step="1"
@@ -1809,7 +1810,7 @@ export default function MasterBOMPage() {
                   <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
                     QTY (QUANTITY):
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     step="1"

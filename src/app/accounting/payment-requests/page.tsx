@@ -6,6 +6,7 @@ import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg } from '../../../lib/accountsApi';
 import { request } from '../../../lib/apiClient';
 import { PageHeader, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Modal, Field, Stat, StatusPill } from '../../../components/accounting/AccUI';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function PaymentRequestsPage() {
   const [status, setStatus] = useState('');
@@ -92,12 +93,12 @@ export default function PaymentRequestsPage() {
         <Modal title={`Pay ${pay.request_no} — ${pay.supplier_name}`} onClose={() => setPay(null)}>
           <div className="space-y-3">
             <p className="text-xs">Outstanding: <b>₹{inr(pay.balance, false)}</b></p>
-            <Field label="Amount (₹)"><input type="number" min={0} step="0.01" className={inputCls} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} /></Field>
+            <Field label="Amount (₹)"><NumInput type="number" min={0} step="0.01" className={inputCls} value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} /></Field>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="TDS section"><select className={inputCls} value={payForm.tds_section} onChange={(e) => setPayForm({ ...payForm, tds_section: e.target.value, tds_amount: '' })}><option value="">No TDS</option>{['194C', '194H', '194I', '194J', '194A', '194Q'].map((x) => <option key={x}>{x}</option>)}</select></Field>
                 {payForm.tds_section && <button type="button" className={btnGhost} onClick={calcTds}>Calculate</button>}
-                {payForm.tds_section && <Field label="TDS (₹)"><input type="number" step="0.01" className={inputCls} value={payForm.tds_amount} onChange={(e) => setPayForm({ ...payForm, tds_amount: e.target.value })} /></Field>}
+                {payForm.tds_section && <Field label="TDS (₹)"><NumInput type="number" step="0.01" className={inputCls} value={payForm.tds_amount} onChange={(e) => setPayForm({ ...payForm, tds_amount: e.target.value })} /></Field>}
               </div>
               {payForm.tds_section && <p className="text-[11px] text-slate-600">Cash paid from the bank = ₹{inr((Number(payForm.amount) || 0) - (Number(payForm.tds_amount) || 0), false)}; the request is settled by the full amount above.</p>}
             </div>
@@ -114,7 +115,7 @@ export default function PaymentRequestsPage() {
           <div className="space-y-3">
             <Field label="Supplier / payee"><input className={inputCls} value={neu.supplier_name} onChange={(e) => setNeu({ ...neu, supplier_name: e.target.value })} /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Amount (₹)"><input type="number" min={0} step="0.01" className={inputCls} value={neu.amount} onChange={(e) => setNeu({ ...neu, amount: e.target.value })} /></Field>
+              <Field label="Amount (₹)"><NumInput type="number" min={0} step="0.01" className={inputCls} value={neu.amount} onChange={(e) => setNeu({ ...neu, amount: e.target.value })} /></Field>
               <Field label="Due date"><input type="date" className={inputCls} value={neu.due_date} onChange={(e) => setNeu({ ...neu, due_date: e.target.value })} /></Field>
               <Field label="PO number (optional)"><input className={inputCls} value={neu.po_number} onChange={(e) => setNeu({ ...neu, po_number: e.target.value })} /></Field>
               <Field label="Priority"><select className={inputCls} value={neu.priority} onChange={(e) => setNeu({ ...neu, priority: e.target.value })}>{['Low', 'Normal', 'High', 'Urgent'].map((p) => <option key={p}>{p}</option>)}</select></Field>

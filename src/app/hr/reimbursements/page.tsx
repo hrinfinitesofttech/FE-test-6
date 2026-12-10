@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { Receipt, Plus, CheckCircle2, Clock, Landmark, Download, X } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ReimbursementsPage() {
   const { reimbursementExpenses, addReimbursementExpense, updateReimbursementStatus, availableEmployees } = useERP();
@@ -180,7 +181,7 @@ export default function ReimbursementsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Amount Claimed (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: Number(e.target.value) })}

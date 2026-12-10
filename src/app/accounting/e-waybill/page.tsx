@@ -26,6 +26,7 @@ import {
 import { printContent } from '@/lib/printUtils';
 import { api } from '@/lib/apiClient';
 import { toast } from '@/context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 interface EWayBillRecord {
   id: string;
@@ -593,7 +594,7 @@ function EWayBillPageContent() {
                   <label className="block font-bold text-slate-800 mb-1">
                     Consignment Value (₹) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     value={consignmentValueInput}
@@ -645,7 +646,7 @@ function EWayBillPageContent() {
                   <label className="block font-bold text-slate-800 mb-1">
                     Distance (KM)
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     min={0}
                     placeholder="0 = from PIN codes"

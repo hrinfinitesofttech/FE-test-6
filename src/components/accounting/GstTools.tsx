@@ -8,6 +8,7 @@ import { toast } from '../../context/ToastContext';
 import {
   DataTable, ErrorBox, FormModal, Loading, Stat, act, api, btn, btnPrimary, card, downloadJson, errText, fmtDate, inputCls, inr, today, useLoad,
 } from './FinKit';
+import { NumInput } from '@/components/ui/NumInput';
 
 const PORTAL = {
   einvoice: 'https://einvoice1.gst.gov.in',
@@ -166,7 +167,7 @@ export function EwayTab({ period }: { period: string }) {
       </div>
       <div className={`${card} p-3 grid grid-cols-2 md:grid-cols-5 gap-2 items-end`}>
         <label className="text-xs font-semibold"><span>Vehicle number</span><input className={`${inputCls} mt-1`} value={t.vehicleNo} onChange={(e) => setT({ ...t, vehicleNo: e.target.value.toUpperCase() })} placeholder="GJ06AX4471" /></label>
-        <label className="text-xs font-semibold"><span>Distance (km)</span><input type="number" className={`${inputCls} mt-1`} value={t.distanceKm} onChange={(e) => setT({ ...t, distanceKm: e.target.value })} /></label>
+        <label className="text-xs font-semibold"><span>Distance (km)</span><NumInput type="number" className={`${inputCls} mt-1`} value={t.distanceKm} onChange={(e) => setT({ ...t, distanceKm: e.target.value })} /></label>
         <label className="text-xs font-semibold"><span>Transporter ID (GSTIN)</span><input className={`${inputCls} mt-1`} value={t.transporterId} onChange={(e) => setT({ ...t, transporterId: e.target.value.toUpperCase() })} /></label>
         <label className="text-xs font-semibold"><span>Transporter name</span><input className={`${inputCls} mt-1`} value={t.transporterName} onChange={(e) => setT({ ...t, transporterName: e.target.value })} /></label>
         <button className={btnPrimary} disabled={!sel.length} onClick={() => fetchFile('/gst-tools/eway/json/', `eway-bill-${period}.json`, 'POST', { invoice_numbers: sel, transport: { mode: t.mode, vehicle_no: t.vehicleNo, distance_km: t.distanceKm, transporter_id: t.transporterId, transporter_name: t.transporterName } })}>

@@ -34,6 +34,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 function ExhibitionsContent() {
   const router = useRouter();
@@ -583,7 +584,7 @@ function ExhibitionsContent() {
                   </div>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">Budget (₹)</label>
-                    <input
+                    <NumInput
                       type="number"
                       value={editBudget}
                       onChange={(e) => setEditBudget(Number(e.target.value))}
@@ -603,7 +604,7 @@ function ExhibitionsContent() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-slate-600 font-medium mb-1 text-[11px]">Total Contacts</label>
-                    <input
+                    <NumInput
                       type="number"
                       min={0}
                       value={editTotalContacts}
@@ -613,7 +614,7 @@ function ExhibitionsContent() {
                   </div>
                   <div>
                     <label className="block text-amber-800 font-medium mb-1 text-[11px]">Qualified Leads</label>
-                    <input
+                    <NumInput
                       type="number"
                       min={0}
                       value={editQualifiedLeads}
@@ -623,7 +624,7 @@ function ExhibitionsContent() {
                   </div>
                   <div>
                     <label className="block text-blue-800 font-medium mb-1 text-[11px]">Quotations Sent</label>
-                    <input
+                    <NumInput
                       type="number"
                       min={0}
                       value={editQuotationsSent}
@@ -633,7 +634,7 @@ function ExhibitionsContent() {
                   </div>
                   <div>
                     <label className="block text-emerald-800 font-medium mb-1 text-[11px]">Won Orders</label>
-                    <input
+                    <NumInput
                       type="number"
                       min={0}
                       value={editConvertedCustomers}

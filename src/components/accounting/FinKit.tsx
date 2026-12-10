@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { request } from '../../lib/apiClient';
 import { toast } from '../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export const card = 'bg-white border border-[color:var(--crm-border-default)] rounded-2xl';
 export const inputCls = 'px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-200 w-full';
@@ -178,7 +179,7 @@ export function FormModal({ title, fields, initial, onSubmit, onClose, submitLab
                 ) : f.type === 'checkbox' ? (
                   <span className="mt-2 flex items-center gap-2 font-normal"><input type="checkbox" checked={!!v[f.key]} onChange={(e) => set(f.key, e.target.checked)} /> {f.hint}</span>
                 ) : (
-                  <input type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} className={`${inputCls} mt-1`} value={v[f.key] ?? ''} placeholder={f.placeholder} readOnly={f.readOnly} autoComplete={f.type === 'password' ? 'new-password' : undefined}
+                  <NumInput type={f.type || 'text'} step={f.type === 'number' ? 'any' : undefined} className={`${inputCls} mt-1`} value={v[f.key] ?? ''} placeholder={f.placeholder} readOnly={f.readOnly} autoComplete={f.type === 'password' ? 'new-password' : undefined}
                     onChange={(e) => set(f.key, f.type === 'number' ? e.target.value : e.target.value)} />
                 )}
                 {f.hint && f.type !== 'checkbox' && <span className="block text-[10px] font-normal text-slate-500 mt-0.5">{f.hint}</span>}

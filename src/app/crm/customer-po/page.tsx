@@ -30,6 +30,7 @@ import {
   Paperclip,
   Plus,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function CustomerPOPage() {
   const router = useRouter();
@@ -676,7 +677,7 @@ export default function CustomerPOPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">PO Amount (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.01"
                     value={editPoAmount}

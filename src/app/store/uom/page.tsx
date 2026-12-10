@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { Scale, Plus, Search, Calculator, CheckCircle, X } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function UOMPage() {
   const { uoms, addUOM } = useERP();
@@ -81,7 +82,7 @@ export default function UOMPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-4 bg-[color:var(--crm-bg-app)] p-4 rounded-xl border border-[color:var(--crm-border-default)]">
           <div>
             <label className="block text-[color:var(--crm-text-secondary)] text-[11px] mb-1">Enter Quantity</label>
-            <input
+            <NumInput
               type="number"
               value={calcQty}
               onChange={(e) => setCalcQty(Number(e.target.value))}
@@ -224,7 +225,7 @@ export default function UOMPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Conversion Factor</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={conversionFactor}
                     onChange={(e) => setConversionFactor(Number(e.target.value))}

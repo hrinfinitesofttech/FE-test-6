@@ -8,6 +8,7 @@ import { ExcelImport, ImportColumn } from '../../../components/common/ExcelImpor
 import { Field, FormModal, Header, Table } from '../../../components/shared/listKit';
 import { btnGhost, btnPrimary, cardCls, errText, inputCls } from '../../../components/shared/ui';
 import { f, NEST, nestGet, when } from '../../../components/shared/nesting';
+import { NumInput } from '@/components/ui/NumInput';
 
 const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Left-over piece', adjust: 'Correction' };
 const COLS: ImportColumn[] = [
@@ -102,7 +103,7 @@ export default function NestingStorePage() {
 function AddSheets({ onClose }: { onClose: () => void }) {
   const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', remarks: '' });
   const input = (k: keyof typeof v, label: string, type = 'text') => (
-    <Field label={label}><input className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
+    <Field label={label}><NumInput className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
   );
   return (
     <FormModal title="Add sheets to the store" onClose={onClose} onSave={() => api.post(`${NEST}/sheets/`, v)}>
@@ -123,7 +124,7 @@ function UpdateStock({ sheet, onClose }: { sheet: any; onClose: () => void }) {
   const [remarks, setRemarks] = useState('');
   return (
     <FormModal title={`Update stock — ${f(sheet, 'sheet_no')}`} onClose={onClose} onSave={() => api.post(`${NEST}/sheets/${sheet.id}/stock/`, { quantity, remarks })}>
-      <Field label="Sheets in store now *"><input className={inputCls} type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <Field label="Sheets in store now *"><NumInput className={inputCls} type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
       <Field label="Reason (needed when reducing)"><input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
     </FormModal>
   );

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { History, Play, CheckCircle2, Calendar } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function DepreciationSchedulePage() {
   const { fixedAssets, depreciationEntries, runDepreciation } = useERP();
@@ -67,7 +68,7 @@ export default function DepreciationSchedulePage() {
 
             <div>
               <label className="block text-[color:var(--crm-text-secondary)] mb-1">Depreciation Amount (₹)</label>
-              <input
+              <NumInput
                 type="number"
                 placeholder="0"
                 value={depAmount}

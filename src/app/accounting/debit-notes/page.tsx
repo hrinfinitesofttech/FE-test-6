@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { toast } from '../../../context/ToastContext';
 import { CreditCard, Plus, Search, FileText } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function DebitNotesPage() {
   const { currentUser, debitNotes, addDebitNote, suppliers, purchaseInvoices } = useERP();
@@ -184,7 +185,7 @@ export default function DebitNotesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Taxable Amount (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     placeholder="0"
                     value={taxableAmount}
@@ -194,7 +195,7 @@ export default function DebitNotesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">GST Tax (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     placeholder="0"
                     value={taxAmount}

@@ -20,6 +20,7 @@ import {
   Package,
 } from 'lucide-react';
 import { FixedAsset } from '../../../types/accounting';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function FixedAssetsPage() {
   const { fixedAssets, addFixedAsset, updateFixedAsset, deleteFixedAsset } = useERP();
@@ -455,7 +456,7 @@ export default function FixedAssetsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Purchase Cost (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     min="0"
@@ -527,7 +528,7 @@ export default function FixedAssetsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Rate (%)</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="0"
                     max="100"
@@ -538,7 +539,7 @@ export default function FixedAssetsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Useful Life (Yrs)</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     value={usefulLifeYears}
@@ -628,7 +629,7 @@ export default function FixedAssetsPage() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Purchase Cost (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     value={editFormData.purchaseCost || 0}
@@ -638,7 +639,7 @@ export default function FixedAssetsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Accumulated Dep. (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={editFormData.accumulatedDepreciation || 0}
                     onChange={(e) => setEditFormData({ ...editFormData, accumulatedDepreciation: Number(e.target.value) })}

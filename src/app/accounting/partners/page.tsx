@@ -6,6 +6,7 @@ import { toast } from '../../../context/ToastContext';
 import {
   CrudTable, DataTable, ErrorBox, Field, FormModal, Loading, PageHeader, Stat, Tabs, act, api, asList, btn, btnPrimary, card, fmtDate, fyOf, inputCls, inr, today, useLoad,
 } from '../../../components/accounting/FinKit';
+import { NumInput } from '@/components/ui/NumInput';
 
 const TXN_TYPES = [
   { value: 'capital', label: 'Capital introduced' }, { value: 'additional_capital', label: 'Additional capital' }, { value: 'drawing', label: 'Personal drawing (needs approval)' },
@@ -140,7 +141,7 @@ function Distribution() {
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-semibold">Financial year<input className={`${inputCls} mt-1 !w-28`} value={fy} onChange={(e) => setFy(e.target.value)} /></label>
           <button className={btn} onClick={suggest}>Take net profit from books</button>
-          <label className="text-xs font-semibold">Distributable profit (₹)<input type="number" className={`${inputCls} mt-1 !w-44`} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <label className="text-xs font-semibold">Distributable profit (₹)<NumInput type="number" className={`${inputCls} mt-1 !w-44`} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <button className={btnPrimary} onClick={calculate}>Calculate shares</button>
         </div>
         {calc && (

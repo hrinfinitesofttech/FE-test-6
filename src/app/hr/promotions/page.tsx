@@ -23,6 +23,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { EmployeePromotionItem } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 const CADRE_GRADES = [
   'Level 1 - Trainee / Junior Associate',
@@ -664,7 +665,7 @@ export default function PromotionsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Current Annual CTC (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.oldCTC}
                     onChange={(e) => setFormData({ ...formData, oldCTC: Number(e.target.value) })}
@@ -676,7 +677,7 @@ export default function PromotionsPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     New Annual CTC (₹) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     placeholder="e.g. 600000"
                     value={formData.newCTC || ''}

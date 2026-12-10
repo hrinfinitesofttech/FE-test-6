@@ -19,6 +19,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ShiftMaster } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 const WEEKLY_OFF_DAYS: ('Thursday' | 'Sunday' | 'Saturday & Sunday' | 'Rotating')[] = [
   'Thursday',
@@ -562,7 +563,7 @@ export default function ShiftManagementPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Grace Period (Mins) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     min="0"
                     value={formData.gracePeriodMinutes}
@@ -586,7 +587,7 @@ export default function ShiftManagementPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Break Duration (Mins) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     min="0"
                     value={formData.breakDurationMinutes}

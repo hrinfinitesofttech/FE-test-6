@@ -22,6 +22,7 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 // The address travels in the enquiry's remarks as its own "Address: ..." line.
 const ADDRESS_LINE = /^Address: (.*)$/m;
@@ -493,7 +494,7 @@ function EnquiryFormContent() {
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Quantity <span className="text-rose-500">*</span>
                 </label>
-                <input
+                <NumInput
                   type="number"
                   min={1}
                   required

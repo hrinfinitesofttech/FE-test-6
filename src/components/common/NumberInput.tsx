@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { NumInput } from '@/components/ui/NumInput';
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
   value: number | string;
@@ -20,7 +21,7 @@ export default function NumberInput({ value, onValue, empty = 0, onFocus, ...res
   }, [value, empty]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <input
+    <NumInput
       {...rest}
       type="number"
       inputMode="decimal"

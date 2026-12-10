@@ -18,6 +18,7 @@ import {
   X,
   Layers,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function AssetMasterPage() {
   const { internalAssets, addInternalAsset, updateInternalAsset } = useERP();
@@ -362,7 +363,7 @@ export default function AssetMasterPage() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Purchase Cost (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.purchaseCost}
                     onChange={(e) => setFormData({ ...formData, purchaseCost: Number(e.target.value) })}

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { LeaveType, LeaveRequest } from '../../../types/hr';
 import api from '../../../lib/apiClient';
+import { NumInput } from '@/components/ui/NumInput';
 
 const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   {
@@ -1120,7 +1121,7 @@ export default function LeaveManagementPage() {
 
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Annual Quota (Days/Year)</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     value={newTypeData.annualQuota}
@@ -1134,7 +1135,7 @@ export default function LeaveManagementPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Monthly Accrual (Days)</label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.1"
                     value={newTypeData.monthlyAccrual}
@@ -1145,7 +1146,7 @@ export default function LeaveManagementPage() {
 
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Max Consecutive Days</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={newTypeData.maxConsecutiveDays}
                     onChange={(e) => setNewTypeData({ ...newTypeData, maxConsecutiveDays: Number(e.target.value) })}

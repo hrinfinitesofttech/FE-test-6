@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { SupplierQuotation, SupplierQuotationItem } from '../../../types/purchase';
 import { formatCurrency } from '../../../lib/utils';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function SupplierQuotationsPage() {
   const router = useRouter();
@@ -745,7 +746,7 @@ export default function SupplierQuotationsPage() {
                             </select>
                           </td>
                           <td className="py-2 px-3">
-                            <input
+                            <NumInput
                               type="number"
                               min="0.1"
                               step="any"
@@ -760,7 +761,7 @@ export default function SupplierQuotationsPage() {
                             />
                           </td>
                           <td className="py-2 px-3">
-                            <input
+                            <NumInput
                               type="number"
                               min="0"
                               step="any"
@@ -834,7 +835,7 @@ export default function SupplierQuotationsPage() {
                             />
                           </div>
                           <div className="w-28">
-                            <input
+                            <NumInput
                               type="number"
                               min="0"
                               step="any"

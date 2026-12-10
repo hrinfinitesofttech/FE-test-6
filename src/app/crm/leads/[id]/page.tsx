@@ -31,6 +31,7 @@ import {
   Save,
   ClipboardList,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function LeadDetailPage() {
   const params = useParams();
@@ -960,7 +961,7 @@ export default function LeadDetailPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                     <div>
                       <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Quantity</label>
-                      <input
+                      <NumInput
                         type="number"
                         min="1"
                         value={editFormData.quantity !== undefined ? editFormData.quantity : 1}
@@ -970,7 +971,7 @@ export default function LeadDetailPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Budget (₹)</label>
-                      <input
+                      <NumInput
                         type="number"
                         min="0"
                         value={editFormData.budget !== undefined ? editFormData.budget : 0}

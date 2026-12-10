@@ -10,6 +10,7 @@ import { payrollApi, asList, money, errorText, downloadFile, currentPeriod, shif
 import {
   card, inputCls, btn, btnPrimary, thCls, Loading, ErrorBanner, Modal, Field, usePaged, Pager, useSorted, SortTh, downloadCsv, localISO,
 } from '../attendance/_parts/shared';
+import { NumInput } from '@/components/ui/NumInput';
 
 const TONE: Record<string, string> = { Draft: 'bg-amber-100 text-amber-800', Approved: 'bg-blue-100 text-blue-800', Paid: 'bg-emerald-100 text-emerald-800' };
 const n = (v: any) => Number(v) || 0;
@@ -285,9 +286,9 @@ function AdjustModal({ r, onClose, onSaved }: { r: any; onClose: () => void; onS
   return (
     <Modal title={`Adjust — ${r.employeeName}`} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="Other earnings (bonus, arrears) ₹"><input type="number" min={0} className={`${inputCls} w-full`} value={oe} onChange={(e) => setOe(e.target.value)} /></Field>
-        <Field label="Other deductions (canteen, fines) ₹"><input type="number" min={0} className={`${inputCls} w-full`} value={od} onChange={(e) => setOd(e.target.value)} /></Field>
-        <Field label="TDS this month ₹"><input type="number" min={0} className={`${inputCls} w-full`} value={tds} onChange={(e) => setTds(e.target.value)} /></Field>
+        <Field label="Other earnings (bonus, arrears) ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={oe} onChange={(e) => setOe(e.target.value)} /></Field>
+        <Field label="Other deductions (canteen, fines) ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={od} onChange={(e) => setOd(e.target.value)} /></Field>
+        <Field label="TDS this month ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={tds} onChange={(e) => setTds(e.target.value)} /></Field>
         <Field label="Remarks (printed for HR reference)"><textarea rows={2} className={`${inputCls} w-full`} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
         <p className="text-[11px] text-slate-500">PF/ESI/PT are recalculated on the new gross. Adjustments survive “Recalculate drafts”.</p>
         <div className="flex justify-end gap-2"><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
@@ -339,13 +340,13 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Salary days basis"><select className={`${inputCls} w-full`} value={s.daysBasis} onChange={(e) => set('daysBasis', e.target.value)}><option value="calendar">Calendar days of the month</option><option value="fixed26">Fixed 26 days (overtime rate)</option><option value="fixed30">Fixed 30 days (overtime rate)</option></select></Field>
-            <Field label="Overtime multiplier (default)"><input type="number" step="0.25" className={`${inputCls} w-full`} value={s.otMultiplier} onChange={(e) => set('otMultiplier', e.target.value)} /></Field>
-            <Field label="PF rate % (employee = employer)"><input type="number" step="0.01" className={`${inputCls} w-full`} value={s.pfRate} onChange={(e) => set('pfRate', e.target.value)} /></Field>
-            <Field label="PF wage ceiling ₹ (0 = no cap)"><input type="number" className={`${inputCls} w-full`} value={s.pfWageCeiling} onChange={(e) => set('pfWageCeiling', e.target.value)} /></Field>
-            <Field label="ESI employee %"><input type="number" step="0.01" className={`${inputCls} w-full`} value={s.esiEmployeeRate} onChange={(e) => set('esiEmployeeRate', e.target.value)} /></Field>
-            <Field label="ESI employer %"><input type="number" step="0.01" className={`${inputCls} w-full`} value={s.esiEmployerRate} onChange={(e) => set('esiEmployerRate', e.target.value)} /></Field>
-            <Field label="ESI applies up to gross ₹"><input type="number" className={`${inputCls} w-full`} value={s.esiGrossCeiling} onChange={(e) => set('esiGrossCeiling', e.target.value)} /></Field>
-            <Field label="Shift hours per day"><input type="number" step="0.5" className={`${inputCls} w-full`} value={s.shiftHours} onChange={(e) => set('shiftHours', e.target.value)} /></Field>
+            <Field label="Overtime multiplier (default)"><NumInput type="number" step="0.25" className={`${inputCls} w-full`} value={s.otMultiplier} onChange={(e) => set('otMultiplier', e.target.value)} /></Field>
+            <Field label="PF rate % (employee = employer)"><NumInput type="number" step="0.01" className={`${inputCls} w-full`} value={s.pfRate} onChange={(e) => set('pfRate', e.target.value)} /></Field>
+            <Field label="PF wage ceiling ₹ (0 = no cap)"><NumInput type="number" className={`${inputCls} w-full`} value={s.pfWageCeiling} onChange={(e) => set('pfWageCeiling', e.target.value)} /></Field>
+            <Field label="ESI employee %"><NumInput type="number" step="0.01" className={`${inputCls} w-full`} value={s.esiEmployeeRate} onChange={(e) => set('esiEmployeeRate', e.target.value)} /></Field>
+            <Field label="ESI employer %"><NumInput type="number" step="0.01" className={`${inputCls} w-full`} value={s.esiEmployerRate} onChange={(e) => set('esiEmployerRate', e.target.value)} /></Field>
+            <Field label="ESI applies up to gross ₹"><NumInput type="number" className={`${inputCls} w-full`} value={s.esiGrossCeiling} onChange={(e) => set('esiGrossCeiling', e.target.value)} /></Field>
+            <Field label="Shift hours per day"><NumInput type="number" step="0.5" className={`${inputCls} w-full`} value={s.shiftHours} onChange={(e) => set('shiftHours', e.target.value)} /></Field>
           </div>
           <Field label="Leave names treated as unpaid (comma separated)"><input className={`${inputCls} w-full`} value={s.unpaidLeaveKeywords} onChange={(e) => set('unpaidLeaveKeywords', e.target.value)} /></Field>
           <div>
@@ -353,9 +354,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             {s.ptSlabs.map((sl: any, i: number) => (
               <div key={i} className="flex items-center gap-2 mb-1">
                 <span className="w-16 text-slate-500">up to ₹</span>
-                <input type="number" className={`${inputCls} w-28`} value={sl.upto ?? ''} placeholder="no limit" disabled={i === s.ptSlabs.length - 1} onChange={(e) => set('ptSlabs', s.ptSlabs.map((x: any, j: number) => (j === i ? { ...x, upto: e.target.value } : x)))} aria-label={`Slab ${i + 1} upper limit`} />
+                <NumInput type="number" className={`${inputCls} w-28`} value={sl.upto ?? ''} placeholder="no limit" disabled={i === s.ptSlabs.length - 1} onChange={(e) => set('ptSlabs', s.ptSlabs.map((x: any, j: number) => (j === i ? { ...x, upto: e.target.value } : x)))} aria-label={`Slab ${i + 1} upper limit`} />
                 <span className="text-slate-500">PT ₹</span>
-                <input type="number" className={`${inputCls} w-24`} value={sl.pt} onChange={(e) => set('ptSlabs', s.ptSlabs.map((x: any, j: number) => (j === i ? { ...x, pt: e.target.value } : x)))} aria-label={`Slab ${i + 1} tax`} />
+                <NumInput type="number" className={`${inputCls} w-24`} value={sl.pt} onChange={(e) => set('ptSlabs', s.ptSlabs.map((x: any, j: number) => (j === i ? { ...x, pt: e.target.value } : x)))} aria-label={`Slab ${i + 1} tax`} />
               </div>
             ))}
             <p className="text-[11px] text-slate-400">Default is the Gujarat slab for male employees. Check with your CA before changing.</p>

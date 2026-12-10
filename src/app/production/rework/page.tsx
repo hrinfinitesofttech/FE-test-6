@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { RotateCcw, Plus, AlertTriangle, CheckCircle2, Clock, Wrench, X } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ReworkOrderPage() {
   const { reworkOrders, workOrders, availableEmployees, addReworkOrder, isInitialLoading } = useERP();
@@ -207,7 +208,7 @@ export default function ReworkOrderPage() {
                 </div>
                 <div>
                   <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Quantity</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     value={qty}

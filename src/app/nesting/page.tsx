@@ -9,6 +9,7 @@ import SearchableSelect from '../../components/common/SearchableSelect';
 import { FormModal, Field } from '../../components/shared/listKit';
 import { btnGhost, btnPrimary, cardCls, errText, inputCls, labelCls, ProgressBar } from '../../components/shared/ui';
 import { f, NEST, nestGet, nestPost, sheetSize, WORK_STATUS, when } from '../../components/shared/nesting';
+import { NumInput } from '@/components/ui/NumInput';
 
 const OPEN = ['requested', 'accepted', 'cutting'];
 const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
@@ -184,7 +185,7 @@ function NewWork({ onClose }: { onClose: () => void }) {
         </Field>
       )}
       <Field label="What has to be cut (part / shape) *"><input className={inputCls} value={v.taskName} onChange={(e) => set('taskName', e.target.value)} placeholder="e.g. Flange ring" /></Field>
-      <Field label="Quantity *"><input className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
+      <Field label="Quantity *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
       <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} placeholder="e.g. SS 304, 3 mm" /></Field>
       <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
       <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
@@ -203,7 +204,7 @@ function TakeSheet({ work, sheets, onClose }: { work: any; sheets: any[]; onClos
         <SearchableSelect placeholder="Type sheet no., material or thickness" value={sheetId} onChange={setSheetId} options={options} />
         {!options.length && <p className="text-[11px] text-amber-700 mt-1">No sheet in the store. Add sheets in the <Link className="underline" href="/nesting/store">Sheet Store</Link> first.</p>}
       </div>
-      <Field label="Number of sheets *"><input className={inputCls} type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <Field label="Number of sheets *"><NumInput className={inputCls} type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -213,7 +214,7 @@ function MarkDone({ work, onClose }: { work: any; onClose: () => void }) {
   const [quantity, setQuantity] = useState(String(left));
   return (
     <FormModal title={`Cutting done — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/done/`, { quantity })}>
-      <Field label={`How many are cut now? (${left} remaining) *`}><input className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <Field label={`How many are cut now? (${left} remaining) *`}><NumInput className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
       <p className="text-[11px] text-slate-500 self-end">Production is informed of the cut quantity.</p>
     </FormModal>
   );
@@ -223,7 +224,7 @@ function PutBack({ use, onClose }: { use: any; onClose: () => void }) {
   const out = use.quantity - Number(f(use, 'returned_qty') || 0);
   const [v, setV] = useState({ quantity: '', offcutLengthMm: '', offcutWidthMm: '', offcutQuantity: '' });
   const num = (k: keyof typeof v, label: string) => (
-    <Field label={label}><input className={inputCls} type="number" min={0} value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
+    <Field label={label}><NumInput className={inputCls} type="number" min={0} value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
   );
   return (
     <FormModal title={`Put back — ${f(use, 'sheet_no')}`} onClose={onClose} onSave={() => api.post(`${NEST}/uses/${use.id}/return/`, v)}>

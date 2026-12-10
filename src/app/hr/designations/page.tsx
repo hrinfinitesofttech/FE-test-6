@@ -18,6 +18,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Designation } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function DesignationsPage() {
   const { designations, addDesignation, updateDesignation, departments } = useERP();
@@ -558,7 +559,7 @@ export default function DesignationsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Cadre Level (1-7) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     max="7"
@@ -753,7 +754,7 @@ export default function DesignationsPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Cadre Level (1-7) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="1"
                     max="7"

@@ -26,6 +26,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { NumInput } from '@/components/ui/NumInput';
 
 // Pre-defined quick templates by common departments
 const QUICK_TASK_TEMPLATES: Record<string, Array<{ code: string; name: string; days: number; hours: number; desc: string }>> = {
@@ -770,7 +771,7 @@ export default function TaskManagementPage() {
                               />
                             </td>
                             <td className="py-2 px-2.5">
-                              <input
+                              <NumInput
                                 type="number"
                                 min={1}
                                 max={365}
@@ -780,7 +781,7 @@ export default function TaskManagementPage() {
                               />
                             </td>
                             <td className="py-2 px-2.5">
-                              <input
+                              <NumInput
                                 type="number"
                                 min={1}
                                 step={0.5}
@@ -921,7 +922,7 @@ export default function TaskManagementPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Estimated Days</label>
-                  <input
+                  <NumInput
                     type="number"
                     min={1}
                     value={editDays}
@@ -931,7 +932,7 @@ export default function TaskManagementPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Estimated Hours</label>
-                  <input
+                  <NumInput
                     type="number"
                     min={1}
                     step={0.5}

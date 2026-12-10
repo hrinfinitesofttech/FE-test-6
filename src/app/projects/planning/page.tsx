@@ -37,6 +37,7 @@ import {
   Check,
   Factory,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ProjectPlanningPage() {
   const router = useRouter();
@@ -932,7 +933,7 @@ export default function ProjectPlanningPage() {
                       {/* Progress % */}
                       <td className="py-2 px-3">
                         <div className="flex items-center gap-1.5">
-                          <input
+                          <NumInput
                             type="number"
                             min="0"
                             max="100"

@@ -10,6 +10,7 @@ import { printContent } from '@/lib/printUtils';
 import { request } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import { Receipt, Search, Plus, Filter, CheckCircle2, Clock, Eye, Download, FileSpreadsheet, Building, Users, Printer, X, Coins, Sparkles, Truck } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 function SalesInvoicesContent() {
   const router = useRouter();
@@ -567,7 +568,7 @@ function SalesInvoicesContent() {
                       </div>
                       <div className="col-span-1">
                         <label className="block text-[color:var(--crm-text-secondary)] text-[10px]">Qty</label>
-                        <input
+                        <NumInput
                           type="number"
                           placeholder="0"
                           value={it.qty}
@@ -580,7 +581,7 @@ function SalesInvoicesContent() {
                       </div>
                       <div className="col-span-3">
                         <label className="block text-[color:var(--crm-text-secondary)] text-[10px]">Unit Rate (₹)</label>
-                        <input
+                        <NumInput
                           type="number"
                           placeholder="0"
                           value={it.unitPrice}

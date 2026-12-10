@@ -5,6 +5,7 @@ import { Boxes, Save, RefreshCw, Plus } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg, downloadCSV } from '../../../lib/accountsApi';
 import { PageHeader, PrintBtn, CsvBtn, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Stat, Modal, Field } from '../../../components/accounting/AccUI';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function StockSummaryPage() {
   const { data, loading, error, reload } = useAsync<any>(() => accountsApi.stockSummary(), []);
@@ -89,7 +90,7 @@ export default function StockSummaryPage() {
                           <tr className="border-t border-[color:var(--crm-border-default)]/50">
                             <td className={td}>{i + 1}</td><td className={td}>{r.name}{r.store_item_code && <span className="ml-2 text-[10px] text-emerald-700">● Store linked</span>}</td><td className={td}>{r.uom}</td>
                             {(['closing_qty', 'rate'] as const).map((f) => (
-                              <td key={f} className="px-1 py-1"><input type="number" min={0} step="0.01" value={val(r, f)} onChange={(e) => setVal(r.id, f, e.target.value)}
+                              <td key={f} className="px-1 py-1"><NumInput type="number" min={0} step="0.01" value={val(r, f)} onChange={(e) => setVal(r.id, f, e.target.value)}
                                 className="w-28 ml-auto block text-right font-mono text-xs bg-transparent border border-transparent hover:border-[color:var(--crm-border-default)] focus:border-blue-500 rounded-lg px-2 py-1 focus:outline-none" aria-label={`${r.name} ${f}`} /></td>
                             ))}
                             <td className={`${td} ${num}`}>{inr(liveValue(r))}</td>

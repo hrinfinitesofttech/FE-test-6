@@ -22,6 +22,7 @@ import {
   CreditCard,
   Calendar,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function ExpensesPage() {
   const { currentUser,
@@ -423,7 +424,7 @@ export default function ExpensesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Taxable SubTotal (₹) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     min={1}
@@ -524,7 +525,7 @@ export default function ExpensesPage() {
                         } catch (e) { /* the amount can be typed by hand */ }
                       }}>Calculate TDS on base amount</button>
                   )}
-                  {tdsSection && <label className="text-[11px] font-semibold">TDS (₹)<input type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" /></label>}
+                  {tdsSection && <label className="text-[11px] font-semibold">TDS (₹)<NumInput type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" /></label>}
                 </div>
                 {tdsSection && <p className="text-[11px] text-slate-600">Paid from the bank / cash: ₹{(grandTotal - (Number(tdsAmount) || 0)).toLocaleString('en-IN')}. TDS goes to TDS Payable and is deposited by challan.</p>}
               </div>

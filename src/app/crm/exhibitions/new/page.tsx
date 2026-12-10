@@ -20,6 +20,7 @@ import {
 import { ERPDatePicker } from '../../../../components/ui/ERPDatePicker';
 import SearchableMultiSelect from '../../../../components/common/SearchableMultiSelect';
 import { staffOptions } from '../../../../components/crm/staffOptions';
+import { NumInput } from '@/components/ui/NumInput';
 
 function ExhibitionFormContent() {
   const router = useRouter();
@@ -232,7 +233,7 @@ function ExhibitionFormContent() {
                 <DollarSign className="w-3.5 h-3.5 text-indigo-600" />
                 <span>Allocated Budget (₹) <span className="text-rose-500">*</span></span>
               </label>
-              <input
+              <NumInput
                 type="number"
                 required
                 min={0}

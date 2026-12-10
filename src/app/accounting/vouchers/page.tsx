@@ -5,6 +5,7 @@ import { FilePlus2, Plus, Trash2 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg } from '../../../lib/accountsApi';
 import { PageHeader, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Field } from '../../../components/accounting/AccUI';
+import { NumInput } from '@/components/ui/NumInput';
 
 type Line = { ledger_id: string; debit: string; credit: string; narration: string };
 const TYPES = ['Payment', 'Receipt', 'Journal', 'Contra'] as const;
@@ -93,8 +94,8 @@ export default function VoucherEntryPage() {
                 {lines.map((l, i) => (
                   <tr key={i} className="border-t border-[color:var(--crm-border-default)]/50">
                     <td className="p-1"><LedgerSelect value={l.ledger_id} onChange={(v) => setLine(i, 'ledger_id', v)} list={active} /></td>
-                    <td className="p-1"><input type="number" min={0} step="0.01" className={`${inputCls} text-right font-mono`} value={l.debit} onChange={(e) => setLine(i, 'debit', e.target.value)} aria-label="Debit" /></td>
-                    {!simple && <td className="p-1"><input type="number" min={0} step="0.01" className={`${inputCls} text-right font-mono`} value={l.credit} onChange={(e) => setLine(i, 'credit', e.target.value)} aria-label="Credit" /></td>}
+                    <td className="p-1"><NumInput type="number" min={0} step="0.01" className={`${inputCls} text-right font-mono`} value={l.debit} onChange={(e) => setLine(i, 'debit', e.target.value)} aria-label="Debit" /></td>
+                    {!simple && <td className="p-1"><NumInput type="number" min={0} step="0.01" className={`${inputCls} text-right font-mono`} value={l.credit} onChange={(e) => setLine(i, 'credit', e.target.value)} aria-label="Credit" /></td>}
                     <td className="p-1"><input className={inputCls} value={l.narration} onChange={(e) => setLine(i, 'narration', e.target.value)} /></td>
                     <td className="p-1">{lines.length > 2 && <button onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} className="text-red-600 cursor-pointer" aria-label="Remove line"><Trash2 className="w-4 h-4" /></button>}</td>
                   </tr>

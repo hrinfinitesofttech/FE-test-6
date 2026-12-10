@@ -33,6 +33,7 @@ import {
   AlertCircle,
   ChevronDown,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 interface InwardItemRow {
   id: string;
@@ -1400,7 +1401,7 @@ function GoodsReceiptContent() {
                           {/* Challan Qty */}
                           <td className="p-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5 text-right">Challan</span>
-                            <input
+                            <NumInput
                               type="number"
                               step="any"
                               value={itm.challanQuantity || ''}
@@ -1413,7 +1414,7 @@ function GoodsReceiptContent() {
                           {/* Received Qty */}
                           <td className="p-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5 text-right">Received</span>
-                            <input
+                            <NumInput
                               type="number"
                               step="any"
                               value={itm.receivedQuantity || ''}
@@ -1442,7 +1443,7 @@ function GoodsReceiptContent() {
                           {/* Rejected Qty */}
                           <td className="p-2">
                             <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block mb-0.5 text-right">Rejected</span>
-                            <input
+                            <NumInput
                               type="number"
                               step="any"
                               value={itm.rejectedQuantity || ''}
@@ -1463,7 +1464,7 @@ function GoodsReceiptContent() {
                           {/* Rate */}
                           <td className="p-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5 text-right">Rate (₹)</span>
-                            <input
+                            <NumInput
                               type="number"
                               step="any"
                               value={itm.rate || ''}
@@ -1476,7 +1477,7 @@ function GoodsReceiptContent() {
                           {/* Discount */}
                           <td className="p-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-0.5 text-right">Disc (₹)</span>
-                            <input
+                            <NumInput
                               type="number"
                               step="any"
                               value={itm.discount || ''}

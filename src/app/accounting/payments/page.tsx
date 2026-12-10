@@ -13,6 +13,7 @@ import { BankAccount, PurchaseInvoice } from '../../../types/accounting';
 import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
 import { request } from '../../../lib/apiClient';
+import { NumInput } from '@/components/ui/NumInput';
 
 function numberToIndianWords(num: number): string {
   if (!num || isNaN(num) || num <= 0) return 'Zero Rupees Only';
@@ -557,7 +558,7 @@ function SupplierPaymentsContent() {
                   <label className="block font-bold text-slate-800 mb-1">
                     Amount Paid (₹) <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.01"
                     min="1"
@@ -594,7 +595,7 @@ function SupplierPaymentsContent() {
                     )}
                     {tdsSection && (
                       <label className="text-[11px] font-bold text-slate-700">TDS amount (₹)
-                        <input type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" />
+                        <NumInput type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" />
                       </label>
                     )}
                   </div>

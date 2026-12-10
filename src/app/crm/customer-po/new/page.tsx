@@ -14,6 +14,7 @@ import {
   Upload,
   CheckCircle2,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 function CustomerPOFormContent() {
   const router = useRouter();
@@ -268,7 +269,7 @@ function CustomerPOFormContent() {
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-2 text-slate-400 font-mono font-bold">₹</span>
-                <input
+                <NumInput
                   type="number"
                   required
                   min={0}

@@ -5,6 +5,7 @@ import { Edit2, IndianRupee, Plus, Trash2 } from 'lucide-react';
 import { request } from '../../lib/apiClient';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { toast } from '../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 interface Expense {
   id: number;
@@ -124,7 +125,7 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </div>
-          <div className="sm:col-span-2"><label className={label}>Amount (₹) *</label><input aria-label="Expense amount" type="number" min={0} step="0.01" className={`${field} font-mono font-bold`} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></div>
+          <div className="sm:col-span-2"><label className={label}>Amount (₹) *</label><NumInput aria-label="Expense amount" type="number" min={0} step="0.01" className={`${field} font-mono font-bold`} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" /></div>
           <div className="col-span-2 sm:col-span-6"><label className={label}>Details</label><input aria-label="Expense details" className={field} maxLength={255} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Advance to stall fabricator, bill no. 45" /></div>
           <div className="sm:col-span-2"><label className={label}>Paid By</label><input aria-label="Paid by" className={field} maxLength={150} value={form.paidBy} onChange={(e) => setForm({ ...form, paidBy: e.target.value })} placeholder="Person name" /></div>
           <div className="sm:col-span-2"><label className={label}>Payment Mode</label>

@@ -5,6 +5,7 @@ import { BookOpen, Plus, Database, RefreshCw } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg, downloadCSV } from '../../../lib/accountsApi';
 import { PageHeader, CsvBtn, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Modal, Field } from '../../../components/accounting/AccUI';
+import { NumInput } from '@/components/ui/NumInput';
 
 const empty = { id: 0, name: '', group: '', opening_balance: '0', opening_type: 'Dr', status: 'Active', gstin: '', pan: '', credit_days: 0, credit_limit: '0', cost_centre: '', address: '' };
 
@@ -88,14 +89,14 @@ export default function LedgerMasterPage() {
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Opening balance (₹)"><input type="number" min={0} step="0.01" className={inputCls} value={form.opening_balance} onChange={(e) => setForm({ ...form, opening_balance: e.target.value })} /></Field>
+              <Field label="Opening balance (₹)"><NumInput type="number" min={0} step="0.01" className={inputCls} value={form.opening_balance} onChange={(e) => setForm({ ...form, opening_balance: e.target.value })} /></Field>
               <Field label="Dr / Cr"><select className={inputCls} value={form.opening_type} onChange={(e) => setForm({ ...form, opening_type: e.target.value })}><option>Dr</option><option>Cr</option></select></Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="GSTIN"><input className={inputCls} value={form.gstin || ''} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} /></Field>
               <Field label="PAN"><input className={inputCls} value={form.pan || ''} onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })} /></Field>
-              <Field label="Credit period (days)"><input type="number" min={0} className={inputCls} value={form.credit_days ?? 0} onChange={(e) => setForm({ ...form, credit_days: e.target.value })} /></Field>
-              <Field label="Credit limit (₹)"><input type="number" min={0} step="0.01" className={inputCls} value={form.credit_limit ?? 0} onChange={(e) => setForm({ ...form, credit_limit: e.target.value })} /></Field>
+              <Field label="Credit period (days)"><NumInput type="number" min={0} className={inputCls} value={form.credit_days ?? 0} onChange={(e) => setForm({ ...form, credit_days: e.target.value })} /></Field>
+              <Field label="Credit limit (₹)"><NumInput type="number" min={0} step="0.01" className={inputCls} value={form.credit_limit ?? 0} onChange={(e) => setForm({ ...form, credit_limit: e.target.value })} /></Field>
               <Field label="Cost centre"><input className={inputCls} value={form.cost_centre || ''} onChange={(e) => setForm({ ...form, cost_centre: e.target.value })} /></Field>
               <Field label="Address"><input className={inputCls} value={form.address || ''} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
             </div>

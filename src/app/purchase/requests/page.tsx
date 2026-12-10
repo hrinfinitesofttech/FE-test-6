@@ -33,6 +33,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { api } from '@/lib/apiClient';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function PurchaseRequestsPage() {
   const router = useRouter();
@@ -1474,7 +1475,7 @@ export default function PurchaseRequestsPage() {
                             />
                           </td>
                           <td className="p-1.5">
-                            <input
+                            <NumInput
                               type="number"
                               min="0"
                               step="any"

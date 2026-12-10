@@ -26,6 +26,7 @@ import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPage
 import { printContent } from '@/lib/printUtils';
 import { formatCurrency, formatDate } from '../../../lib/utils';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export interface IssueLineItem {
   lineId: string;
@@ -965,7 +966,7 @@ function MaterialIssueContent() {
                             {/* Issue Qty */}
                             <td className="p-2">
                               <div className="flex items-center gap-1 justify-center">
-                                <input
+                                <NumInput
                                   type="number"
                                   min="0.01"
                                   step="any"

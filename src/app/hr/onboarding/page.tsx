@@ -28,6 +28,7 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function EmployeeOnboardingPage() {
   const {
@@ -703,7 +704,7 @@ export default function EmployeeOnboardingPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Offered CTC (₹ / Annum)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.offeredCTC}
                     onChange={(e) => setFormData({ ...formData, offeredCTC: Number(e.target.value) })}

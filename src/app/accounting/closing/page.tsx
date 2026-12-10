@@ -6,6 +6,7 @@ import { toast } from '../../../context/ToastContext';
 import {
   DataTable, ErrorBox, FormModal, Loading, PageHeader, Stat, Tabs, act, api, btn, btnPrimary, card, errText, fmtDate, fyOf, inputCls, inr, today, thisMonth, useLoad,
 } from '../../../components/accounting/FinKit';
+import { NumInput } from '@/components/ui/NumInput';
 
 const MATRIX = [
   ['Voucher create', 'Yes', 'Yes', 'View', 'View'], ['Purchase bill entry', 'Yes', 'Yes', 'View', 'View'], ['Sales invoice', 'Yes', 'Approve', 'View', 'View'],
@@ -52,7 +53,7 @@ function Checklist() {
     <div className="space-y-3">
       <div className={`${card} p-3 flex flex-wrap items-end gap-2`}>
         {(['daily', 'monthly', 'yearly'] as const).map((t) => <button key={t} onClick={() => setType(t)} className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${type === t ? 'bg-blue-50 text-blue-800 border-blue-200' : 'border-transparent hover:bg-slate-50'}`}>{t === 'daily' ? 'Daily' : t === 'monthly' ? 'Monthly' : 'Yearly'}</button>)}
-        <input className={`${inputCls} !w-40`} type={type === 'daily' ? 'date' : type === 'monthly' ? 'month' : 'text'} value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label="Period" />
+        <NumInput className={`${inputCls} !w-40`} type={type === 'daily' ? 'date' : type === 'monthly' ? 'month' : 'text'} value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label="Period" />
       </div>
       {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={reload} /> : (
         <>

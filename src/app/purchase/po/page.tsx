@@ -43,6 +43,7 @@ import {
 import { PurchaseOrder, POItem, PORevision, PurchaseFollowUp, Supplier } from '../../../types/purchase';
 import { formatCurrency } from '../../../lib/utils';
 import { api } from '@/lib/apiClient';
+import { NumInput } from '@/components/ui/NumInput';
 
 function PurchaseOrdersHubContent() {
   const router = useRouter();
@@ -1583,7 +1584,7 @@ function PurchaseOrdersHubContent() {
                                 </select>
                               </td>
                               <td className="py-2 px-3">
-                                <input
+                                <NumInput
                                   type="number"
                                   min="0.1"
                                   step="any"
@@ -1598,7 +1599,7 @@ function PurchaseOrdersHubContent() {
                                 />
                               </td>
                               <td className="py-2 px-3">
-                                <input
+                                <NumInput
                                   type="number"
                                   min="0"
                                   step="any"
@@ -1672,7 +1673,7 @@ function PurchaseOrdersHubContent() {
                                 />
                               </div>
                               <div className="w-28">
-                                <input
+                                <NumInput
                                   type="number"
                                   min="0"
                                   step="any"

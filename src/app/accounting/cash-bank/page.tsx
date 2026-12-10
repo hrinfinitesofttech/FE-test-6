@@ -32,6 +32,7 @@ import {
   LayoutGrid,
   List
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function CashBankPage() {
   const {
@@ -937,7 +938,7 @@ export default function CashBankPage() {
 
                 <div>
                   <label className="block text-gray-700 font-bold mb-1">Opening Balance (₹) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     placeholder="0"
@@ -1058,7 +1059,7 @@ export default function CashBankPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-gray-700 font-bold mb-1">Opening Balance (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={openingBalance}
                     onChange={(e) => setOpeningBalance(e.target.value)}
@@ -1068,7 +1069,7 @@ export default function CashBankPage() {
 
                 <div>
                   <label className="block text-gray-700 font-bold mb-1">Current Ledger Balance (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={currentBalance}
                     onChange={(e) => setCurrentBalance(e.target.value)}

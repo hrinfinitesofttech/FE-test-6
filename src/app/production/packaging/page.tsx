@@ -41,6 +41,7 @@ import {
   ShieldCheck,
   ClipboardList,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 const CATEGORY_COLORS: Record<PackagingItemCategory, { bg: string; text: string; border: string }> = {
   'Main Equipment': { bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' },
@@ -1129,7 +1130,7 @@ function PackagingPageContent() {
 
                       <div className="sm:col-span-2">
                         <label className="block text-[10px] font-semibold text-[#556486] mb-0.5">Gross Wt (Kg)</label>
-                        <input
+                        <NumInput
                           type="number"
                           value={box.grossWeightKg || 0}
                           onChange={(e) => handleUpdateBox(box.id, 'grossWeightKg', parseFloat(e.target.value) || 0)}
@@ -1334,7 +1335,7 @@ function PackagingPageContent() {
                             </td>
 
                             <td className="py-2.5 px-3">
-                              <input
+                              <NumInput
                                 type="number"
                                 value={item.quantity}
                                 onChange={(e) => handleUpdateItem(item.id, 'quantity', e.target.value)}
@@ -1372,7 +1373,7 @@ function PackagingPageContent() {
                             </td>
 
                             <td className="py-2.5 px-3">
-                              <input
+                              <NumInput
                                 type="number"
                                 value={item.itemWeightKg || 0}
                                 onChange={(e) => handleUpdateItem(item.id, 'itemWeightKg', parseFloat(e.target.value) || 0)}

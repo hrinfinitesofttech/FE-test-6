@@ -14,6 +14,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function JournalEntriesPage() {
   const { journalEntries, addJournalEntry, deleteJournalEntry, chartOfAccounts } = useERP();
@@ -284,7 +285,7 @@ export default function JournalEntriesPage() {
 
                     <div className="col-span-3">
                       <label className="block text-[color:var(--crm-text-secondary)] text-[9px] mb-0.5">Debit (Dr) ₹</label>
-                      <input
+                      <NumInput
                         type="number"
                         placeholder="0"
                         value={l.debitAmount}
@@ -305,7 +306,7 @@ export default function JournalEntriesPage() {
 
                     <div className="col-span-2">
                       <label className="block text-[color:var(--crm-text-secondary)] text-[9px] mb-0.5">Credit (Cr) ₹</label>
-                      <input
+                      <NumInput
                         type="number"
                         placeholder="0"
                         value={l.creditAmount}

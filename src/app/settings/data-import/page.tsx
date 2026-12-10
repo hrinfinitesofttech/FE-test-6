@@ -16,6 +16,7 @@ import {
 import { cn } from '../../../lib/utils';
 import { DataImportLog } from '../../../types/testing';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function DataImportWizardPage() {
   const { dataImportLogs, executeDataImport } = useERP();
@@ -120,7 +121,7 @@ export default function DataImportWizardPage() {
 
             <div>
               <label className="text-[color:var(--crm-text-secondary)] font-semibold">Estimated Record Count:</label>
-              <input
+              <NumInput
                 type="number"
                 value={recordCount}
                 onChange={(e) => setRecordCount(Number(e.target.value))}

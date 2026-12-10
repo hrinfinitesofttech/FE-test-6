@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, Field, Notice, Stat, asList, btnPrimary, errMsg, fmtDate, inputCls, recentMonths, statusTone } from '@/components/my/ui';
+import { NumInput } from '@/components/ui/NumInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -117,7 +118,7 @@ export default function MyOvertimePage() {
               <input type="date" max={today()} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label="Overtime hours" hint="Hours worked beyond your regular shift">
-              <input type="number" step="0.25" min="0.25" max="12" className={inputCls} value={hours} onChange={(e) => setHours(e.target.value)} />
+              <NumInput type="number" step="0.25" min="0.25" max="12" className={inputCls} value={hours} onChange={(e) => setHours(e.target.value)} />
             </Field>
             <Field label="Work done">
               <textarea rows={3} className={`${inputCls} h-auto py-2`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What did you work on?" />

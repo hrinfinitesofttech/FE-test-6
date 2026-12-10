@@ -37,6 +37,7 @@ import {
   UserCheck,
   Eye,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 interface CRMMasterHubProps {
   defaultTab?: string;
@@ -695,7 +696,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Quantity</label>
-                  <input
+                  <NumInput
                     type="number"
                     min={1}
                     value={editLeadData.quantity ?? 1}
@@ -705,7 +706,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Budget (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     min={0}
                     value={editLeadData.budget ?? 0}

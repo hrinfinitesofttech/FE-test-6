@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { CustomSelect } from './CustomSelect';
+import { NumInput } from '@/components/ui/NumInput';
 
 export interface ERPFormSectionProps {
   number?: string | number; // e.g. "1." or "2."
@@ -139,7 +140,7 @@ export function ERPInput({
             {prefix}
           </div>
         )}
-        <input
+        <NumInput
           name={name}
           type={type}
           value={value ?? ''}

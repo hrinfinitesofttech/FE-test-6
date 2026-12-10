@@ -19,6 +19,7 @@ import {
   X,
   Info,
 } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function NumberingSettingsPage() {
   const { numbering, updateNumbering, addNumbering, resetNumbering } = useERP();
@@ -124,7 +125,7 @@ export default function NumberingSettingsPage() {
       header: 'Current Counter',
       cell: (n) =>
         editingId === n.id ? (
-          <input
+          <NumInput
             type="number"
             min={0}
             value={editCurrentNum}
@@ -353,7 +354,7 @@ export default function NumberingSettingsPage() {
                 </div>
                 <div>
                   <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Starting Number *</label>
-                  <input
+                  <NumInput
                     type="number"
                     min={1}
                     required

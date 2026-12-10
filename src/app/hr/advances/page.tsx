@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { Wallet, Plus, CheckCircle2, DollarSign, Clock, ShieldCheck, X } from 'lucide-react';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function EmployeeAdvancesPage() {
   const { employeeAdvanceLoans, addEmployeeAdvanceLoan, availableEmployees } = useERP();
@@ -149,7 +150,7 @@ export default function EmployeeAdvancesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Sanctioned Amount (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.sanctionedAmount}
                     onChange={(e) => setFormData({ ...formData, sanctionedAmount: Number(e.target.value) })}
@@ -158,7 +159,7 @@ export default function EmployeeAdvancesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">No. of Installments</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={formData.totalInstallments}
                     onChange={(e) => setFormData({ ...formData, totalInstallments: Number(e.target.value) })}

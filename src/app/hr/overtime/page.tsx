@@ -25,6 +25,7 @@ import {
   User,
 } from 'lucide-react';
 import { OvertimeRecord } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function OvertimeManagementPage() {
   const {
@@ -665,7 +666,7 @@ export default function OvertimeManagementPage() {
 
                 <div>
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">Regular Shift Hours</label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.5"
                     min="1"
@@ -683,7 +684,7 @@ export default function OvertimeManagementPage() {
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">
                     OT Hours Logged <span className="text-red-600">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.5"
                     min="0.5"
@@ -707,7 +708,7 @@ export default function OvertimeManagementPage() {
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">
                     Hourly Basic Rate (₹) <span className="text-red-600">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     min="50"
                     step="10"
@@ -857,7 +858,7 @@ export default function OvertimeManagementPage() {
 
                 <div>
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">Regular Shift Hours</label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.5"
                     value={editFormData.regularHours}
@@ -873,7 +874,7 @@ export default function OvertimeManagementPage() {
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">
                     OT Hours Logged <span className="text-red-600">*</span>
                   </label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.5"
                     min="0.5"
@@ -886,7 +887,7 @@ export default function OvertimeManagementPage() {
 
                 <div>
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">Hourly Basic Rate (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     min="50"
                     step="10"

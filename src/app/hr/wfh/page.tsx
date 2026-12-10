@@ -19,6 +19,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { WFHRequest } from '../../../types/hr';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function WFHRemoteWorkPage() {
   const {
@@ -390,7 +391,7 @@ export default function WFHRemoteWorkPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Days</label>
-                  <input
+                  <NumInput
                     type="number"
                     step="0.5"
                     min="0.5"

@@ -6,6 +6,7 @@ import { toast } from '../../../context/ToastContext';
 import {
   CrudTable, DataTable, ErrorBox, FormModal, Loading, PageHeader, Stat, Tabs, act, api, asList, btn, btnPrimary, card, downloadCsv, fmtDate, fyOf, inputCls, inr, today, useLoad,
 } from '../../../components/accounting/FinKit';
+import { NumInput } from '@/components/ui/NumInput';
 
 const SECTIONS = ['192', '194A', '194C', '194H', '194I', '194J', '194Q', '194T'];
 
@@ -82,7 +83,7 @@ function Calc() {
       <h2 className="text-sm font-extrabold flex items-center gap-2"><Calculator className="w-4 h-4" /> TDS calculator</h2>
       <div className="grid sm:grid-cols-2 gap-3">
         <label className="text-xs font-semibold"><span>Section</span><select className={`${inputCls} mt-1`} value={v.section} onChange={(e) => setV({ ...v, section: e.target.value })}>{SECTIONS.map((s) => <option key={s}>{s}</option>)}</select></label>
-        <label className="text-xs font-semibold"><span>Payment amount (₹)</span><input type="number" className={`${inputCls} mt-1`} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></label>
+        <label className="text-xs font-semibold"><span>Payment amount (₹)</span><NumInput type="number" className={`${inputCls} mt-1`} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></label>
         <label className="text-xs font-semibold"><span>Party PAN</span><input className={`${inputCls} mt-1`} value={v.partyPan} onChange={(e) => setV({ ...v, partyPan: e.target.value.toUpperCase() })} placeholder="Leave empty if not available" /></label>
         <label className="text-xs font-semibold"><span>Payment date</span><input type="date" className={`${inputCls} mt-1`} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
       </div>

@@ -5,6 +5,7 @@ import { Percent, Save, CheckCircle2 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, currentFY, inr, errMsg, downloadCSV } from '../../../lib/accountsApi';
 import { PageHeader, FYSelect, PrintBtn, CsvBtn, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, CompanyHeader } from '../../../components/accounting/AccUI';
+import { NumInput } from '@/components/ui/NumInput';
 
 const FIELDS = ['opening', 'addition1', 'addition2', 'sales'] as const;
 
@@ -91,7 +92,7 @@ export default function DepreciationChartPage() {
                         <td className={`${td} ${num}`}>{Number(r.rate)}%</td>
                         {FIELDS.map((f) => (
                           <td key={f} className="px-1 py-1">
-                            <input type="number" min={0} step="0.01" value={val(r, f)} onChange={(e) => setVal(r.id, f, e.target.value)}
+                            <NumInput type="number" min={0} step="0.01" value={val(r, f)} onChange={(e) => setVal(r.id, f, e.target.value)}
                               className="w-full text-right font-mono text-xs bg-transparent border border-transparent hover:border-[color:var(--crm-border-default)] focus:border-blue-500 rounded-lg px-2 py-1 focus:outline-none" aria-label={`${r.particulars} ${f}`} />
                           </td>
                         ))}

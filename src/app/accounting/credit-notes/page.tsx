@@ -5,6 +5,7 @@ import { useERP } from '../../../context/ERPContext';
 import { CreditCard, Plus, Search, FileText, Edit2, Trash2, X, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { CreditNote } from '../../../types/accounting';
 import { toast } from '../../../context/ToastContext';
+import { NumInput } from '@/components/ui/NumInput';
 
 export default function CreditNotesPage() {
   const { creditNotes, addCreditNote, updateCreditNote, deleteCreditNote, customers, salesInvoices } = useERP();
@@ -384,7 +385,7 @@ export default function CreditNotesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Taxable Amount (₹) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     placeholder="0"
@@ -395,7 +396,7 @@ export default function CreditNotesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">GST Tax 18% (₹) *</label>
-                  <input
+                  <NumInput
                     type="number"
                     required
                     placeholder="0"
@@ -491,7 +492,7 @@ export default function CreditNotesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Taxable Amount (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={editingCreditNote.taxableAmount}
                     onChange={(e) =>
@@ -506,7 +507,7 @@ export default function CreditNotesPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">GST Tax (₹)</label>
-                  <input
+                  <NumInput
                     type="number"
                     value={editingCreditNote.taxAmount || editingCreditNote.gstAmount || 0}
                     onChange={(e) =>
