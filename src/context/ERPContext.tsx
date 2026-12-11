@@ -512,6 +512,8 @@ interface ERPContextType {
   currentUser: Employee;
   setCurrentUser: (emp: Employee) => void;
   availableEmployees: Employee[];
+  /** Everyone who can be given work: for dropdowns only, not for HR records. */
+  assignableStaff: Employee[];
   isAuthenticated: boolean;
   isInitialLoading: boolean;
   /** True while the module data needed by the CURRENT page is still being fetched for the first time. */
@@ -2100,6 +2102,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [staffDirectory, setStaffDirectory] = useState<Employee[]>([]);
 
   // Authentication State: Strictly database/token-backed, NO auto-admin fallback
   const [currentUser, setCurrentUser] = useState<Employee>(() => {
@@ -3259,7 +3262,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         api.roles.list(),
         api.employees.list(force),
         api.hr.designations(),
+        api.employees.directory(),
       ]);
+
+      const rawDirectory = val<any[]>(results[7]);
+      if (Array.isArray(rawDirectory) && rawDirectory.length > 0) setStaffDirectory(rawDirectory as Employee[]);
 
       const meRes = val<any>(results[0]);
       if (meRes && meRes.username) {
@@ -15514,6 +15521,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         currentUser,
         setCurrentUser,
         availableEmployees: deduplicateEmployees(employees || []),
+        assignableStaff: deduplicateEmployees([
+          ...(employees || []),
+          ...staffDirectory.filter((d) => !(employees || []).some((e) => e.id === d.id)),
+        ]),
         isAuthenticated,
         isInitialLoading,
         isRouteDataLoading: routeModuleLoading || (isAuthenticated && !bootstrapSynced),

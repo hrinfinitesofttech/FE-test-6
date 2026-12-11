@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React from 'react';
 import Link from 'next/link';
 import { useERP } from '../../context/ERPContext';
@@ -32,6 +33,7 @@ import {
 
 export default function CRMDashboardPage() {
   const { leads, quotations, customerPOs, salesOrders, followUps, opportunities } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
 
   const totalLeads = leads.length;
   const newLeads = leads.filter((l) => l.status === 'new').length;
@@ -59,7 +61,7 @@ export default function CRMDashboardPage() {
     { stage: 'Technical', count: opportunities.filter((o) => o.stage === 'technical_discussion').length, value: getStageValue('technical_discussion') },
     { stage: 'Quotation', count: opportunities.filter((o) => o.stage === 'quotation').length, value: getStageValue('quotation') },
     { stage: 'Negotiation', count: opportunities.filter((o) => o.stage === 'negotiation').length, value: getStageValue('negotiation') },
-    { stage: 'Won Orders', count: salesOrders.length, value: Math.round(totalWonValue / 100000) },
+    { stage: 'Won Orders', count: salesOrders.length, value: showAmounts ? Math.round(totalWonValue / 100000) : 0 },
   ];
 
   // Lead Source Distribution
@@ -125,7 +127,7 @@ export default function CRMDashboardPage() {
           <div>
             <span className="text-[11px] font-semibold text-[color:var(--crm-text-secondary)] uppercase tracking-wider block">Confirmed Orders Won</span>
             <span className="text-xl sm:text-2xl font-bold text-[#169B62] font-mono block mt-1">
-              {formatCurrency(totalWonValue)}
+              {showAmounts ? formatCurrency(totalWonValue) : '—'}
             </span>
           </div>
           <div className="mt-2.5 pt-2 border-t border-[color:var(--crm-surface-subtle)] text-[10px] text-[#169B62] font-bold block">

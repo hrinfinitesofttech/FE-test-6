@@ -55,9 +55,9 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     convertLeadToCustomer,
     enquiries,
     quotations,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
   } = useERP();
+  const employees = availableEmployees;
 
   const allEmployees: Employee[] =
     availableEmployees && availableEmployees.length > 0

@@ -56,10 +56,10 @@ export default function DesignJobsPage() {
     projectPlanningRecords,
     projectJobs,
     currentUser,
-    availableEmployees,
-    employees,
+    assignableStaff: availableEmployees,
     addDrawing2D,
   } = useERP();
+  const employees = availableEmployees;
 
   const [notificationMsg, setNotificationMsg] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'in_progress' | 'completed'>('all');

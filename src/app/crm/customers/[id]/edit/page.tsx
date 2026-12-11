@@ -44,7 +44,8 @@ export default function EditCustomerMasterPage() {
   const params = useParams();
   const customerId = params?.id as string;
 
-  const { customers, updateCustomer, employees, availableEmployees } = useERP();
+  const { customers, updateCustomer, assignableStaff: availableEmployees } = useERP();
+  const employees = availableEmployees;
 
   const allStaff =
     availableEmployees && availableEmployees.length > 0

@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useMemo, useEffect } from 'react';
 import { api } from '../../../lib/apiClient';
 import Link from 'next/link';
@@ -36,6 +37,7 @@ import {
 
 export default function Job360Page() {
   const { projectJobs = [], isInitialLoading } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
   const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [currentJob, setCurrentJob] = useState<Job360Full | null>(null);
@@ -184,7 +186,7 @@ export default function Job360Page() {
         </div>
         <div className="p-4 bg-white border border-[color:var(--crm-border-default)] rounded-xl space-y-1">
           <span className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] uppercase tracking-wider">Total Value</span>
-          <div className="text-xs font-bold text-emerald-400 font-mono">₹{header.totalJobValue?.toLocaleString()}</div>
+          <div className="text-xs font-bold text-emerald-400 font-mono">{showAmounts ? `₹${header.totalJobValue?.toLocaleString()}` : '—'}</div>
           <div className="text-[10px] text-[color:var(--crm-text-secondary)] font-mono">SO: {header.salesOrderNumber}</div>
         </div>
         <div className="p-4 bg-white border border-[color:var(--crm-border-default)] rounded-xl space-y-1">
@@ -264,7 +266,7 @@ export default function Job360Page() {
                 <div className="space-y-2 text-xs font-mono">
                   <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
                     <span className="text-[color:var(--crm-text-secondary)] font-sans">Sales Value:</span>
-                    <span className="font-bold text-[color:var(--crm-text-primary)]">₹{header.totalJobValue?.toLocaleString()}</span>
+                    <span className="font-bold text-[color:var(--crm-text-primary)]">{showAmounts ? `₹${header.totalJobValue?.toLocaleString()}` : '—'}</span>
                   </div>
                   <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
                     <span className="text-[color:var(--crm-text-secondary)] font-sans">Material Cost:</span>
@@ -505,7 +507,7 @@ export default function Job360Page() {
               </div>
               <div className="p-4 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] space-y-2 font-mono">
                 <span className="font-sans font-bold text-teal-400">Job Costing Summary</span>
-                <div className="text-[color:var(--crm-text-secondary)]">Total Revenue: ₹{header.totalJobValue?.toLocaleString()}</div>
+                <div className="text-[color:var(--crm-text-secondary)]">Total Revenue: {showAmounts ? `₹${header.totalJobValue?.toLocaleString()}` : '—'}</div>
                 <div className="text-rose-400">Total Actual Cost: ₹{accounts.totalActualCost?.toLocaleString()}</div>
                 <div className="text-teal-400 font-bold text-sm">Gross Profit Margin: ₹{accounts.grossMarginAmount?.toLocaleString()} ({accounts.grossMarginPercent}%)</div>
               </div>

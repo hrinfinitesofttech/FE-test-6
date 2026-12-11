@@ -49,10 +49,10 @@ export default function ProjectPlanningPage() {
     dispatchProjectPlanningToDepartments,
     projectJobs,
     masterTasks,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
     can,
   } = useERP();
+  const employees = availableEmployees;
 
   // Unified active staff list for assignees
   const staffList = useMemo(() => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -8,6 +9,7 @@ import { EmptyState, LoadingState } from '../../../components/common/StateDispla
 
 export default function Customer360Page() {
   const { customer360List = [], customers = [], projectJobs = [], salesOrders = [], isInitialLoading } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
   const [selectedCustId, setSelectedCustId] = useState<string>('');
 
   const allCustomers = useMemo(() => {
@@ -139,7 +141,7 @@ export default function Customer360Page() {
         <div className="p-4 bg-white border border-[color:var(--crm-border-default)] rounded-2xl shadow-2xs space-y-1">
           <span className="text-[10px] uppercase font-sans text-[color:var(--crm-text-secondary)] block font-semibold">Total Order Bookings</span>
           <div className="text-xl font-bold font-mono text-emerald-700">
-            ₹ {currentCustomer.totalOrderValue > 0 ? currentCustomer.totalOrderValue.toLocaleString('en-IN') : '—'}
+            ₹ {showAmounts && currentCustomer.totalOrderValue > 0 ? currentCustomer.totalOrderValue.toLocaleString('en-IN') : '—'}
           </div>
           <span className="text-[10px] text-[color:var(--crm-text-tertiary)] block">Cumulative life-cycle value</span>
         </div>
@@ -147,7 +149,7 @@ export default function Customer360Page() {
         <div className="p-4 bg-white border border-[color:var(--crm-border-default)] rounded-2xl shadow-2xs space-y-1">
           <span className="text-[10px] uppercase font-sans text-[color:var(--crm-text-secondary)] block font-semibold">Total Invoiced</span>
           <div className="text-xl font-bold font-mono text-[color:var(--crm-text-primary)]">
-            ₹ {currentCustomer.totalInvoiced > 0 ? currentCustomer.totalInvoiced.toLocaleString('en-IN') : '—'}
+            ₹ {showAmounts && currentCustomer.totalInvoiced > 0 ? currentCustomer.totalInvoiced.toLocaleString('en-IN') : '—'}
           </div>
           <span className="text-[10px] text-[color:var(--crm-text-tertiary)] block">Dispatched &amp; billed</span>
         </div>
@@ -155,7 +157,7 @@ export default function Customer360Page() {
         <div className="p-4 bg-white border border-[color:var(--crm-border-default)] rounded-2xl shadow-2xs space-y-1">
           <span className="text-[10px] uppercase font-sans text-[color:var(--crm-text-secondary)] block font-semibold">Outstanding Receivable</span>
           <div className="text-xl font-bold font-mono text-rose-700">
-            ₹ {currentCustomer.outstandingReceivable > 0 ? currentCustomer.outstandingReceivable.toLocaleString('en-IN') : '—'}
+            ₹ {showAmounts && currentCustomer.outstandingReceivable > 0 ? currentCustomer.outstandingReceivable.toLocaleString('en-IN') : '—'}
           </div>
           <span className="text-[10px] text-rose-700 block">Pending payment</span>
         </div>

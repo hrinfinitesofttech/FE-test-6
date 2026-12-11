@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
@@ -882,6 +883,7 @@ export function GlobalSearch() {
     itemMasters,
     employees,
   } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
@@ -949,7 +951,7 @@ export function GlobalSearch() {
         results.push({
           id: `job-${j.jobNumber}`,
           title: `${j.jobNumber}: ${j.productName || 'Manufacturing Job'}`,
-          subtitle: `Customer: ${j.customerName} • PO: ${j.customerPoNumber || '-'} • ${formatCurrency(j.orderValue || 0)}`,
+          subtitle: `Customer: ${j.customerName} • PO: ${j.customerPoNumber || '-'} • ${showAmounts ? formatCurrency(j.orderValue || 0) : '—'}`,
           tag: 'Job Master',
           badge: j.currentStatus,
           type: 'job',
@@ -1069,7 +1071,7 @@ export function GlobalSearch() {
         results.push({
           id: `so-${so.id}`,
           title: `${so.salesOrderNumber}: ${so.customerName}`,
-          subtitle: `Customer PO: ${so.customerPoNumber || '-'} • Job: ${so.jobNumber || '-'} • ${formatCurrency(so.orderValue || 0)}`,
+          subtitle: `Customer PO: ${so.customerPoNumber || '-'} • Job: ${so.jobNumber || '-'} • ${showAmounts ? formatCurrency(so.orderValue || 0) : '—'}`,
           tag: 'Sales Order',
           badge: so.status,
           type: 'so',

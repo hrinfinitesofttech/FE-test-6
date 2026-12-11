@@ -7,7 +7,7 @@ import { toast } from '../../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
 
 export default function ReworkOrderPage() {
-  const { reworkOrders, workOrders, availableEmployees, addReworkOrder, isInitialLoading } = useERP();
+  const { reworkOrders, workOrders, assignableStaff: availableEmployees, addReworkOrder, isInitialLoading } = useERP();
   const [showModal, setShowModal] = useState(false);
 
   const [selectedWo, setSelectedWo] = useState(workOrders[0]?.workOrderNumber || '');

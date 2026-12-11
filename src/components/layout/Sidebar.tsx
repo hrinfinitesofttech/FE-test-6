@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
+import { isAdminUser } from '@/lib/isAdmin';
 import { canViewPageHref, getPageGrants, isTrueSuperAdmin, moduleHasAnyPage, normalizeModuleId } from '@/lib/pageRegistry';
 import {
   Users,
@@ -166,6 +167,8 @@ export function Sidebar() {
 
   const hasModule = (moduleKey: string) => {
     const cleanK = moduleKey.toLowerCase().trim();
+
+    if (normalizeModuleId(cleanK) === 'settings' && isAdminUser(currentUser)) return true; // Approval Setup
 
     if (strictPages) return moduleHasAnyPage(currentUser, normalizeModuleId(cleanK));
 
@@ -2041,6 +2044,12 @@ export function Sidebar() {
 
           {settingsOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
+              {isAdminUser(currentUser) && (
+                <Link href="/settings/approval-setup" className={subNavItemClass('/settings/approval-setup')}>
+                  <UserCheck className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  {!sidebarCollapsed && <span>Approval Setup</span>}
+                </Link>
+              )}
               {pageVisible('/users') && (
 <Link href="/users" className={subNavItemClass('/users')}>
                 <UserCheck className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />

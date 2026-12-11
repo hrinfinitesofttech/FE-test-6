@@ -299,6 +299,7 @@ export function isUniversalPath(pathname: string) {
     pathname === '/' ||
     pathname === '/profile' ||
     pathname === '/notifications' ||
+    pathname === '/settings/approval-setup' || // admins only: the page and the server check it
     pathname === '/my' ||
     pathname.startsWith('/my/')
   );

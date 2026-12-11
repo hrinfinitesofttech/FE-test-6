@@ -167,7 +167,8 @@ export default function QuotationDetailPage() {
   const canEditRev = isRevisionEditable(currentRev?.status);
 
   // ---- approval: staff may send a quotation only after the sales manager / admin approved this revision ----
-  const isApprover = canApproveQuotation(currentUser);
+  // the server knows this person's chosen approver; the department rule is the fallback
+  const isApprover: boolean = (quotation as any)?.canIApprove ?? canApproveQuotation(currentUser);
   const isApproved = isRevisionApproved(currentRev);
   const canSend = isApproved || isApprover;
   const blockedTitle = 'Waiting for approval: this quotation cannot be sent yet';

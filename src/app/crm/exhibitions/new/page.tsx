@@ -25,7 +25,8 @@ import { UmaLoader } from '@/components/common/UmaLoader';
 
 function ExhibitionFormContent() {
   const router = useRouter();
-  const { addExhibition, employees, availableEmployees } = useERP();
+  const { addExhibition, assignableStaff: availableEmployees } = useERP();
+  const employees = availableEmployees;
 
   const allStaff =
     availableEmployees && availableEmployees.length > 0

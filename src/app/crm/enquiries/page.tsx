@@ -50,10 +50,10 @@ export default function EnquiriesRegisterPage() {
     leads,
     customers,
     currentUser,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
     loadedModules,
   } = useERP();
+  const employees = availableEmployees;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');

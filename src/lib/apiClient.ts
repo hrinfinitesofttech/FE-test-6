@@ -95,7 +95,7 @@ function normalizePayloadAll(endpoint: string, body: any, method = 'POST'): any 
   const isPatchOrPut = method === 'PATCH' || method === 'PUT';
 
   // Nesting module: payloads are already in the shape the API expects; do not inject fallback ids
-  if (ep.includes('/nesting/') || ep.includes('/bom-templates') || ep.includes('/planning-records') || ep.includes('/wage-sheet/') || ep.includes('/reset-password')) return d;
+  if (ep.includes('/nesting/') || ep.includes('/bom-templates') || ep.includes('/planning-records') || ep.includes('/wage-sheet/') || ep.includes('/approval-routes/') || ep.includes('/reset-password')) return d;
 
   // Master Tasks Normalization
   if (ep.includes('/master-tasks')) {
@@ -935,7 +935,7 @@ export async function request<T>(
   const cacheKey = `GET:${endpoint}`;
 
   // 0. Page-level permission guard for writes (Users & Employees → Access tab)
-  if (method !== 'GET') assertPageActionAllowed(endpoint, method);
+  if (method !== 'GET' && !(options as any).skipPageGuard) assertPageActionAllowed(endpoint, method);
 
   // 1. Invalidate cache on mutations (POST, PUT, PATCH, DELETE)
   if (method !== 'GET') {
@@ -1206,6 +1206,10 @@ async function fetchNetworkRequest<T>(
 }
 
 export const api = {
+  // A decision from the approvals box: the box can be used on any page, and the server checks who may decide
+  decide: (endpoint: string, data: object) =>
+    request<any>(endpoint, { method: 'POST', body: JSON.stringify(data), skipPageGuard: true } as RequestInit),
+
   // Generic HTTP verbs
   get: <T = any>(endpoint: string) => request<T>(endpoint, { method: 'GET' }),
   post: <T = any>(endpoint: string, data?: any) =>
@@ -1274,6 +1278,8 @@ export const api = {
   },
   employees: {
     list: (bypassCache = false) => request<any[]>('/employees/', { method: 'GET' }, bypassCache),
+    // names and departments of everyone, to assign work to (an employee's own list holds only themselves)
+    directory: () => request<any[]>('/employees/directory/'),
     get: (id: string, bypassCache = false) => request<any>(`/employees/${id}/`, { method: 'GET' }, bypassCache),
     create: (data: any) => request<any>('/employees/', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: any) => request<any>(`/employees/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),

@@ -50,9 +50,9 @@ function EnquiryFormContent() {
     customers,
     quotations,
     currentUser,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
   } = useERP();
+  const employees = availableEmployees;
 
   const allStaff =
     availableEmployees && availableEmployees.length > 0

@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/apiClient';
 import { useERP } from '../../context/ERPContext';
@@ -28,6 +29,7 @@ import {
 
 export function JobTraceabilityModal() {
   const { selectedJobForModal, closeJobModal, updateJobStatus, stockReservations, materialIssues, goodsReceipts, salesInvoices, customerReceipts, purchaseInvoices, jobCostings } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
   const [activeTab, setActiveTab] = useState<'overview' | 'crm' | 'design' | 'purchase' | 'store' | 'production' | 'qc' | 'dispatch' | 'accounts' | 'service'>('overview');
 
   const [dossier, setDossier] = useState<any>(null);
@@ -169,7 +171,7 @@ export function JobTraceabilityModal() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-[color:var(--crm-text-secondary)]">Total Order Value:</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(job.orderValue)}</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{showAmounts ? formatCurrency(job.orderValue) : '—'}</span>
                   </div>
                 </div>
               </div>
@@ -451,7 +453,7 @@ export function JobTraceabilityModal() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-lg border border-slate-200 dark:border-[color:var(--crm-border-default)] bg-slate-50/50 dark:bg-[#F4F6FA]/40 font-mono">
                   <span className="text-[color:var(--crm-text-secondary)] font-sans block text-[10px]">Sales Contract Value</span>
-                  <span className="text-sm font-bold text-slate-900 dark:text-[color:var(--crm-text-primary)]">{formatCurrency(job.orderValue)}</span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-[color:var(--crm-text-primary)]">{showAmounts ? formatCurrency(job.orderValue) : '—'}</span>
                 </div>
                 <div className="p-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20 font-mono">
                   <span className="text-emerald-700 dark:text-emerald-400 font-sans block text-[10px]">Total Receipts Collected</span>

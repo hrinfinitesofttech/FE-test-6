@@ -26,7 +26,8 @@ function NewLeadForm() {
   const expoIdParam = searchParams.get('expoId') || searchParams.get('exhibitionId') || '';
   const expoNameParam = searchParams.get('expoName') || searchParams.get('exhibitionName') || '';
 
-  const { addLead, employees, availableEmployees } = useERP();
+  const { addLead, assignableStaff: availableEmployees } = useERP();
+  const employees = availableEmployees;
 
   const allEmployees =
     availableEmployees && availableEmployees.length > 0

@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import { EmployeeHome } from '../components/dashboard/EmployeeHome';
 import { ApprovalsBox } from '../components/dashboard/ApprovalsBox';
 import { QuickActions } from '../components/dashboard/QuickActions';
@@ -104,6 +105,7 @@ export default function DashboardPage() {
     stockBalances = [],
     loadedModules = [],
   } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
 
   const isSuperAdmin =
     currentUser?.roleType === 'super_admin' ||
@@ -612,7 +614,7 @@ export default function DashboardPage() {
               tone="info"
               href="/crm/customer-po"
               loading={!crmReady}
-              value={activeBacklog > 0 ? fmtInrCompact(activeBacklog) : '—'}
+              value={showAmounts && activeBacklog > 0 ? fmtInrCompact(activeBacklog) : '—'}
               hint={`${openCustomerPOs.length} customer POs open`}
             />
             <KpiCard
@@ -819,7 +821,7 @@ export default function DashboardPage() {
                           <div className="text-xs text-slate-500">{job.poRef}</div>
                         </td>
                         <td className="py-3 px-4 text-slate-700">{job.equipment}</td>
-                        <td className="py-3 px-4 text-right font-semibold text-slate-900 erp-num">{job.value}</td>
+                        <td className="py-3 px-4 text-right font-semibold text-slate-900 erp-num">{showAmounts ? job.value : '—'}</td>
                         <td className="py-3 px-4 text-slate-600 erp-num">{job.dispatch}</td>
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2.5">
@@ -855,7 +857,7 @@ export default function DashboardPage() {
                 Showing <strong className="text-slate-700">{Math.min(filteredJobs.length, 50)}</strong> of <strong className="text-slate-700">{filteredJobs.length}</strong> jobs
               </span>
               <div className="flex items-center gap-4">
-                <span className="erp-num">Filtered value: <strong className="text-slate-800">₹ {filteredJobs.reduce((sum, j) => sum + j.numericValue, 0).toLocaleString('en-IN')}</strong></span>
+                <span className="erp-num">Filtered value: <strong className="text-slate-800">{showAmounts ? `₹ ${filteredJobs.reduce((sum, j) => sum + j.numericValue, 0).toLocaleString('en-IN')}` : '—'}</strong></span>
                 <Link href="/projects/planning" className="text-teal-700 hover:underline font-semibold inline-flex items-center gap-1">
                   Project planning <ChevronRight className="w-3.5 h-3.5" />
                 </Link>

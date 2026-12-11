@@ -50,7 +50,8 @@ function CreateCustomerMasterContent() {
   const searchParams = useSearchParams();
   const paramLeadId = searchParams.get('leadId');
 
-  const { addCustomer, updateLead, leads, employees, availableEmployees } = useERP();
+  const { addCustomer, updateLead, leads, assignableStaff: availableEmployees } = useERP();
+  const employees = availableEmployees;
 
   const allStaff =
     availableEmployees && availableEmployees.length > 0

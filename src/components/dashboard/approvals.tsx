@@ -43,7 +43,7 @@ export function ApprovalRow({ item }: { item: any }) {
   const send = async (url: string, body: object, done: string) => {
     setBusy(true);
     try {
-      await api.post(url, body);
+      await api.decide(url, body);
       toast.success(done);
       window.dispatchEvent(new Event(CHANGED));
     } catch (e: any) {

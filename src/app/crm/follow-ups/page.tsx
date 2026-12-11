@@ -43,9 +43,9 @@ export default function FollowUpsPage() {
     leads,
     enquiries,
     quotations,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
   } = useERP();
+  const employees = availableEmployees;
 
   const [viewType, setViewType] = useState<'list' | 'calendar'>('list');
   const [viewFilter, setViewFilter] = useState<'all' | 'today' | 'upcoming' | 'overdue' | 'completed'>('today');

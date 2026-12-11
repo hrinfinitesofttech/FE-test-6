@@ -36,7 +36,8 @@ import { NumInput } from '@/components/ui/NumInput';
 export default function LeadDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { customers, leads, updateLead, deleteLead, convertLeadToCustomer, convertLeadToEnquiry, enquiries, addEnquiry, followUps, addFollowUp, siteVisits, addSiteVisit, quotations, employees, availableEmployees } = useERP();
+  const { customers, leads, updateLead, deleteLead, convertLeadToCustomer, convertLeadToEnquiry, enquiries, addEnquiry, followUps, addFollowUp, siteVisits, addSiteVisit, quotations, assignableStaff: availableEmployees } = useERP();
+  const employees = availableEmployees;
 
   const allEmployees =
     availableEmployees && availableEmployees.length > 0

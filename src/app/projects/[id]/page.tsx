@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -79,6 +80,7 @@ export default function ProjectDetailPage() {
     jobs,
     currentUser,
   } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
 
   const [activeTab, setActiveTab] = useState<
     | 'overview'
@@ -363,7 +365,7 @@ export default function ProjectDetailPage() {
                   <div><span className="text-[color:var(--crm-text-secondary)]">Project Manager:</span> <strong className="text-crm-brand-700 dark:text-crm-brand-500">{project.projectManager}</strong></div>
                   <div><span className="text-[color:var(--crm-text-secondary)]">Start Date:</span> {formatDate(project.startDate)}</div>
                   <div><span className="text-[color:var(--crm-text-secondary)]">Target Delivery:</span> {formatDate(project.deliveryDate)}</div>
-                  <div><span className="text-[color:var(--crm-text-secondary)]">Order Value:</span> <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{formatCurrency(project.orderValue)}</span></div>
+                  <div><span className="text-[color:var(--crm-text-secondary)]">Order Value:</span> <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{showAmounts ? formatCurrency(project.orderValue) : '—'}</span></div>
                 </div>
               </div>
             </div>
@@ -405,7 +407,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <div className="text-xs space-y-1">
                   <div>Quotation #: <strong>{project.quotationNumber}</strong></div>
-                  <div>Quotation Value: {formatCurrency(quotation?.latestSummary?.grandTotal || (quotation?.revisions && quotation.revisions[quotation.revisions.length - 1]?.grandTotal) || project.orderValue)}</div>
+                  <div>Quotation Value: {!showAmounts ? '—' : formatCurrency(quotation?.latestSummary?.grandTotal || (quotation?.revisions && quotation.revisions[quotation.revisions.length - 1]?.grandTotal) || project.orderValue)}</div>
                   <div>Status: <span className="font-bold">{quotation?.latestSummary?.status || '—'}</span></div>
                 </div>
               </div>
@@ -584,7 +586,7 @@ export default function ProjectDetailPage() {
               <DossierRows
                 title="Invoicing & Payment Tracking"
                 rows={[
-                  ['Order value', formatCurrency(project.orderValue)],
+                  ['Order value', showAmounts ? formatCurrency(project.orderValue) : '—'],
                   ['Invoice number', dossier.accounts.salesInvoiceNumber],
                   ['Invoiced (incl. GST)', formatCurrency(dossier.accounts.grandTotal)],
                   ['Received', formatCurrency(dossier.accounts.receivedAmount)],

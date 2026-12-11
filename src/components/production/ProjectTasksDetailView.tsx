@@ -66,9 +66,9 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
     updateProjectPlanningTaskStatus,
     updateProjectPlanningTaskSupervisorProgress,
     dispatchProjectPlanningToDepartments,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
   } = useERP();
+  const employees = availableEmployees;
 
   // Find target plan by ID, project number, or planning number
   const currentPlan = useMemo(() => {

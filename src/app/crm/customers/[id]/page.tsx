@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -29,6 +30,7 @@ import {
 export default function Customer360Page() {
   const params = useParams();
   const { customers, quotations, salesOrders, projectJobs, leads, siteVisits } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
 
   const customerId = String(params.id);
   const customer = customers.find((c) => c.id === customerId);
@@ -139,7 +141,7 @@ export default function Customer360Page() {
 
           <div className="bg-slate-50 dark:bg-[color:var(--crm-bg-app)] p-3.5 rounded-xl border border-slate-200 dark:border-[color:var(--crm-border-default)] text-right">
             <span className="text-[10px] text-[color:var(--crm-text-secondary)] font-semibold uppercase block">Total Lifetime Orders</span>
-            <span className="text-base font-extrabold text-emerald-600 block">{formatCurrency(totalBusinessValue)}</span>
+            <span className="text-base font-extrabold text-emerald-600 block">{showAmounts ? formatCurrency(totalBusinessValue) : '—'}</span>
             <span className="text-[10px] text-[color:var(--crm-text-secondary)] block">{relatedSalesOrders.length} Confirmed Projects</span>
           </div>
         </div>
@@ -217,7 +219,7 @@ export default function Customer360Page() {
                     <span className="font-semibold text-slate-900 dark:text-[color:var(--crm-text-primary)] block mt-0.5">{so.items[0]?.productName}</span>
                   </div>
                   <div className="text-right">
-                    <span className="font-bold text-emerald-600 block">{formatCurrency(so.orderValue)}</span>
+                    <span className="font-bold text-emerald-600 block">{showAmounts ? formatCurrency(so.orderValue) : '—'}</span>
                     <span className="font-mono text-[10px] text-crm-brand-700">Job #: {so.jobNumber || 'Assigned'}</span>
                   </div>
                 </div>

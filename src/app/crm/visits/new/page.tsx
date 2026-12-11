@@ -42,9 +42,9 @@ function VisitFormContent() {
     leads,
     customers,
     enquiries,
-    employees,
-    availableEmployees,
+    assignableStaff: availableEmployees,
   } = useERP();
+  const employees = availableEmployees;
 
   const allStaff =
     availableEmployees && availableEmployees.length > 0

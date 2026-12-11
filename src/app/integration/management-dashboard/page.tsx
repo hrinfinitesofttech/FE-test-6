@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdminUser } from '@/lib/isAdmin';
 import React, { useState, useMemo } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -44,6 +45,7 @@ export default function ManagementDashboardPage() {
     dispatchOrders,
     workOrders,
   } = useERP();
+  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
   const [dateRange, setDateRange] = useState<string>('This Month');
 
   const rolesList = [
@@ -94,7 +96,7 @@ export default function ManagementDashboardPage() {
       { label: 'Pending Dispatch', value: `${pendingDispatch} Units`, change: 'Logistics Ready', color: 'text-indigo-700' },
       { label: 'Outstanding Receivables', value: `₹${(totalReceivables / 100000).toFixed(2)} L`, change: 'Invoice Balances', color: 'text-rose-700' },
       { label: 'Outstanding Payables', value: `₹${(totalPayables / 100000).toFixed(2)} L`, change: 'Vendor Invoices', color: 'text-crm-brand-500' },
-      { label: 'Total Sales Revenue', value: `₹${(monthlyRevenue / 100000).toFixed(2)} L`, change: 'Booked Turnover', color: 'text-emerald-700' },
+      { label: 'Total Sales Revenue', value: showAmounts ? `₹${(monthlyRevenue / 100000).toFixed(2)} L` : '—', change: 'Booked Turnover', color: 'text-emerald-700' },
       { label: 'Active Purchase Orders', value: String(purchaseOrders?.length || 0), change: 'Procurement Pipeline', color: 'text-amber-700' },
       { label: 'Total Employees', value: String(totalEmployees), change: 'Active Staff', color: 'text-pink-700' },
       { label: 'Open Service Requests', value: `${openServiceRequests} Requests`, change: 'Support Queue', color: 'text-red-700' },
@@ -209,7 +211,7 @@ export default function ManagementDashboardPage() {
             </div>
             <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
               <span>Sales orders booked</span>
-              <span className="font-semibold text-emerald-700">{analytics.soCount} ({fmtInr(analytics.soValue)})</span>
+              <span className="font-semibold text-emerald-700">{analytics.soCount} {showAmounts ? `(${fmtInr(analytics.soValue)})` : ''}</span>
             </div>
             <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
               <span>Quotation to order ratio</span>
