@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ShiftMaster } from '../../../types/hr';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const WEEKLY_OFF_DAYS: ('Thursday' | 'Sunday' | 'Saturday & Sunday' | 'Rotating')[] = [
   'Thursday',
@@ -369,8 +370,7 @@ export default function ShiftManagementPage() {
       {/* Shift Cards Grid */}
       {isLoading ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center">
-          <RefreshCw className="w-8 h-8 text-sky-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">Loading shift records...</p>
+          <UmaLoader variant="block" />
         </div>
       ) : filteredShifts.length === 0 ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center space-y-3 shadow-sm">

@@ -27,6 +27,7 @@ import { printContent } from '@/lib/printUtils';
 import { api } from '@/lib/apiClient';
 import { toast } from '@/context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface EWayBillRecord {
   id: string;
@@ -386,8 +387,7 @@ function EWayBillPageContent() {
               {isLoading ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400 font-sans">
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-sky-500 animate-spin" />
-                    <p className="font-semibold text-slate-700 text-sm">Loading E-Way Bills from database...</p>
+                    <UmaLoader variant="block" />
                     <p className="text-xs text-slate-400 mt-0.5">Please wait while active consignments are retrieved.</p>
                   </td>
                 </tr>
@@ -822,12 +822,7 @@ function EWayBillPageContent() {
 export default function EWayBillPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-8 text-center text-slate-500 font-semibold flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 text-sky-600 animate-spin" />
-          <span>Loading E-Way Bill System...</span>
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <EWayBillPageContent />
     </Suspense>

@@ -44,6 +44,7 @@ import { PurchaseOrder, POItem, PORevision, PurchaseFollowUp, Supplier } from '.
 import { formatCurrency } from '../../../lib/utils';
 import { api } from '@/lib/apiClient';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function PurchaseOrdersHubContent() {
   const router = useRouter();
@@ -700,9 +701,7 @@ function PurchaseOrdersHubContent() {
 
   if (!mounted) {
     return (
-      <div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">
-        Loading Purchase Orders & Approvals Command Center...
-      </div>
+      <UmaLoader variant="block" />
     );
   }
 
@@ -2437,11 +2436,7 @@ function PurchaseOrdersHubContent() {
 export default function PurchaseOrderPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">
-          Loading Purchase Orders & Approvals Command Center...
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <PurchaseOrdersHubContent />
     </Suspense>

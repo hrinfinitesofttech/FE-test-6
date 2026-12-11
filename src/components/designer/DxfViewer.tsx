@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Maximize2, Minus, Plus } from 'lucide-react';
 import { parseDxf, type DxfDrawing } from '../../lib/dxf';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 /** Shows a DXF drawing inside the ERP (zoom with the wheel, drag to move), with a button to download the original file. */
 export function DxfViewer({ url, name }: { url: string; name: string }) {
@@ -39,7 +40,7 @@ export function DxfViewer({ url, name }: { url: string; name: string }) {
   const zoom = (k: number, cx = 0.5, cy = 0.5) => setView((v) => ({ x: v.x + v.w * cx * (1 - k), y: v.y + v.h * cy * (1 - k), w: v.w * k, h: v.h * k }));
 
   if (error) return <p className="text-xs text-red-600 p-3">{error}</p>;
-  if (!drawing || !fit) return <p className="text-xs text-slate-500 p-3">Loading drawing…</p>;
+  if (!drawing || !fit) return <UmaLoader variant="block" />;
 
   const b = drawing.bounds!;
   const stroke = Math.max(view.w, view.h) / 450;

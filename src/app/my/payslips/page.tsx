@@ -6,6 +6,7 @@ import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { printContent } from '@/lib/printUtils';
 import { Badge, Card, CardHeader, Empty, Notice, asList, btnGhost, btnPrimary, errMsg, statusTone } from '@/components/my/ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const inr = (v: any) =>
   `₹ ${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -62,7 +63,7 @@ export default function MyPayslipsPage() {
       <Card>
         <CardHeader title="My Salary Slips" hint="Slips appear here after payroll is processed" />
         {loading ? (
-          <Empty>Loading…</Empty>
+          <UmaLoader variant="block" />
         ) : slips.length === 0 ? (
           <Empty>No salary slips are available yet.</Empty>
         ) : (

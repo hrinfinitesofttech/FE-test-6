@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { QuotationItem } from '../../../../types/crm';
 import { formatCurrency, formatDate } from '../../../../lib/utils';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const DEFAULT_TERMS = [
   'Prices Ex-Works Makarpura, Vadodara. Freight extra at actuals.',
@@ -1055,7 +1056,7 @@ function QuotationFormContent() {
 
 export default function NewQuotationPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading quotation editor...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <QuotationFormContent />
     </Suspense>
   );

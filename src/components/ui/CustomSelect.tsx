@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { OptionText } from './optionText';
 
 export interface SelectOption {
   value: string | number;
@@ -282,67 +283,32 @@ export function CustomSelect({
       {isOpen && (
         <div
           className={cn(
-            'absolute min-w-[200px] w-full z-50 rounded-xl shadow-2xl border overflow-hidden animate-in fade-in zoom-in-95 duration-150',
+            'erp-dd absolute min-w-[260px] w-full z-50 animate-in fade-in zoom-in-95 duration-150',
             placement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            'bg-white border-[#E2E8F0] ring-1 ring-black/5',
             align === 'right' ? 'right-0' : 'left-0',
             menuClassName
           )}
         >
-          {/* Search Box inside dropdown if > 6 options or explicitly searchable */}
           {(searchable || options.length > 0) && (
-            <div className="p-2 border-b border-[#F1F5F9] bg-[#F8FAFC]">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search options..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-white border border-[#E2E8F0] rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-[#1E293B] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-crm-brand-700 transition"
-                />
-              </div>
+            <div className="erp-dd-head">
+              <label className="erp-dd-search">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <input ref={searchInputRef} type="text" placeholder="Search options..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+              </label>
             </div>
           )}
 
-          {/* Options List */}
-          <div className="p-1 max-h-60 overflow-y-auto space-y-0.5 scrollbar-thin">
+          <div role="listbox" className="erp-dd-list max-h-60 scrollbar-thin">
             {filteredOptions.length === 0 ? (
-              <div className="py-3 px-3 text-center text-xs text-[#94A3B8]">
-                No matching options found
-              </div>
+              <div className="erp-dd-empty">No matching options found</div>
             ) : (
               filteredOptions.map((opt) => {
                 const isSelected = String(opt.value) === String(value);
                 return (
-                  <button
-                    key={String(opt.value)}
-                    type="button"
-                    disabled={opt.disabled}
-                    onClick={() => handleSelect(opt)}
-                    className={cn(
-                      'w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer group',
-                      opt.disabled && 'opacity-40 cursor-not-allowed hover:bg-transparent',
-                      isSelected
-                        ? 'bg-crm-brand-700 text-white font-bold shadow-xs'
-                        : 'text-[#334155] hover:bg-[color:var(--crm-bg-app)] hover:text-crm-brand-900'
-                    )}
-                  >
-                    <div className="flex items-center gap-2 truncate min-w-0">
-                      {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                      <div className="truncate">
-                        <span className="truncate block font-semibold">{opt.label}</span>
-                        {opt.description && (
-                          <span className={cn('text-[10px] block truncate', isSelected ? 'text-white/80' : 'text-[#64748B]')}>
-                            {opt.description}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <Check className="w-3.5 h-3.5 shrink-0 text-white stroke-[2.5] ml-2" />
-                    )}
+                  <button key={String(opt.value)} type="button" role="option" aria-selected={isSelected} disabled={opt.disabled} onClick={() => handleSelect(opt)} className="erp-dd-item">
+                    {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                    <OptionText label={String(opt.label)} description={opt.description} />
+                    {isSelected && <Check className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />}
                   </button>
                 );
               })

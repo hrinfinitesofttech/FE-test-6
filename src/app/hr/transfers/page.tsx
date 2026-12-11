@@ -24,6 +24,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { EmployeeTransferItem } from '../../../types/hr';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const PLANT_LOCATIONS = [
   'Plant 1 - Heavy Fabrication Yard',
@@ -482,10 +483,7 @@ export default function EmployeeTransfersPage() {
       {/* Transfers List */}
       {isLoading ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center">
-          <RefreshCw className="w-8 h-8 text-crm-brand-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">
-            Loading transfer orders...
-          </p>
+          <UmaLoader variant="block" />
         </div>
       ) : filteredTransfers.length === 0 ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center space-y-3 shadow-sm">

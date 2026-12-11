@@ -42,6 +42,7 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const CATEGORY_COLORS: Record<PackagingItemCategory, { bg: string; text: string; border: string }> = {
   'Main Equipment': { bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' },
@@ -812,8 +813,7 @@ function PackagingPageContent() {
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="text-center py-12 text-[color:var(--crm-text-tertiary)]">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-crm-brand-700 mb-2"></div>
-                    <p className="text-sm font-medium text-[color:var(--crm-text-secondary)]">Loading Packaging Slips from database...</p>
+                    <UmaLoader variant="block" />
                   </td>
                 </tr>
               ) : filteredSlips.length === 0 ? (
@@ -1698,7 +1698,7 @@ function PackagingPageContent() {
 
 export default function PackagingPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-[color:var(--crm-text-tertiary)]">Loading Packaging &amp; Dispatch...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <PackagingPageContent />
     </Suspense>
   );

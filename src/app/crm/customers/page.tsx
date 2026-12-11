@@ -9,6 +9,7 @@ import { Customer } from '../../../types/crm';
 import { formatCurrency } from '../../../lib/utils';
 import { CheckCircle2, Building2 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function CustomerMasterListContent() {
   const router = useRouter();
@@ -180,7 +181,7 @@ function CustomerMasterListContent() {
 
 export default function CustomerMasterListPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Customer Master...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <CustomerMasterListContent />
     </Suspense>
   );

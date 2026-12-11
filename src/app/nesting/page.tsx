@@ -11,6 +11,7 @@ import { FormModal, Field } from '../../components/shared/listKit';
 import { btnGhost, btnPrimary, cardCls, errText, inputCls, labelCls, ProgressBar } from '../../components/shared/ui';
 import { f, NEST, nestGet, nestPost, sheetSize, WORK_STATUS, when } from '../../components/shared/nesting';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const OPEN = ['requested', 'accepted', 'cutting'];
 const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
@@ -74,7 +75,7 @@ export default function NestingWorkPage() {
       </div>
 
       {problem && <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 p-3 rounded-xl">{problem}</p>}
-      {works === null && <p className="text-xs text-slate-500 p-4">Loading…</p>}
+      {works === null && <UmaLoader variant="block" />}
       {works && !shown.length && !problem && <p className={`${cardCls} text-xs text-slate-500 p-6 text-center`}>No work here. Press “New Work” to add one.</p>}
 
       {shown.map((w) => {

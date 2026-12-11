@@ -24,8 +24,11 @@ export function useHideDenied(perms: Record<ActionId, boolean>) {
       const name = text || el.getAttribute('title') || el.getAttribute('aria-label') || '';
       // a filter chip such as "CREATE" is not an action
       if (noCreate && CREATE_TEXT.test(name) && !/^[A-Z]+$/.test(name)) return true;
-      if (noEdit && /^edit\b/i.test(name)) return true;
-      if (noDelete && /^delete\b/i.test(name)) return true;
+      // icon or short-label buttons say what they do in the tooltip ("Create Project Planning")
+      if (noCreate && CREATE_TEXT.test(el.getAttribute('title') || '')) return true;
+      const tip = el.getAttribute('title') || '';
+      if (noEdit && (/^edit\b/i.test(name) || /^edit\b/i.test(tip))) return true;
+      if (noDelete && (/^delete\b/i.test(name) || /^delete\b/i.test(tip))) return true;
       // icon only buttons of a table row
       if (text || !el.closest('tbody') || el.closest('form')) return false;
       return (noEdit && !!el.querySelector(EDIT_ICON)) || (noDelete && !!el.querySelector(DELETE_ICON));

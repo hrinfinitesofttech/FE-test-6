@@ -13,6 +13,7 @@ import { BankAccount, SalesInvoice } from '../../../types/accounting';
 import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function numberToIndianWords(num: number): string {
   if (!num || isNaN(num) || num <= 0) return 'Zero Rupees Only';
@@ -816,11 +817,7 @@ function CustomerReceiptsContent() {
 
 export default function CustomerReceiptsPage() {
   return (
-    <Suspense fallback={
-      <div className="p-8 text-center text-stone-500 font-semibold bg-[color:var(--crm-bg-app)] min-h-screen flex items-center justify-center">
-        Loading Customer Receipts...
-      </div>
-    }>
+    <Suspense fallback={<UmaLoader />}>
       <CustomerReceiptsContent />
     </Suspense>
   );

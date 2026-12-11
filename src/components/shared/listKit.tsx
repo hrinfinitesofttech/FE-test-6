@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { toast } from '../../context/ToastContext';
 import { ERPModal } from '../ui/ERPModal';
 import { btnGhost, btnPrimary, cardCls, errText, labelCls, thCls } from './ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export const today = () => new Date().toLocaleDateString('en-CA');
 
@@ -13,7 +14,7 @@ export function Table({ head, rows, empty, children }: { head: string[]; rows: a
       <table className="w-full text-xs">
         <thead><tr>{head.map((h) => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100 [&_td]:p-3 [&_td]:align-top">
-          {rows === null && <tr><td colSpan={head.length} className="text-center text-slate-500">Loading…</td></tr>}
+          {rows === null && <tr><td colSpan={head.length} className="text-center text-slate-500"><UmaLoader variant="block" /></td></tr>}
           {rows?.length === 0 && <tr><td colSpan={head.length} className="text-center text-slate-500">{empty}</td></tr>}
           {children}
         </tbody>

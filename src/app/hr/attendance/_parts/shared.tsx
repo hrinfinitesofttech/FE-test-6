@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, ArrowUp, ArrowDown, Loader2, AlertCircle, Download } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 /* ----------------------------- types ----------------------------- */
 export interface DailyEmployeeRow {
@@ -127,11 +128,7 @@ export const thCls = 'py-3 px-4 text-left text-[11px] font-bold uppercase tracki
 
 /* ----------------------------- table helpers ----------------------------- */
 export function Loading({ label = 'Loading…' }: { label?: string }) {
-  return (
-    <div className="py-14 flex items-center justify-center gap-2 text-xs text-slate-500">
-      <Loader2 className="w-4 h-4 animate-spin" /> {label}
-    </div>
-  );
+  return <UmaLoader variant="block" message={label} />;
 }
 export function ErrorBanner({ msg, retry }: { msg: string; retry?: () => void }) {
   return (

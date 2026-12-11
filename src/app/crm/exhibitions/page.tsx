@@ -35,6 +35,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function ExhibitionsContent() {
   const router = useRouter();
@@ -1034,7 +1035,7 @@ function ExhibitionsContent() {
 
 export default function ExhibitionsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-gray-500 font-semibold">Loading Exhibitions...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <ExhibitionsContent />
     </Suspense>
   );

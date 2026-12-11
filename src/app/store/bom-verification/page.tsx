@@ -11,6 +11,7 @@ import {
   FileSpreadsheet, CheckCircle2, AlertTriangle, Send, ArrowRight, ExternalLink, Search, Package,
   Truck, X, Download, CircleDashed, ClipboardList, Layers, ArrowLeft, ChevronRight,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 type ItemStatus = 'IN_STOCK' | 'PARTIAL' | 'SHORTAGE';
 
@@ -627,7 +628,7 @@ function BOMMaterialVerificationContent() {
 
 export default function BOMMaterialVerificationPage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading BOM check…</div>}>
+    <React.Suspense fallback={<UmaLoader />}>
       <BOMMaterialVerificationContent />
     </React.Suspense>
   );

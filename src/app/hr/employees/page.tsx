@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { Employee } from '../../../types/crm';
 import { cn } from '../../../lib/utils';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const COUNTRY_CODES = [
   { code: '+91', name: 'India (+91)', short: 'India', flag: '🇮🇳', digits: 10 },
@@ -2146,7 +2147,7 @@ function EmployeeMasterContent() {
 
 export default function EmployeeMasterPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[color:var(--crm-text-secondary)]">Loading Employee Master...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <EmployeeMasterContent />
     </Suspense>
   );

@@ -9,6 +9,7 @@ import { ERPListPageLayout } from '../../../components/ui/ERPListPageLayout';
 import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function MaterialReturnContent() {
   const searchParams = useSearchParams();
@@ -823,11 +824,7 @@ function MaterialReturnContent() {
 export default function MaterialReturnPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-8 text-center text-stone-500 font-semibold bg-[color:var(--crm-bg-app)] min-h-screen flex items-center justify-center">
-          Loading Material Return Portal...
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <MaterialReturnContent />
     </Suspense>

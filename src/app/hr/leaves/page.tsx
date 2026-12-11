@@ -29,6 +29,7 @@ import {
 import { LeaveType, LeaveRequest } from '../../../types/hr';
 import api from '../../../lib/apiClient';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   {
@@ -703,8 +704,7 @@ export default function LeaveManagementPage() {
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl overflow-hidden shadow-xs">
           {isLoading ? (
             <div className="p-12 text-center">
-              <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
-              <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">Loading leave applications from server...</p>
+              <UmaLoader variant="block" />
             </div>
           ) : filteredRequests.length === 0 ? (
             <div className="p-12 text-center space-y-3">

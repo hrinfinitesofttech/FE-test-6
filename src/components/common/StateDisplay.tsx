@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AlertCircle, RefreshCw, Plus, Inbox, Loader2 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface LoadingStateProps {
   message?: string;
@@ -49,29 +50,7 @@ export function LoadingState({
     );
   }
 
-  return (
-    <div className={`p-8 sm:p-12 text-center bg-white rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs space-y-4 ${className}`}>
-      <div className="flex flex-col items-center justify-center gap-3">
-        <div className="relative flex items-center justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-[color:var(--crm-brand-700)]">
-            <Loader2 className="w-6 h-6 animate-spin text-[color:var(--crm-brand-700)]" />
-          </div>
-        </div>
-        <div className="space-y-1">
-          <h3 className="font-bold text-[color:var(--crm-text-primary)] text-sm tracking-tight">{message}</h3>
-          <p className="text-[11px] text-[color:var(--crm-text-secondary)]">
-            Fetching records... ({elapsed}s elapsed)
-          </p>
-        </div>
-      </div>
-
-      {/* Skeleton Preview Bars */}
-      <div className="max-w-md mx-auto space-y-2 pt-2 opacity-75">
-        <div className="h-3 bg-[#F4EFEA] rounded-full animate-pulse w-3/4 mx-auto" />
-        <div className="h-3 bg-[#F4EFEA] rounded-full animate-pulse w-1/2 mx-auto" />
-      </div>
-    </div>
-  );
+  return <UmaLoader variant="block" message={elapsed > 2 ? `${message} (${elapsed}s)` : message} className={className} />;
 }
 
 interface EmptyStateProps {

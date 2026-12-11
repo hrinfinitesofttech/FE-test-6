@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, Field, Notice, asList, btnPrimary, errMsg, fmtDate, inputCls, statusTone } from '@/components/my/ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -148,7 +149,7 @@ export default function MyMissedPunchPage() {
       <Card>
         <CardHeader title="My Missed Punch Requests" />
         {loading ? (
-          <Empty>Loading…</Empty>
+          <UmaLoader variant="block" />
         ) : requests.length === 0 ? (
           <Empty>No missed punch requests yet.</Empty>
         ) : (

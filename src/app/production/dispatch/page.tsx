@@ -45,6 +45,7 @@ import {
   Clock,
   Loader2,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function DispatchPageContent() {
   const router = useRouter();
@@ -648,8 +649,7 @@ function DispatchPageContent() {
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-8 h-8 mx-auto mb-2 text-crm-brand-600 animate-spin" />
-                    <p className="font-semibold text-slate-700 text-sm">Loading delivery challans from database...</p>
+                    <UmaLoader variant="block" />
                     <p className="text-xs text-slate-400 mt-0.5">Please wait while we retrieve active shipments.</p>
                   </td>
                 </tr>
@@ -1571,12 +1571,7 @@ function DispatchPageContent() {
 export default function DispatchPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-8 text-center text-slate-500 font-semibold flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 text-crm-brand-600 animate-spin" />
-          <span>Loading Dispatch &amp; Delivery Challans...</span>
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <DispatchPageContent />
     </Suspense>

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Search } from 'lucide-react';
+import { OptionText } from './optionText';
 
 type Option = { value: string; label: string; disabled: boolean; group: string };
 type Open = { el: HTMLSelectElement; options: Option[]; style: React.CSSProperties };
@@ -33,7 +34,7 @@ export function SelectSearch() {
         group: o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : '',
       }));
       const r = el.getBoundingClientRect();
-      const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
+      const width = Math.min(Math.max(r.width, 300), window.innerWidth - 16);
       const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
       const below = window.innerHeight - r.bottom;
       const up = below < 260 && r.top > below;
@@ -127,37 +128,38 @@ export function SelectSearch() {
       data-select-search
       style={open.style}
       onMouseDown={(e) => e.stopPropagation()}
-      className="fixed z-[9999] flex flex-col rounded-xl border border-[color:var(--crm-border-strong)] bg-white shadow-2xl overflow-hidden text-xs"
+      className="erp-dd fixed z-[9999] flex flex-col"
     >
-      <div className="flex items-center gap-2 px-2.5 border-b border-[color:var(--crm-border-default)]">
-        <Search className="w-3.5 h-3.5 text-crm-brand-700 flex-shrink-0" />
-        <input
-          autoFocus
-          value={query}
-          onChange={(e) => { setQuery(e.target.value); setActive(0); }}
-          onKeyDown={onKey}
-          placeholder="Type to search..."
-          aria-label="Search options"
-          className="flex-1 min-w-0 py-2 bg-transparent outline-none text-[13px] text-slate-800"
-        />
+      <div className="erp-dd-head">
+        <label className="erp-dd-search">
+          <Search className="w-3.5 h-3.5 flex-shrink-0" />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+            onKeyDown={onKey}
+            placeholder="Search options..."
+            aria-label="Search options"
+          />
+        </label>
       </div>
-      <div ref={list} role="listbox" className="overflow-y-auto py-1">
-        {!shown.length && <div className="px-3 py-3 text-center text-slate-400">Nothing matches</div>}
+      <div ref={list} role="listbox" className="erp-dd-list">
+        {!shown.length && <div className="erp-dd-empty">No matching options found</div>}
         {shown.map((o, i) => (
           <React.Fragment key={`${o.group}-${o.value}-${i}`}>
-            {o.group && o.group !== shown[i - 1]?.group && <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase text-slate-400">{o.group}</div>}
+            {o.group && o.group !== shown[i - 1]?.group && <div className="erp-dd-group">{o.group}</div>}
             <button
               type="button"
               role="option"
-              aria-selected={o.value === open.el.value}
+              aria-selected={o.value === open.el.value && o.value !== ''}
               data-active={i === index}
               disabled={o.disabled}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left cursor-pointer disabled:opacity-50 ${i === index ? 'bg-crm-brand-50 text-crm-brand-800' : 'text-slate-700'}`}
+              className="erp-dd-item"
             >
-              <span className="min-w-0 break-words">{o.label}</span>
-              {o.value === open.el.value && <Check className="w-3.5 h-3.5 flex-shrink-0 text-crm-brand-700" />}
+              <OptionText label={o.label} />
+              {o.value === open.el.value && o.value !== '' && <Check className="w-3.5 h-3.5 flex-shrink-0 stroke-[2.5]" />}
             </button>
           </React.Fragment>
         ))}

@@ -22,6 +22,7 @@ import {
   Layers,
   X,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function VisitFormContent() {
   const router = useRouter();
@@ -966,7 +967,7 @@ function VisitFormContent() {
 
 export default function NewVisitPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Site Visit Form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <VisitFormContent />
     </Suspense>
   );

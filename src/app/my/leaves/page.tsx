@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, Field, Notice, asList, btnPrimary, errMsg, fmtDate, inputCls, statusTone } from '@/components/my/ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -88,7 +89,7 @@ export default function MyLeavesPage() {
       <div>
         <h2 className="text-sm font-bold mb-2">My Leave Balance</h2>
         {loading ? (
-          <Card><Empty>Loading…</Empty></Card>
+          <Card><UmaLoader variant="block" /></Card>
         ) : balances.length === 0 ? (
           <Card><Empty>No leave balance has been credited to you yet. Please contact HR.</Empty></Card>
         ) : (
@@ -154,7 +155,7 @@ export default function MyLeavesPage() {
         <Card>
           <CardHeader title="My Leave Requests" />
           {loading ? (
-            <Empty>Loading…</Empty>
+            <UmaLoader variant="block" />
           ) : requests.length === 0 ? (
             <Empty>You have not applied for any leave yet.</Empty>
           ) : (

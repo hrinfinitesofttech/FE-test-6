@@ -10,6 +10,7 @@ import { usePagePerms } from '@/lib/usePagePerms';
 import { NumInput } from '@/components/ui/NumInput';
 import BomExcelUpload from '@/components/designer/BomExcelUpload';
 import { blankLine, BomTemplate, copyLines, loadTemplates, P_CODES, TplLine } from '@/components/designer/bomTemplates';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 type Draft = { id?: number; name: string; machineName: string; description: string; lines: TplLine[] };
 
@@ -88,7 +89,7 @@ export default function DefaultBomPage() {
         </div>
       </div>
 
-      {list === null && <p className="text-xs text-slate-500 p-4">Loading…</p>}
+      {list === null && <UmaLoader variant="block" />}
       {list?.length === 0 && (
         <p className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl text-xs text-slate-500 p-8 text-center">
           No default BOM yet. Make one by typing, from Excel, or by copying an existing project BOM.

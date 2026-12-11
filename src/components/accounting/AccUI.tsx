@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Printer, Download, Loader2, AlertTriangle } from 'lucide-react';
 import { fyOptions } from '../../lib/accountsApi';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export const card = 'bg-white rounded-2xl border border-[color:var(--crm-border-default)]';
 export const inputCls =
@@ -60,8 +61,7 @@ export function CsvBtn({ onClick }: { onClick: () => void }) {
 export function Loading() {
   return (
     <div className="p-10 flex items-center justify-center text-xs text-[color:var(--crm-text-secondary)] gap-2">
-      <Loader2 className="w-4 h-4 animate-spin" /> Loading…
-    </div>
+      <UmaLoader variant="block" /></div>
   );
 }
 export function ErrorBox({ msg, retry }: { msg: string; retry?: () => void }) {

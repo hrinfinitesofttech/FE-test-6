@@ -4,11 +4,12 @@ import React from 'react';
 import Link from 'next/link';
 import { AlertTriangle } from 'lucide-react';
 import { ErrorBox, Stat, api, card, fmtDate, inr, useLoad } from './FinKit';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 /** The Accounts dashboard figures that come straight from the ledger (one request). */
 export default function FinanceStrip() {
   const { data: d, loading, error, reload } = useLoad(() => api.get('/finance-reports/dashboard/'), []);
-  if (loading) return <div className={`${card} p-4 text-xs text-slate-500`}>Loading finance position…</div>;
+  if (loading) return <UmaLoader variant="block" />;
   if (error) return <ErrorBox msg={error} retry={reload} />;
   const aging = (o: any) => Object.entries(o || {}).map(([k, v]: any) => (
     <div key={k} className="flex items-center gap-2 text-[11px]"><span className="w-14 text-slate-500">{k} d</span><span className="flex-1 h-2 rounded bg-slate-100 overflow-hidden"><span className={`block h-full ${k === '90+' ? 'bg-rose-500' : 'bg-blue-500'}`} style={{ width: `${Math.min(100, (v / Math.max(1, ...Object.values(o).map(Number))) * 100)}%` }} /></span><span className="font-mono w-24 text-right">₹ {inr(v)}</span></div>));

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Clock, Globe, Phone, ScrollText } from 'lucide-react';
 import { request } from '../../lib/apiClient';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 /** The company's rules & regulations (served by /api/hr/company-policy/), shown to HR and to every employee. */
 export default function CompanyRules() {
@@ -14,7 +15,7 @@ export default function CompanyRules() {
   }, []);
 
   if (err) return <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">{err}</div>;
-  if (!d) return <div className="p-8 text-center text-xs text-slate-500">Loading…</div>;
+  if (!d) return <UmaLoader variant="block" />;
 
   const entered: Record<string, number> = d.holidayDatesEntered || {};
   const total = Number(d.holidayEntitlementDays) || 0;

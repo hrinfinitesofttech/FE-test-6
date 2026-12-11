@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, Notice, Stat, asList, errMsg, fmtDate, inputCls, recentMonths, statusTone } from '@/components/my/ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 type Row = {
   date: string;
@@ -136,7 +137,7 @@ export default function MyAttendancePage() {
       <Card>
         <CardHeader title={`Daily Punch Details — ${sel.label}`} hint="First IN, last OUT and total hours for each day" />
         {loading ? (
-          <Empty>Loading attendance…</Empty>
+          <UmaLoader variant="block" />
         ) : filtered.length === 0 ? (
           <Empty>No days match this filter.</Empty>
         ) : (

@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { printContent } from '@/lib/printUtils';
 import { Breadcrumbs } from '../layout/Breadcrumbs';
 import { nodeText, SplitView, ViewToggle, useListView, type SplitColumn } from '../glass/SplitView';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export interface ListColumn<T> {
   key: string;
@@ -69,7 +70,7 @@ const CARDS_KEY = 'uma-list-cards';
 
 const toolBtn = (active?: boolean) =>
   cn(
-    'h-9 min-w-9 px-2.5 flex items-center justify-center gap-1.5 rounded-[10px] border text-[13px] font-semibold transition-colors cursor-pointer flex-shrink-0',
+    'h-8 min-w-8 px-2 flex items-center justify-center gap-1.5 rounded-[10px] border text-[13px] font-semibold transition-colors cursor-pointer flex-shrink-0',
     active
       ? 'bg-crm-brand-50 border-crm-brand-300 text-crm-brand-800'
       : 'bg-[color:var(--panel)] border-[color:var(--line)] text-[color:var(--ink)] hover:bg-crm-brand-50'
@@ -297,24 +298,24 @@ export function ListFrame<T extends Record<string, any>>({
 
   const label = addLabel.replace(/^\s*\+\s*/, '');
   const addCls =
-    'w-9 h-9 flex items-center justify-center rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white transition-colors cursor-pointer flex-shrink-0';
+    'w-8 h-8 flex items-center justify-center rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white transition-colors cursor-pointer flex-shrink-0';
 
   return (
     <div ref={rootRef} className="erp-listframe">
-      {/* ───── header bar: title on the left, every list tool on the right; the tools drop to a
-          second line when a page has more of them than fit (they must never run off the screen) ───── */}
-      <div className="erp-panel relative z-30 px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1 basis-64">
+      {/* ───── one slim bar: path and record count on the left, every list tool on the right (the tools
+          drop to a second line only when they cannot fit), so the list itself gets the height ───── */}
+      <div className="erp-panel erp-listbar relative z-30 px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <div className="min-w-0 flex-1 flex items-center gap-2 whitespace-nowrap">
           <h1 className="sr-only">{title}</h1>
           <Breadcrumbs />
-          <p className="text-[11.5px] text-[color:var(--muted)] erp-num truncate">
+          <span className="text-[11px] text-[color:var(--muted)] erp-num rounded-full border border-[color:var(--line)] px-2 leading-5">
             {isLoading && data.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'record' : 'records'}${search ? ' found' : ''}`}
-          </p>
+          </span>
         </div>
 
-        <div className="ml-auto max-w-full flex flex-wrap items-center justify-end gap-1.5">
-        <div className="relative w-full sm:w-44 2xl:w-72">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
+        <div className="ml-auto max-w-full flex flex-wrap items-center justify-end gap-1">
+        <div className="relative w-full sm:w-36 xl:w-48 2xl:w-72">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
           <input
             type="text"
             value={search}
@@ -324,7 +325,7 @@ export function ListFrame<T extends Record<string, any>>({
             }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="w-full h-9 pl-9 pr-3 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] text-[13px] text-[color:var(--ink)]"
+            className="w-full h-8 pl-8 pr-2 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] text-[13px] text-[color:var(--ink)]"
           />
         </div>
 
@@ -442,15 +443,9 @@ export function ListFrame<T extends Record<string, any>>({
               </thead>
               <tbody>
                 {isLoading && rows.length === 0 ? (
-                  Array.from({ length: 8 }).map((_, r) => (
-                    <tr key={r}>
-                      {visible.map((c, i) => (
-                        <td key={c.key}>
-                          <div className="erp-skeleton h-3.5" style={{ width: `${40 + ((r * 19 + i * 31) % 55)}%`, minWidth: 40 }} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
+                  <tr>
+                    <td colSpan={visible.length || 1}><UmaLoader variant="block" /></td>
+                  </tr>
                 ) : rows.length === 0 ? (
                   <tr>
                     <td colSpan={visible.length || 1} className="!text-center !py-14 whitespace-normal">

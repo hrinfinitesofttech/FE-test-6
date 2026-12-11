@@ -51,6 +51,7 @@ import {
   Area,
   Legend,
 } from 'recharts';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function AccountingDashboardPage() {
   const [hasMounted, setHasMounted] = React.useState(false);
@@ -90,8 +91,7 @@ export default function AccountingDashboardPage() {
     return (
       <div className="p-6 bg-[color:var(--crm-bg-app)]  text-[color:var(--crm-text-primary)] flex items-center justify-center">
         <div className="flex items-center gap-3 text-[color:var(--crm-text-secondary)]">
-          <div className="w-5 h-5 border-2 border-[color:var(--crm-brand-700)] border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-medium">Loading Accounting Dashboard...</span>
+          <UmaLoader variant="block" />
         </div>
       </div>
     );

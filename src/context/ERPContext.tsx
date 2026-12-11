@@ -579,8 +579,9 @@ interface ERPContextType {
   deleteRole: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
 
   employees: Employee[];
-  addEmployee: (emp: Omit<Employee, 'id'>) => void;
-  updateEmployee: (id: string, emp: Partial<Employee>) => void;
+  /** Resolves false (after telling the user why) when the server refused the record. */
+  addEmployee: (emp: Omit<Employee, 'id'>) => Promise<boolean>;
+  updateEmployee: (id: string, emp: Partial<Employee>) => Promise<boolean>;
   deleteEmployee: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   deactivateEmployee: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   activateEmployee: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
@@ -835,6 +836,7 @@ interface ERPContextType {
   goodsReceipts: GoodsReceiptNote[];
   addGRN: (grn: Omit<GoodsReceiptNote, 'id' | 'grnNumber' | 'createdAt'>) => Promise<any>;
   inwardGRNToStock: (grnIdOrNumber: string) => void;
+  inspectGRN: (grn: GoodsReceiptNote, lines: { itemCode: string; itemName: string; acceptedQuantity: number; rejectedQuantity: number }[]) => Promise<void>;
   qcInspections: QCInspection[];
   addQCInspection: (qc: Omit<QCInspection, 'id' | 'inspectionNumber'>) => void;
   approveQCInspection: (
@@ -6182,6 +6184,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   // Employee CRUD
   const addEmployee = (emp: Omit<Employee, 'id'> & { id?: string }) => {
+    let finish: (ok: boolean) => void = () => {};
+    const saved = new Promise<boolean>((resolve) => { finish = resolve; });
     setEmployees((prev) => {
       const cleanPrev = deduplicateEmployees(prev);
       // Check if employee already exists by ID, username, or email
@@ -6204,7 +6208,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         };
         updated = cleanPrev.map((e, idx) => (idx === existingIndex ? updatedEmp : e));
         logAction('UPDATE', 'User Management', 'Update Staff/Employee Profile', existing.id, `Updated employee ${existing.id} (${updatedEmp.firstName} ${updatedEmp.lastName})`);
-        api.employees.update(existing.id, updatedEmp).catch((err) => console.warn('Failed to update employee via API:', err));
+        api.employees.update(existing.id, updatedEmp)
+          .then(() => finish(true))
+          .catch((err) => { saveFailed(`Employee ${updatedEmp.name}`, err); finish(false); });
       } else {
         // Calculate the highest numeric ID to avoid any collision
         let maxNum = 0;
@@ -6225,7 +6231,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         };
         updated = [newEmp, ...cleanPrev];
         logAction('CREATE', 'User Management', 'Add Employee', newEmp.id, `Created employee ${newEmp.firstName} ${newEmp.lastName} with ID ${newEmp.id}`);
-        api.employees.create(newEmp).catch((err) => console.warn('Failed to add employee via API:', err));
+        api.employees.create(newEmp)
+          .then(() => finish(true))
+          .catch((err) => {
+            setEmployees((list) => list.filter((e) => e.id !== newEmp.id));   // it was never saved
+            saveFailed(`Employee ${newEmp.name}`, err);
+            finish(false);
+          });
       }
 
       const deduplicated = deduplicateEmployees(updated);
@@ -6234,6 +6246,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return deduplicated;
     });
+    return saved;
   };
 
   const updateEmployee = (id: string, emp: Partial<Employee>) => {
@@ -6292,7 +6305,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     if (emp.password) {
       api.employees.resetPassword(id, emp.password).catch((err) => console.warn('Failed to reset password via API:', err));
     }
-    api.employees.update(id, emp).catch((err) => console.warn('Failed to update employee via API:', err));
+    return api.employees.update(id, emp)
+      .then(() => true)
+      .catch((err) => { saveFailed('Employee profile', err); return false; });
   };
 
   const resetEmployeePassword = async (id: string, password: string): Promise<{ success: boolean; message?: string }> => {
@@ -10061,7 +10076,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
     logAction('UPDATE', 'Designer', 'Design Jobs', id, `Updated design job ${id}`);
-    api.designer.jobs.update(id, updates).catch((err) => console.warn('Failed to update design job on backend:', err));
+    api.designer.jobs.update(id, updates).catch((err) => saveFailed(`Design job ${id}`, err));
   };
 
   /** Save a design job that so far existed only as a task of a project plan. Throws when the server refuses it. */
@@ -11813,6 +11828,31 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       priority: 'high',
       linkUrl: `/store/bom-verification`,
     });
+  };
+
+  // QC result of a waiting GRN: saved on the server first, which adds the accepted quantity to stock
+  const inspectGRN: ERPContextType['inspectGRN'] = async (grn, lines) => {
+    const accepted = lines.reduce((n, l) => n + l.acceptedQuantity, 0);
+    const rejected = lines.reduce((n, l) => n + l.rejectedQuantity, 0);
+    const result = accepted <= 0 ? 'Fail' : rejected > 0 ? 'Partial' : 'Pass';
+    const grnNumber = grn.grnNumber || grn.id;
+    await api.post('/qc-inspections/', {
+      grn_id: grn.id,
+      grn_number: grnNumber,
+      inspection_date: new Date().toISOString().split('T')[0],
+      inspector: currentUser?.name || '',
+      overall_result: result,
+      items: lines,
+    });
+    const status = (result === 'Fail' ? 'Rejected' : result === 'Partial' ? 'Partially Accepted' : 'Accepted') as GRNStatus;
+    setGoodsReceipts((prev) => {
+      const updated = prev.map((g) => (g.id === grn.id || g.grnNumber === grnNumber ? { ...g, status } : g));
+      try { localStorage.setItem('UMA_ERP_goodsReceipts', JSON.stringify(updated)); } catch (_) {}
+      return updated;
+    });
+    setQcInspections((prev) => prev.map((q) => (q.grnNumber === grnNumber ? { ...q, qcResult: (result === 'Fail' ? 'Fail' : 'Pass') as any } : q)));
+    await refreshStock();
+    logAction('APPROVE', 'Store', 'QC Inspection', grn.id, `QC ${result} for ${grnNumber}: accepted ${accepted}, rejected ${rejected}`);
   };
 
   const addQCInspection = (data: Omit<QCInspection, 'id' | 'inspectionNumber'>) => {
@@ -15704,6 +15744,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         goodsReceipts: deduplicateGoodsReceipts(goodsReceipts),
         addGRN,
         inwardGRNToStock,
+        inspectGRN,
         qcInspections: sortByLatestDesc(qcInspections),
         addQCInspection,
         approveQCInspection,

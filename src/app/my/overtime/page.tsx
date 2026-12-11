@@ -5,6 +5,7 @@ import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, Field, Notice, Stat, asList, btnPrimary, errMsg, fmtDate, inputCls, recentMonths, statusTone } from '@/components/my/ui';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -133,7 +134,7 @@ export default function MyOvertimePage() {
           <Card>
             <CardHeader title="My Overtime Requests" />
             {loading ? (
-              <Empty>Loading…</Empty>
+              <UmaLoader variant="block" />
             ) : monthReq.length === 0 ? (
               <Empty>No overtime requests in this month.</Empty>
             ) : (

@@ -27,6 +27,7 @@ import { Employee, Department } from '../../types/crm';
 import { api } from '../../lib/apiClient';
 import { cn } from '../../lib/utils';
 import { useERP } from '../../context/ERPContext';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export const ERP_MODULES = [
   { id: 'crm', name: 'CRM & Sales', desc: 'Leads, Enquiries, Quotations, Sales Orders' },
@@ -722,7 +723,7 @@ export function PermissionMatrixModal({
               </div>
 
               {isLoadingPreview ? (
-                <div className="p-8 text-center text-xs text-stone-400">Loading effective permissions matrix...</div>
+                <UmaLoader variant="block" />
               ) : effectivePreview ? (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 p-3 bg-stone-50 rounded-xl border border-stone-200 text-xs">

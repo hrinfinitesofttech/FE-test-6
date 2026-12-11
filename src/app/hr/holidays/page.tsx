@@ -33,6 +33,7 @@ import {
 import { ERPCalendarView, CalendarEventItem } from '../../../components/ui/ERPCalendarView';
 import { ERPDatePicker } from '../../../components/ui/ERPDatePicker';
 import { HolidaysExcelImport } from '../../../components/common/EntityImports';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const DEPARTMENT_OPTIONS = [
   'All Departments',
@@ -577,8 +578,7 @@ export default function HolidayCalendarPage() {
       {/* Holiday Content: Calendar / Cards / Table */}
       {isLoading ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center shadow-sm">
-          <RefreshCw className="w-8 h-8 text-crm-brand-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">Loading holidays...</p>
+          <UmaLoader variant="block" />
         </div>
       ) : viewMode === 'calendar' ? (
         <ERPCalendarView

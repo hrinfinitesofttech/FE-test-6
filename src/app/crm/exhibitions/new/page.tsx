@@ -21,6 +21,7 @@ import { ERPDatePicker } from '../../../../components/ui/ERPDatePicker';
 import SearchableMultiSelect from '../../../../components/common/SearchableMultiSelect';
 import { staffOptions } from '../../../../components/crm/staffOptions';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function ExhibitionFormContent() {
   const router = useRouter();
@@ -327,11 +328,7 @@ function ExhibitionFormContent() {
 export default function NewExhibitionPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-12 text-center text-xs font-bold text-slate-500">
-          Loading Exhibition Registration Form...
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <ExhibitionFormContent />
     </Suspense>

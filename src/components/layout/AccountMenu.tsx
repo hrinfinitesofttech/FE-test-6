@@ -15,7 +15,8 @@ export function AccountMenu() {
 
   const fullName =
     currentUser?.name || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.username || 'User';
-  const role = currentUser?.roleName || currentUser?.role || 'Admin';
+  // under the name: the department the person belongs to (the role only when no department is set)
+  const role = (currentUser as any)?.departmentName || (currentUser as any)?.department || currentUser?.roleName || currentUser?.role || '';
   const initials = ((currentUser?.firstName?.[0] || currentUser?.username?.[0] || 'U') + (currentUser?.lastName?.[0] || '')).toUpperCase();
 
   useEffect(() => {

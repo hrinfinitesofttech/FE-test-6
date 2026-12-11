@@ -7,6 +7,7 @@ import { toast } from '../../../context/ToastContext';
 import { useERP } from '../../../context/ERPContext';
 import { formatCurrency, formatDate } from '../../../lib/utils';
 import NumberInput from '../../../components/common/NumberInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const card = 'bg-white rounded-2xl border border-[color:var(--crm-border-default)] shadow-sm';
 const input = 'w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-600';
@@ -96,7 +97,7 @@ export default function PartialReturnPage() {
             className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${tab === key ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-slate-600 border-slate-200'}`}>{name}</button>
         ))}
       </div>
-      {issues === null ? <p className="text-xs text-slate-500">Loading…</p>
+      {issues === null ? <UmaLoader variant="block" />
         : tab === 'return' ? <ReturnForm rows={rows} packings={packings} receiver={`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim()} onSaved={load} />
         : tab === 'stock' ? <PackedStock packings={packings} items={itemMasters || []} onSaved={load} />
         : <Report rows={rows} />}

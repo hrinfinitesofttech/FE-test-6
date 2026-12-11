@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function MRPContent() {
   const searchParams = useSearchParams();
@@ -844,7 +845,7 @@ function MRPContent() {
 
 export default function MRPPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-tertiary)]">Loading MRP Hub...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <MRPContent />
     </Suspense>
   );

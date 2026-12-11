@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function CustomerPOFormContent() {
   const router = useRouter();
@@ -335,7 +336,7 @@ function CustomerPOFormContent() {
 
 export default function NewCustomerPOPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Customer PO registration form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <CustomerPOFormContent />
     </Suspense>
   );

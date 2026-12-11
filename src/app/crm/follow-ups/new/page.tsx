@@ -23,6 +23,7 @@ import {
   CalendarPlus,
   Compass,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function FollowUpFormContent() {
   const router = useRouter();
@@ -1000,7 +1001,7 @@ function FollowUpFormContent() {
 
 export default function NewFollowUpPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Follow-up Form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <FollowUpFormContent />
     </Suspense>
   );

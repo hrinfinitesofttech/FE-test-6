@@ -27,6 +27,7 @@ import { printContent } from '@/lib/printUtils';
 import { formatCurrency, formatDate } from '../../../lib/utils';
 import { toast } from '../../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export interface IssueLineItem {
   lineId: string;
@@ -535,7 +536,7 @@ function MaterialIssueContent() {
   if (!mounted) {
     return (
       <div className="p-6 bg-[color:var(--crm-bg-app)] min-h-screen text-[color:var(--crm-text-secondary)] flex items-center justify-center">
-        <div className="text-xs font-mono text-[color:var(--crm-text-secondary)]">Loading Material Issues...</div>
+        <UmaLoader variant="block" />
       </div>
     );
   }
@@ -1238,7 +1239,7 @@ function MaterialIssueContent() {
 
 export default function MaterialIssuePage() {
   return (
-    <React.Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Material Issue...</div>}>
+    <React.Suspense fallback={<UmaLoader />}>
       <MaterialIssueContent />
     </React.Suspense>
   );

@@ -45,6 +45,7 @@ import {
   Loader2,
   MoreVertical,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 // Global quick presets toolbar
 const WORK_QUICK_PRESETS = [
@@ -1147,8 +1148,7 @@ export default function WorkerDailyRoutinePage() {
                   {isLoading ? (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-500">
-                        <Loader2 className="w-7 h-7 mx-auto mb-2 text-crm-brand-600 animate-spin" />
-                        <p className="font-semibold text-sm">Loading workers from database...</p>
+                        <UmaLoader variant="block" />
                       </td>
                     </tr>
                   ) : filteredWorkers.length === 0 ? (

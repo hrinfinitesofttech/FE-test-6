@@ -2,10 +2,11 @@
 
 import React, { Suspense } from 'react';
 import { CRMMasterHub } from '../../../components/crm/CRMMasterHub';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function LeadsListPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading CRM Master Hub...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <CRMMasterHub defaultTab="leads" />
     </Suspense>
   );

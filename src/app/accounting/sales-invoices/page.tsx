@@ -11,6 +11,7 @@ import { request } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import { Receipt, Search, Plus, Filter, CheckCircle2, Clock, Eye, Download, FileSpreadsheet, Building, Users, Printer, X, Coins, Sparkles, Truck } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function SalesInvoicesContent() {
   const router = useRouter();
@@ -892,7 +893,7 @@ function SalesInvoicesContent() {
 
 export default function SalesInvoicesPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading Sales Invoices...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <SalesInvoicesContent />
     </Suspense>
   );

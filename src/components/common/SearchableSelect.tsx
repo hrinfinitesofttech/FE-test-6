@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { OptionText } from '@/components/ui/optionText';
 
 export interface SearchOption {
   value: string;
@@ -19,6 +20,7 @@ interface Props {
 }
 
 /** A dropdown you can type into to find an entry. */
+
 export default function SearchableSelect({ options, value, onChange, placeholder }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -63,28 +65,28 @@ export default function SearchableSelect({ options, value, onChange, placeholder
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full bg-white border border-slate-300 rounded-xl shadow-lg overflow-hidden">
-          <div className="flex items-center gap-2 px-3 border-b border-slate-200">
-            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey}
-              placeholder="Type name, number or mobile…" aria-label="Search" className="w-full py-2.5 text-xs bg-transparent focus:outline-none" />
-            {value && (
-              <button type="button" onClick={() => pick('')} className="shrink-0 text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Clear selection">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+        <div className="erp-dd absolute z-30 mt-1.5 w-full min-w-[300px]">
+          <div className="erp-dd-head">
+            <label className="erp-dd-search">
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <input autoFocus value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey}
+                placeholder="Search options..." aria-label="Search" />
+              {value && (
+                <button type="button" onClick={() => pick('')} className="shrink-0 hover:text-rose-600 cursor-pointer" aria-label="Clear selection">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </label>
           </div>
-          <ul ref={list} role="listbox" className="max-h-64 overflow-y-auto py-1">
-            {shown.length === 0 && <li className="px-3.5 py-3 text-xs text-slate-400">Nothing found</li>}
+          <ul ref={list} role="listbox" className="erp-dd-list max-h-64">
+            {shown.length === 0 && <li className="erp-dd-empty">No matching options found</li>}
             {shown.map((o, i) => (
               <React.Fragment key={o.value}>
-                {o.group && o.group !== shown[i - 1]?.group && (
-                  <li className="px-3.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{o.group}</li>
-                )}
+                {o.group && o.group !== shown[i - 1]?.group && <li className="erp-dd-group">{o.group}</li>}
                 <li role="option" aria-selected={o.value === value} data-active={i === active}
-                  onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)}
-                  className={`px-3.5 py-2 text-xs cursor-pointer ${i === active ? 'bg-crm-brand-50 text-crm-brand-900' : 'text-slate-800'} ${o.value === value ? 'font-bold' : ''}`}>
-                  {o.label}
+                  onMouseEnter={() => setActive(i)} onClick={() => pick(o.value)} className="erp-dd-item">
+                  <OptionText label={o.label} />
+                  {o.value === value && <Check className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />}
                 </li>
               </React.Fragment>
             ))}

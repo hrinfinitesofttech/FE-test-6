@@ -26,6 +26,7 @@ import {
   Copy,
   Users,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface AddressItem {
   id: string;
@@ -1069,7 +1070,7 @@ function CreateCustomerMasterContent() {
 
 export default function CreateCustomerMasterPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Customer Master Form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <CreateCustomerMasterContent />
     </Suspense>
   );

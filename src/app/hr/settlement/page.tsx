@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { FullAndFinalSettlementItem } from '../../../types/hr';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function FullAndFinalSettlementPage() {
   const {
@@ -460,8 +461,7 @@ export default function FullAndFinalSettlementPage() {
       {/* Settlements List */}
       {isLoading ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center">
-          <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">Loading settlement records...</p>
+          <UmaLoader variant="block" />
         </div>
       ) : filteredSettlements.length === 0 ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center space-y-3 shadow-sm">
@@ -653,9 +653,7 @@ export default function FullAndFinalSettlementPage() {
               {/* Employee Snapshot when Loaded */}
               {formLoading ? (
                 <div className="p-4 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-center flex items-center justify-center gap-2 text-xs text-[color:var(--crm-text-secondary)]">
-                  <RefreshCw className="w-4 h-4 animate-spin text-emerald-600" />
-                  Loading fresh employee parameters & exit details...
-                </div>
+                  <UmaLoader variant="block" /></div>
               ) : formData.employeeId && formData.employeeName ? (
                 <div className="p-3 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                   <div>

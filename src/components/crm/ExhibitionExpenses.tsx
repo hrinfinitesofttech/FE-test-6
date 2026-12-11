@@ -6,6 +6,7 @@ import { request } from '../../lib/apiClient';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { toast } from '../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface Expense {
   id: number;
@@ -142,7 +143,7 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
         </div>
       )}
 
-      {!problem && rows === null && <p className="text-[11px] text-slate-500 text-center py-2">Loading expenses…</p>}
+      {!problem && rows === null && <UmaLoader variant="block" />}
       {rows?.length === 0 && <p className="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-lg text-center">No expenses added for this exhibition yet.</p>}
       {rows && rows.length > 0 && (
         <div className="max-h-60 overflow-auto rounded-lg border border-slate-200">

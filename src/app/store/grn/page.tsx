@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
+import { usePagePerms } from '../../../lib/usePagePerms';
 import { GoodsReceiptNote, GRNItem, GRNStatus } from '../../../types/store';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { formatCurrency, formatDate } from '../../../lib/utils';
@@ -34,6 +35,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface InwardItemRow {
   id: string;
@@ -68,15 +70,19 @@ function GoodsReceiptContent() {
     goodsReceipts,
     addGRN,
     inwardGRNToStock,
+    inspectGRN,
     purchaseOrders,
     suppliers,
     warehouses,
     projectJobs,
-    approveQCInspection,
     isInitialLoading,
   } = useERP();
+  const perms = usePagePerms();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [qcGrn, setQcGrn] = useState<GoodsReceiptNote | null>(null);
+  const [qcLines, setQcLines] = useState<{ itemCode: string; itemName: string; qty: number; accepted: number }[]>([]);
+  const [qcSaving, setQcSaving] = useState(false);
   const [selectedGrnForDetails, setSelectedGrnForDetails] = useState<GoodsReceiptNote | null>(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [stockAddedBanner, setStockAddedBanner] = useState(false);
@@ -108,6 +114,8 @@ function GoodsReceiptContent() {
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id || '');
   const [authorized, setAuthorized] = useState<'Yes' | 'No'>('Yes');
   const [inspectionRequired, setInspectionRequired] = useState<'Yes' | 'No'>('Yes');
+  // material that needs inspection is never added to stock before QC
+  const inwardNow = inspectionRequired === 'No' && directInward;
   const [preparedBy, setPreparedBy] = useState('');
   const [storeManager, setStoreManager] = useState('');
   const [inspectedBy, setInspectedBy] = useState('');
@@ -399,7 +407,7 @@ function GoodsReceiptContent() {
         receivedBy: 'Store Officer',
         authorized: authorized,
         inspectionRequired: inspectionRequired,
-        status: directInward ? 'Accepted' : 'Inspection Pending',
+        status: inwardNow ? 'Accepted' : 'Inspection Pending',
         items: formattedGrnItems,
         totalReceivedValue: grandTotal,
         grandTotal: grandTotal,
@@ -412,12 +420,12 @@ function GoodsReceiptContent() {
       });
 
       setIsModalOpen(false);
-      const msg = directInward
+      const msg = inwardNow
         ? `GRN ${finalGrnNumber} saved. Stock added.`
         : `GRN ${finalGrnNumber} saved. Stock will be added when QC accepts the material.`;
       toast.success(msg);
       setSuccessMessage(msg);
-      if (directInward) {
+      if (inwardNow) {
         setStockAddedBanner(true);
       }
     } catch (err: any) {
@@ -885,7 +893,23 @@ function GoodsReceiptContent() {
             {/* Modal Bottom Actions */}
             <div className="flex items-center justify-between pt-2 border-t border-slate-200 print:hidden">
               <div className="flex items-center gap-2">
-                {selectedGrnForDetails.status === 'Inspection Pending' && (
+                {selectedGrnForDetails.status === 'Inspection Pending' && perms.edit && (selectedGrnForDetails as any).inspectionRequired !== 'No' && (
+                  <button
+                    onClick={() => {
+                      setQcLines((selectedGrnForDetails.items || []).map((i: any) => {
+                        const qty = Number(i.acceptedQuantity || i.receivedQuantity || i.quantity || 0);
+                        return { itemCode: i.itemCode || i.partNumber || '', itemName: i.itemName || i.description || '', qty, accepted: qty };
+                      }));
+                      setQcGrn(selectedGrnForDetails);
+                      setSelectedGrnForDetails(null);
+                    }}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>QC Inspection</span>
+                  </button>
+                )}
+                {selectedGrnForDetails.status === 'Inspection Pending' && perms.edit && (selectedGrnForDetails as any).inspectionRequired === 'No' && (
                   <button
                     onClick={() => {
                       inwardGRNToStock(selectedGrnForDetails.grnNumber || selectedGrnForDetails.id);
@@ -909,6 +933,65 @@ function GoodsReceiptContent() {
                 className="px-5 py-2 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg transition cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {qcGrn && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <h3 className="text-sm font-bold text-slate-800 uppercase">QC Inspection: {qcGrn.grnNumber || qcGrn.id}</h3>
+              <button type="button" onClick={() => setQcGrn(null)} className="text-slate-400 hover:text-slate-800"><X className="w-5 h-5" /></button>
+            </div>
+            <p className="text-[11px] text-slate-500">Enter the quantity QC accepted. Only that quantity goes into stock; the rest is rejected.</p>
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-1">Item</th><th>Received</th><th>Accepted</th><th>Rejected</th>
+                </tr>
+              </thead>
+              <tbody>
+                {qcLines.map((l, idx) => (
+                  <tr key={idx} className="border-b border-slate-100">
+                    <td className="py-1.5"><span className="font-mono font-bold">{l.itemCode}</span> {l.itemName}</td>
+                    <td>{l.qty}</td>
+                    <td>
+                      <input
+                        type="number" min={0} max={l.qty} step="any" value={l.accepted}
+                        aria-label={`Accepted quantity ${l.itemCode}`}
+                        onChange={(e) => setQcLines((prev) => prev.map((x, i) => (i === idx ? { ...x, accepted: Math.max(0, Math.min(x.qty, Number(e.target.value) || 0)) } : x)))}
+                        className="w-24 bg-white border border-slate-300 rounded px-2 py-1"
+                      />
+                    </td>
+                    <td>{l.qty - l.accepted}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setQcGrn(null)} className="px-4 py-2 text-xs font-semibold bg-slate-200 rounded-lg">Cancel</button>
+              <button
+                type="button"
+                disabled={qcSaving}
+                onClick={async () => {
+                  setQcSaving(true);
+                  try {
+                    await inspectGRN(qcGrn, qcLines.map((l) => ({ itemCode: l.itemCode, itemName: l.itemName, acceptedQuantity: l.accepted, rejectedQuantity: l.qty - l.accepted })));
+                    const total = qcLines.reduce((n, l) => n + l.accepted, 0);
+                    toast.success(total > 0 ? 'QC saved. Accepted quantity added to stock.' : 'QC saved. Material rejected, stock unchanged.');
+                    setQcGrn(null);
+                  } catch (err: any) {
+                    toast.error(err?.data?.error || err?.data?.detail || err?.message || 'QC not saved');
+                  } finally {
+                    setQcSaving(false);
+                  }
+                }}
+                className="px-4 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg disabled:opacity-60"
+              >
+                {qcSaving ? 'Saving…' : 'Save QC Result'}
               </button>
             </div>
           </div>
@@ -1192,12 +1275,13 @@ function GoodsReceiptContent() {
                     <input
                       type="checkbox"
                       id="directInwardCheck"
-                      checked={directInward}
+                      checked={inwardNow}
+                      disabled={inspectionRequired === 'Yes'}
                       onChange={(e) => setDirectInward(e.target.checked)}
                       className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
                     />
                     <label htmlFor="directInwardCheck" className="text-[11px] font-semibold text-emerald-900 cursor-pointer">
-                      Direct Inward to Store Inventory
+                      {inspectionRequired === 'Yes' ? 'Stock will be added after QC pass' : 'Direct Inward to Store Inventory'}
                     </label>
                   </div>
                 </div>
@@ -1602,7 +1686,7 @@ function GoodsReceiptContent() {
 
 export default function GoodsReceiptPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#64748B]">Loading GRN Inward Hub...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <GoodsReceiptContent />
     </Suspense>
   );

@@ -103,6 +103,7 @@ export default function AddEmployeePage() {
     if (!form.lastName.trim()) errs.lastName = 'Last name is required';
     if (!form.mobile.trim()) errs.mobile = 'Mobile number is required';
     if (!form.email.trim()) errs.email = 'Email is required';
+    if (!form.address.trim()) errs.address = 'Residential address is required';
     if (!form.username.trim()) errs.username = 'System username is required';
     if (!form.password.trim()) {
       errs.password = 'Password is required';
@@ -114,7 +115,7 @@ export default function AddEmployeePage() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e?: React.FormEvent, isDraft = false) => {
+  const handleSubmit = async (e?: React.FormEvent, isDraft = false) => {
     if (e) e.preventDefault();
     if (!isDraft && !validate()) {
       toast.warning('Please correct the validation errors before saving.');
@@ -127,7 +128,7 @@ export default function AddEmployeePage() {
       const fullName = `${form.firstName} ${form.lastName}`.trim();
       const cleanPhone = form.mobile.replace(/\D/g, '').slice(0, 10);
 
-      addEmployee({
+      const ok = await addEmployee({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         name: fullName,
@@ -143,7 +144,7 @@ export default function AddEmployeePage() {
         departmentName: selectedDept?.departmentName || form.departmentName,
         department: selectedDept?.departmentName || form.departmentName,
         designation: form.designation,
-        roleId: form.roleId || form.roleName,
+        roleId: form.roleId || undefined,   // only a real role id; the designation name is not one
         roleName: form.roleName || form.designation,
         role: form.roleName || form.designation,
         roleType: form.roleType,
@@ -161,6 +162,7 @@ export default function AddEmployeePage() {
         canExportData: form.canExportData,
         assignedModules: form.assignedModules,
       } as any);
+      if (!ok) return;   // the reason is already on screen
 
       toast.success(`Employee ${fullName} created successfully!`);
       router.push('/hr/employees');
@@ -277,6 +279,8 @@ export default function AddEmployeePage() {
         <div className="mt-4">
           <ERPInput
             label="Residential / Permanent Address"
+            required
+            error={errors.address}
             value={form.address}
             onChange={e => setForm({ ...form, address: e.target.value })}
             placeholder="Flat/House No., Street, Area, City, Pin Code"

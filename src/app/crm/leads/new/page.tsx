@@ -17,6 +17,7 @@ import {
   Loader2,
   UserPlus,
 } from 'lucide-react';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function NewLeadForm() {
   const router = useRouter();
@@ -423,7 +424,7 @@ function NewLeadForm() {
 
 export default function NewLeadPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-gray-500 font-semibold">Loading Lead Form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <NewLeadForm />
     </Suspense>
   );

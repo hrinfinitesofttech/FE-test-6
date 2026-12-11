@@ -8,6 +8,7 @@ import { Clock as ClockIcon, FileCheck2, CalendarDays, Banknote } from 'lucide-r
 import {
   BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, StatusPill, titleCase,
 } from '@/components/dashboard/DashboardKit';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const num = (v: any) => {
   const n = Number(v);
@@ -27,7 +28,7 @@ export default function MyHrmsDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="text-sm text-[color:var(--crm-text-secondary)]">Loading your dashboard...</div>;
+  if (loading) return <UmaLoader variant="block" />;
   if (error || !data) return <div className="text-sm text-red-600">{error || 'No data'}</div>;
 
   const today = data.todayAttendance || {};

@@ -122,7 +122,7 @@ export default function EditEmployeePage() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleUpdate = (e?: React.FormEvent) => {
+  const handleUpdate = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!validate()) {
       toast.warning('Please correct the validation errors before saving.');
@@ -135,7 +135,7 @@ export default function EditEmployeePage() {
       const fullName = `${form.firstName} ${form.lastName}`.trim();
       const cleanPhone = form.mobile.replace(/\D/g, '').slice(0, 10);
 
-      updateEmployee(form.id, {
+      const ok = await updateEmployee(form.id, {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         name: fullName,
@@ -151,7 +151,7 @@ export default function EditEmployeePage() {
         departmentName: selectedDept?.departmentName || form.departmentName,
         department: selectedDept?.departmentName || form.departmentName,
         designation: form.designation,
-        roleId: form.roleId || form.roleName,
+        roleId: form.roleId || undefined,   // only a real role id; the designation name is not one
         roleName: form.roleName || form.designation,
         role: form.roleName || form.designation,
         roleType: form.roleType,
@@ -167,6 +167,7 @@ export default function EditEmployeePage() {
         canExportData: form.canExportData,
         assignedModules: form.assignedModules,
       } as any);
+      if (!ok) return;   // the reason is already on screen
 
       toast.success(`Employee ${fullName} updated successfully!`);
       router.push('/hr/employees');

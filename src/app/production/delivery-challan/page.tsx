@@ -2,10 +2,11 @@
 
 import React, { Suspense } from 'react';
 import DispatchPage from '../dispatch/page';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function DeliveryChallanRoutePage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm text-[color:var(--crm-text-tertiary)]">Loading Delivery Challan...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <DispatchPage />
     </Suspense>
   );

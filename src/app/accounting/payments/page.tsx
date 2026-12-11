@@ -14,6 +14,7 @@ import { toast } from '../../../context/ToastContext';
 import { printContent } from '@/lib/printUtils';
 import { request } from '../../../lib/apiClient';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function numberToIndianWords(num: number): string {
   if (!num || isNaN(num) || num <= 0) return 'Zero Rupees Only';
@@ -775,11 +776,7 @@ function SupplierPaymentsContent() {
 export default function SupplierPaymentsPage() {
   return (
     <Suspense
-      fallback={
-        <div className="p-8 text-center text-slate-500 text-xs">
-          Loading Supplier Payments...
-        </div>
-      }
+      fallback={<UmaLoader />}
     >
       <SupplierPaymentsContent />
     </Suspense>

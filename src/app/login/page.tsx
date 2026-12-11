@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useERP } from '../../context/ERPContext';
 import { Lock, User, ArrowRight, AlertCircle, Eye, EyeOff, Loader2, Factory, ShoppingCart, Boxes, TrendingUp, Calculator } from 'lucide-react';
 import styles from './login.module.css';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const REMEMBER_KEY = 'uma_erp_remembered_username';
 
@@ -192,6 +193,7 @@ export default function LoginPage() {
         </div>
         <p className={styles.notice}>Authorized personnel only. Access attempts are monitored and logged.</p>
       </div>
+      {loading && <UmaLoader variant="screen" message="Signing in…" />}
     </div>
   );
 }

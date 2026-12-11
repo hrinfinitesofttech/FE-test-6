@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ShiftRosterItem } from '../../../types/hr';
 import { toast } from '@/context/ToastContext';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function ShiftRosterPage() {
   const {
@@ -450,8 +451,7 @@ export default function ShiftRosterPage() {
       {/* Roster Table */}
       {isLoading ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center">
-          <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-[color:var(--crm-text-secondary)]">Loading shift roster...</p>
+          <UmaLoader variant="block" />
         </div>
       ) : filteredRosters.length === 0 ? (
         <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl p-12 text-center space-y-3 shadow-sm">

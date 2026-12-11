@@ -17,6 +17,7 @@ import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
 import { useGlassTheme, readStoredTheme, GlassAmbientBackground } from '../theme/GlassTheme';
 import { Breadcrumbs } from './Breadcrumbs';
 import { Tooltips } from './Tooltips';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 function isRouteAllowed(pathname: string, currentUser: any): boolean {
   if (pathname?.startsWith('/modules/')) {
@@ -248,25 +249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // If session is still loading from browser storage, or user is unauthenticated, render splash screen
   if (!isMounted || !isAuthReady || !isAuthenticated) {
-    return (
-      <div className="min-h-screen w-screen bg-[#0B1B33] flex flex-col items-center justify-center font-sans antialiased">
-        <div className="flex flex-col items-center gap-4">
-          <div className="relative flex items-center justify-center">
-            <div className="w-16 h-16 rounded-2xl bg-white p-2.5 flex items-center justify-center shadow-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-full h-full object-contain" />
-            </div>
-            <div className="absolute -inset-2 rounded-[22px] border-2 border-white/10 border-t-teal-400 animate-spin motion-reduce:animate-none" />
-          </div>
-          <div className="text-center space-y-1">
-            <h3 className="font-bold text-white tracking-[0.18em] text-xs">UMA TECHNO FAB</h3>
-            <p className="text-xs font-medium text-slate-400">
-              {!isAuthReady ? 'Verifying secure session…' : !isAuthenticated ? 'Redirecting to login…' : 'Preparing your workspace…'}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
+    return <UmaLoader variant="screen" message={!isAuthReady ? 'Verifying secure session…' : !isAuthenticated ? 'Redirecting to login…' : 'Preparing your workspace…'} />;
   }
 
   if (!dataPreload.ready) {

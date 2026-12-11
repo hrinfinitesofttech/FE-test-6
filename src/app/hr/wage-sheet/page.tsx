@@ -7,6 +7,7 @@ import { toast } from '../../../context/ToastContext';
 import { btnGhost, btnPrimary, cardCls, errText, inputCls, thCls } from '../../../components/shared/ui';
 import { BASE, exportSheet, hm, monthName, printSheet, rupees, thisMonth } from '../../../components/hr/wage/lib';
 import { AdvanceModal, EmployeeModal, PayModal, RatesModal, SettingsModal } from '../../../components/hr/wage/modals';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function WageSheetPage() {
   const [month, setMonth] = useState(thisMonth());
@@ -97,7 +98,7 @@ export default function WageSheetPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {!sheet && <tr><td colSpan={14} className="p-4 text-center text-slate-500">Loading…</td></tr>}
+              {!sheet && <tr><td colSpan={14} className="p-4 text-center text-slate-500"><UmaLoader variant="block" /></td></tr>}
               {sheet && rows.length === 0 && <tr><td colSpan={14} className="p-4 text-center text-slate-500">No employees found.</td></tr>}
               {rows.map((r) => (
                 <tr key={r.employeeId} className="hover:bg-slate-50">

@@ -9,6 +9,7 @@ import { useERP } from '../../../../../context/ERPContext';
 import { toast } from '../../../../../context/ToastContext';
 import { QuotationItem } from '../../../../../types/crm';
 import { computeQuotationTotals, isRevisionEditable, itemAmount, validateQuotationItems } from '../../../../../lib/quotationMath';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface FormLineItem extends QuotationItem {
   descriptionLines: string[];
@@ -466,7 +467,7 @@ function EditQuotationContent() {
 
 export default function EditQuotationPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading quotation editor...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <EditQuotationContent />
     </Suspense>
   );

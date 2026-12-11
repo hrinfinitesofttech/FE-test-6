@@ -23,6 +23,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 // The address travels in the enquiry's remarks as its own "Address: ..." line.
 const ADDRESS_LINE = /^Address: (.*)$/m;
@@ -572,7 +573,7 @@ function EnquiryFormContent() {
 
 export default function NewEnquiryPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">Loading Enquiry Form...</div>}>
+    <Suspense fallback={<UmaLoader />}>
       <EnquiryFormContent />
     </Suspense>
   );

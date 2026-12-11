@@ -38,6 +38,7 @@ import {
 import Link from 'next/link';
 import { BomTemplate, copyLines, loadTemplates } from '../../../components/designer/bomTemplates';
 import { NumInput } from '@/components/ui/NumInput';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface NewBOMFormItem {
   id: string;
@@ -949,9 +950,7 @@ export default function MasterBOMPage() {
 
   if (!mounted) {
     return (
-      <div className="p-8 text-center text-sm font-semibold text-[color:var(--crm-text-secondary)]">
-        Loading Master Bill of Materials (BOM)...
-      </div>
+      <UmaLoader variant="block" />
     );
   }
 

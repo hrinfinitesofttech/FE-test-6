@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function NewProjectPlanningPage() {
   const router = useRouter();
@@ -11,8 +12,6 @@ export default function NewProjectPlanningPage() {
   }, [router]);
 
   return (
-    <div className="p-8 text-center text-xs text-slate-500">
-      Loading Project Planning Form...
-    </div>
+    <UmaLoader variant="block" />
   );
 }

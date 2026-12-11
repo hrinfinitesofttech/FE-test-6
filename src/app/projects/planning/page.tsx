@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from '../../../context/ToastContext';
 import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { KCard } from '../../../components/ui/KCard';
@@ -58,6 +59,17 @@ export default function ProjectPlanningPage() {
     const list = employees && employees.length > 0 ? employees : availableEmployees || [];
     return list.filter((e) => (e as any).status !== 'inactive' && (e as any).status !== 'suspended');
   }, [employees, availableEmployees]);
+
+  // people of one department: by department id, else by the first word of its name ("Production & Operations" ~ "Production & Manufacturing")
+  const staffOfDepartment = (department?: string) => {
+    const deptId = (masterTasks.find((m) => m.department === department) as any)?.departmentId;
+    const word = (v?: string) => String(v || '').toLowerCase().replace(/department/g, '').trim().split(/[^a-z]+/)[0].slice(0, 6);
+    return staffList.filter((e: any) => {
+      if (deptId && e.departmentId) return e.departmentId === deptId;
+      const own = word(e.departmentName || e.department);
+      return !!own && own === word(department);
+    });
+  };
 
   // Mode: 'list' | 'form'
   const [mode, setMode] = useState<'list' | 'form'>('list');
@@ -151,19 +163,18 @@ export default function ProjectPlanningPage() {
       setSelectedProjectId('');
     }
 
-    // Default first task
-    const today = new Date().toISOString().split('T')[0];
-    const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+    // Default first task: dates stay empty until the user picks them
     const firstMaster = masterTasks[0];
     setTaskList([
       {
         id: `ROW-${Date.now()}-1`,
         masterTaskId: firstMaster?.id,
         taskName: firstMaster?.taskName || 'Design & 3D Modeling',
+        department: firstMaster?.department || 'Production',
         assignedPersons: [],
-        startDate: today,
-        endDate: nextWeek,
-        durationDays: 7,
+        startDate: '',
+        endDate: '',
+        durationDays: firstMaster?.estimatedDays || 1,
         status: 'pending',
         progressPercent: 0,
         remarks: '',
@@ -184,9 +195,9 @@ export default function ProjectPlanningPage() {
               id: `ROW-${Date.now()}-1`,
               taskName: masterTasks[0]?.taskName || 'Initial Stage',
               assignedPersons: [],
-              startDate: new Date().toISOString().split('T')[0],
-              endDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-              durationDays: 7,
+              startDate: '',
+              endDate: '',
+              durationDays: 1,
               status: 'pending',
               progressPercent: 0,
               remarks: '',
@@ -198,9 +209,8 @@ export default function ProjectPlanningPage() {
 
   // Add Task Row
   const handleAddTaskRow = (templateTask?: MasterTask) => {
-    const today = new Date().toISOString().split('T')[0];
-    const days = templateTask?.estimatedDays || 5;
-    const end = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+    const master = templateTask || masterTasks[taskList.length % masterTasks.length];
+    const days = master?.estimatedDays || 1;
 
     const newRow: PlannedTaskItem = {
       id: `ROW-${Date.now()}-${taskList.length + 1}`,
@@ -208,8 +218,8 @@ export default function ProjectPlanningPage() {
       taskName: templateTask?.taskName || (masterTasks[taskList.length % masterTasks.length]?.taskName || 'Production Stage'),
       department: templateTask?.department || masterTasks[taskList.length % masterTasks.length]?.department || 'Production',
       assignedPersons: [],
-      startDate: today,
-      endDate: end,
+      startDate: '',
+      endDate: '',
       durationDays: days,
       status: 'pending',
       progressPercent: 0,
@@ -234,27 +244,27 @@ export default function ProjectPlanningPage() {
         if (t.id !== rowId) return t;
 
         const updated = { ...t, [field]: value };
+        const addDays = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86400000).toISOString().split('T')[0];
 
-        // If taskName changed from master tasks, update masterTaskId and duration and department
+        // A task brings its department and standard days; people of another department are taken off
         if (field === 'taskName') {
           const matched = masterTasks.find((m) => m.taskName === value);
           if (matched) {
             updated.masterTaskId = matched.id;
             updated.department = matched.department || 'Production';
-            if (matched.estimatedDays && !t.durationDays) {
-              updated.durationDays = matched.estimatedDays;
-            }
+            updated.durationDays = matched.estimatedDays || 1;
+            if (updated.startDate) updated.endDate = addDays(updated.startDate, updated.durationDays);
           }
         }
+        if ((field === 'taskName' || field === 'department') && updated.department !== t.department) {
+          updated.assignedPersons = [];
+        }
 
-        // Auto-calculate duration if dates change
-        if (field === 'startDate' || field === 'endDate') {
-          const s = field === 'startDate' ? value : t.startDate;
-          const e = field === 'endDate' ? value : t.endDate;
-          if (s && e) {
-            const diff = Math.max(1, Math.round((new Date(e).getTime() - new Date(s).getTime()) / 86400000));
-            updated.durationDays = diff;
-          }
+        // Start date or typed days give the end date; a picked end date gives the days
+        if (field === 'startDate' || field === 'durationDays') {
+          if (updated.startDate && updated.durationDays) updated.endDate = addDays(updated.startDate, updated.durationDays);
+        } else if (field === 'endDate' && updated.startDate && value) {
+          updated.durationDays = Math.max(1, Math.round((new Date(value).getTime() - new Date(updated.startDate).getTime()) / 86400000));
         }
 
         // Auto-update status if progress is changed
@@ -299,6 +309,9 @@ export default function ProjectPlanningPage() {
       const hasEmptyTask = taskList.some((t) => !t.taskName || t.taskName.trim() === '');
       if (hasEmptyTask) {
         errors.tasks = 'All task rows must have a valid task name.';
+      } else if (taskList.some((t) => !t.startDate || !t.endDate)) {
+        errors.tasks = 'Select the start date and end date of every task.';
+        toast.warning(errors.tasks);
       }
     }
 
@@ -872,7 +885,10 @@ export default function ProjectPlanningPage() {
                             className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-700"
                           >
                             <option value="">+ Assign Employee...</option>
-                            {staffList.map((emp) => {
+                            {!staffOfDepartment(task.department).length && (
+                              <option value="" disabled>No employee in {task.department || 'this'} department</option>
+                            )}
+                            {staffOfDepartment(task.department).map((emp) => {
                               const name =
                                 (emp as any).name ||
                                 (emp as any).employeeName ||
@@ -911,9 +927,14 @@ export default function ProjectPlanningPage() {
 
                       {/* Days count */}
                       <td className="py-2 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-100 text-slate-800 border border-slate-200">
-                          {task.durationDays || 1}d
-                        </span>
+                        <NumInput
+                          type="number"
+                          min="1"
+                          aria-label="Days"
+                          value={task.durationDays || ''}
+                          onChange={(e) => handleUpdateTaskField(task.id, 'durationDays', Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                          className="w-16 px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center"
+                        />
                       </td>
 
                       {/* Status */}

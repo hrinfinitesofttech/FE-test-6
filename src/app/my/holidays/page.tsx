@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '@/lib/apiClient';
 import { Badge, Card, CardHeader, Empty, MONTH_NAMES, Notice, asList, errMsg, fmtDate, inputCls } from '@/components/my/ui';
+import { UmaLoader } from '@/components/common/UmaLoader';
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKLY_OFF_INDEX = 3; // Thursday (Monday-first grid) - company rule
@@ -121,7 +122,7 @@ export default function MyHolidaysPage() {
       <Card>
         <CardHeader title={`Holiday List ${year}`} right={<Badge tone="blue">{inYear.length} holidays</Badge>} />
         {loading ? (
-          <Empty>Loading…</Empty>
+          <UmaLoader variant="block" />
         ) : inYear.length === 0 ? (
           <Empty>No holidays have been added for {year}.</Empty>
         ) : (
