@@ -1,7 +1,7 @@
 /**
  * THE single source of truth for themes and accent colours.
  * Surface tokens for each theme live in src/app/globals.css ("THEME TOKENS"), keyed by the
- * attributes set here: html.dark, html[data-glass="true"] and the --acc variable.
+ * attributes set here: html[data-glass="true"] and the --acc variable. There is no dark mode.
  */
 export const ACCENTS = {
   blue: { label: 'Blue', hex: '#0B67C9' },
@@ -16,10 +16,8 @@ export const ACCENTS = {
 export type AccentName = keyof typeof ACCENTS;
 
 export const THEMES = {
-  light: { label: 'Light', dark: false, glass: false },
-  dark: { label: 'Dark', dark: true, glass: false },
-  'glass-light': { label: 'Glass Light', dark: false, glass: true },
-  'glass-dark': { label: 'Glass Dark', dark: true, glass: true },
+  light: { label: 'Light', glass: false },
+  'glass-light': { label: 'Glass Light', glass: true },
 } as const;
 
 export type ThemeName = keyof typeof THEMES;
@@ -41,8 +39,8 @@ export function readStoredTheme(): StoredTheme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const p = JSON.parse(localStorage.getItem(THEME_STORAGE_KEY) || '{}');
-    // older saves only had { mode: 'light' | 'dark' | 'system' }
-    const theme: ThemeName = p.theme in THEMES ? p.theme : p.mode === 'dark' ? 'glass-dark' : DEFAULT_THEME.theme;
+    // a theme that no longer exists (the old dark ones) falls back to the default
+    const theme: ThemeName = p.theme in THEMES ? p.theme : DEFAULT_THEME.theme;
     return {
       theme,
       accent: p.accent in ACCENTS ? p.accent : DEFAULT_THEME.accent,
@@ -57,11 +55,10 @@ export function readStoredTheme(): StoredTheme {
 export function applyTheme(theme: ThemeName, accent: AccentName) {
   const r = document.documentElement;
   const t = THEMES[theme];
-  r.classList.toggle('dark', t.dark);
   r.setAttribute('data-theme', theme);
   r.setAttribute('data-glass', String(t.glass));
   r.style.setProperty('--acc', ACCENTS[accent].hex);
 }
 
 /** Inline script that runs before the first paint, so the page never flashes the wrong theme. */
-export const THEME_BOOT_SCRIPT = `(function(){try{var T=${JSON.stringify(THEMES)},A=${JSON.stringify(ACCENTS)};var p=JSON.parse(localStorage.getItem('${THEME_STORAGE_KEY}')||'{}');var n=T[p.theme]?p.theme:(p.mode==='dark'?'glass-dark':'${DEFAULT_THEME.theme}');var a=A[p.accent]?p.accent:'${DEFAULT_THEME.accent}';var r=document.documentElement;r.classList.toggle('dark',T[n].dark);r.setAttribute('data-theme',n);r.setAttribute('data-glass',String(T[n].glass));r.style.setProperty('--acc',A[a].hex);}catch(e){}})();`;
+export const THEME_BOOT_SCRIPT = `(function(){try{var T=${JSON.stringify(THEMES)},A=${JSON.stringify(ACCENTS)};var p=JSON.parse(localStorage.getItem('${THEME_STORAGE_KEY}')||'{}');var n=T[p.theme]?p.theme:'${DEFAULT_THEME.theme}';var a=A[p.accent]?p.accent:'${DEFAULT_THEME.accent}';var r=document.documentElement;r.setAttribute('data-theme',n);r.setAttribute('data-glass',String(T[n].glass));r.style.setProperty('--acc',A[a].hex);}catch(e){}})();`;

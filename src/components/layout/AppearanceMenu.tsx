@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Moon, Settings2, Sun } from 'lucide-react';
+import { Check, Settings2 } from 'lucide-react';
 import { useGlassTheme } from '../theme/GlassTheme';
 import { ACCENTS, THEMES, THEME_ORDER, type AccentName } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
 const iconBtn =
   'w-10 h-10 flex items-center justify-center rounded-xl text-[color:var(--ink)] bg-[color:var(--glass2)] border border-[color:var(--edge)] hover:bg-[color:var(--hover)] transition cursor-pointer flex-shrink-0';
 
-/** App-bar appearance controls: a sun / moon button, and a settings button holding colour and mode choices. */
+/** App-bar appearance controls: a settings button holding theme and colour choices. */
 export function AppearanceMenu() {
-  const { accent, setAccent, theme, setTheme, isDark, toggleDark } = useGlassTheme();
+  const { accent, setAccent, theme, setTheme } = useGlassTheme();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -37,16 +37,6 @@ export function AppearanceMenu() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={toggleDark}
-        className={cn(iconBtn, 'max-sm:hidden')}
-        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        title={isDark ? 'Light mode' : 'Dark mode'}
-      >
-        {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-      </button>
-
       <div ref={wrapRef} className="relative">
         <button
           ref={triggerRef}
@@ -65,7 +55,7 @@ export function AppearanceMenu() {
           <div
             role="dialog"
             aria-label="Appearance settings"
-            className="absolute right-0 top-full mt-3 w-[272px] rounded-[18px] p-3.5 z-[60] border border-[color:var(--line)] bg-white dark:bg-[#1b2334]"
+            className="absolute right-0 top-full mt-3 w-[272px] rounded-[18px] p-3.5 z-[60] border border-[color:var(--line)] bg-white"
             style={{ boxShadow: 'var(--shadow)' }}
           >
             <div className="g-label mb-2">Theme</div>
@@ -81,7 +71,6 @@ export function AppearanceMenu() {
                     theme === name ? 'bg-[color:var(--acc)] text-white border-transparent' : 'border-[color:var(--line)] text-[color:var(--ink)] hover:bg-[color:var(--hover)]'
                   )}
                 >
-                  {THEMES[name].dark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
                   {THEMES[name].label}
                 </button>
               ))}

@@ -8,11 +8,9 @@ export { readStoredTheme };
 interface ThemeCtx {
   theme: ThemeName;
   accent: AccentName;
-  isDark: boolean;
   isGlass: boolean;
   setTheme: (t: ThemeName) => void;
   setAccent: (a: AccentName) => void;
-  toggleDark: () => void;
   saveSidebarCollapsed: (v: boolean) => void;
 }
 
@@ -30,12 +28,6 @@ const save = (v: StoredTheme) => {
   } catch {
     /* storage unavailable */
   }
-};
-
-/** Light <-> dark of the same family (glass stays glass). */
-const flip = (t: ThemeName): ThemeName => {
-  const { dark, glass } = THEMES[t];
-  return THEME_ORDER.find((n) => THEMES[n].glass === glass && THEMES[n].dark !== dark) || t;
 };
 
 export function GlassThemeProvider({ children }: { children: React.ReactNode }) {
@@ -59,7 +51,7 @@ export function GlassThemeProvider({ children }: { children: React.ReactNode }) 
     setState(next);
   }, []);
 
-  // Ctrl / Cmd + Shift + L cycles through the four themes
+  // Ctrl / Cmd + Shift + L cycles through the themes
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
@@ -82,11 +74,9 @@ export function GlassThemeProvider({ children }: { children: React.ReactNode }) 
     () => ({
       theme: state.theme,
       accent: state.accent,
-      isDark: THEMES[state.theme].dark,
       isGlass: THEMES[state.theme].glass,
       setTheme: (theme) => update(() => ({ theme })),
       setAccent: (accent) => update(() => ({ accent })),
-      toggleDark: () => update((c) => ({ theme: flip(c.theme) })),
       saveSidebarCollapsed,
     }),
     [state, update, saveSidebarCollapsed]

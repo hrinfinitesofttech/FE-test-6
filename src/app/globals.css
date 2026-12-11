@@ -154,7 +154,6 @@ body, .crm-app {
   background: rgba(112, 102, 95, 0.6);
 }
 
-
 /* ========================================================
    GLOBAL MODERN SELECT & DROPDOWN STYLING
    ======================================================== */
@@ -190,286 +189,6 @@ select option {
   font-weight: 500;
 }
 
-/* ========================================================
-   OBSIDIAN NIGHT / DARK MODE COMPREHENSIVE OVERRIDES
-   ======================================================== */
-
-html.dark,
-[data-theme="obsidianDark"] {
-  color-scheme: dark;
-}
-
-/* 1. Body & Overall Canvas */
-html.dark body,
-html.dark .crm-app,
-[data-theme="obsidianDark"] body,
-[data-theme="obsidianDark"] .crm-app {
-  background-color: #0b0f19 !important;
-  color: #f8fafc !important;
-}
-
-/* Outer Canvas Frame */
-html.dark div[class*="bg-[#F4EFEA]"],
-[data-theme="obsidianDark"] div[class*="bg-[#F4EFEA]"] {
-  background-color: #080c14 !important;
-}
-
-html.dark div[class*="border-[#D2D8E7]"],
-[data-theme="obsidianDark"] div[class*="border-[#D2D8E7]"] {
-  border-color: #1e293b !important;
-  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6) !important;
-}
-
-/* 2. Primary Card Surfaces (Turn White Cards into Deep Midnight Slate) */
-html.dark .bg-white,
-html.dark .bg-\[\#ffffff\],
-[data-theme="obsidianDark"] .bg-white,
-[data-theme="obsidianDark"] .bg-\[\#ffffff\] {
-  background-color: #131b2e !important;
-  color: #f8fafc !important;
-}
-
-/* 3. Subtle / Cream / Warm Stone Backgrounds (Headers, Inner panels, Table heads) */
-html.dark .bg-\[\#F4F6FA\],
-html.dark .bg-\[\#FCFAF7\],
-html.dark .bg-\[\#F4F6FA\],
-html.dark .bg-\[\#EEF1F7\],
-html.dark .bg-\[\#EEF1F7\],
-html.dark .bg-\[\#E6E9F1\],
-html.dark .bg-\[\#F1F4FA\],
-html.dark .bg-\[\#EBEEF5\],
-html.dark .bg-\[\#FCF5ED\],
-html.dark .bg-\[\#E3E7F0\],
-html.dark .bg-\[\#F1F3F7\],
-html.dark .bg-\[\#F4EFEA\],
-html.dark .bg-slate-50,
-html.dark .bg-slate-100,
-[data-theme="obsidianDark"] .bg-\[\#F4F6FA\],
-[data-theme="obsidianDark"] .bg-\[\#FCFAF7\],
-[data-theme="obsidianDark"] .bg-\[\#F4F6FA\],
-[data-theme="obsidianDark"] .bg-\[\#EEF1F7\],
-[data-theme="obsidianDark"] .bg-\[\#EEF1F7\],
-[data-theme="obsidianDark"] .bg-\[\#E6E9F1\],
-[data-theme="obsidianDark"] .bg-\[\#F1F4FA\],
-[data-theme="obsidianDark"] .bg-\[\#EBEEF5\],
-[data-theme="obsidianDark"] .bg-\[\#FCF5ED\],
-[data-theme="obsidianDark"] .bg-\[\#E3E7F0\],
-[data-theme="obsidianDark"] .bg-\[\#F1F3F7\],
-[data-theme="obsidianDark"] .bg-\[\#F4EFEA\],
-[data-theme="obsidianDark"] .bg-slate-50,
-[data-theme="obsidianDark"] .bg-slate-100 {
-  background-color: #0b1120 !important;
-  color: #e2e8f0 !important;
-}
-
-/* Transparent overlays */
-html.dark [class*="bg-[#F4F6FA]/"],
-[data-theme="obsidianDark"] [class*="bg-[#F4F6FA]/"] {
-  background-color: rgba(11, 17, 32, 0.7) !important;
-}
-
-/* 4. Borders */
-html.dark .border-\[\#DDE1EC\],
-html.dark .border-\[\#E2E7EF\],
-html.dark .border-\[\#D0D6E5\],
-html.dark .border-\[\#E2E7EF\],
-html.dark .border-\[\#CBD3E0\],
-html.dark .border-\[\#D2D8E7\],
-html.dark .border-\[\#E2E7EF\],
-html.dark .border-\[\#BAC2D3\],
-html.dark .border-\[\#E5E9F1\],
-html.dark .border-\[\#D4DAE8\],
-html.dark .border-\[\#CDD2DF\],
-html.dark .border-\[\#D8DDEA\],
-html.dark .border-slate-100,
-html.dark .border-slate-200,
-html.dark .divide-\[\#DDE1EC\] > * + *,
-html.dark .divide-\[\#E5E9F1\] > * + *,
-[data-theme="obsidianDark"] .border-\[\#DDE1EC\],
-[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
-[data-theme="obsidianDark"] .border-\[\#D0D6E5\],
-[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
-[data-theme="obsidianDark"] .border-\[\#CBD3E0\],
-[data-theme="obsidianDark"] .border-\[\#D2D8E7\],
-[data-theme="obsidianDark"] .border-\[\#E2E7EF\],
-[data-theme="obsidianDark"] .border-\[\#BAC2D3\],
-[data-theme="obsidianDark"] .border-\[\#E5E9F1\],
-[data-theme="obsidianDark"] .border-\[\#D4DAE8\],
-[data-theme="obsidianDark"] .border-\[\#CDD2DF\],
-[data-theme="obsidianDark"] .border-\[\#D8DDEA\],
-[data-theme="obsidianDark"] .border-slate-100,
-[data-theme="obsidianDark"] .border-slate-200,
-[data-theme="obsidianDark"] .divide-\[\#DDE1EC\] > * + *,
-[data-theme="obsidianDark"] .divide-\[\#E5E9F1\] > * + * {
-  border-color: #1e293b !important;
-}
-
-/* 5. Typography: Dark brown/black text becomes bright white */
-html.dark .text-\[\#0F172A\],
-html.dark .text-\[\#0F172A\],
-[data-theme="obsidianDark"] .text-\[\#0F172A\],
-[data-theme="obsidianDark"] .text-\[\#0F172A\] {
-  color: #f8fafc !important;
-}
-
-/* Secondary muted text */
-html.dark .text-\[\#3C465D\],
-html.dark .text-\[\#30394C\],
-html.dark .text-\[\#4B5876\],
-html.dark .text-\[\#475467\],
-html.dark .text-\[\#63739A\],
-html.dark .text-\[\#7A8699\],
-html.dark .text-\[\#63749B\],
-html.dark .text-\[\#627299\],
-html.dark .text-\[\#7886A8\],
-html.dark .text-\[\#4D5A78\],
-[data-theme="obsidianDark"] .text-\[\#3C465D\],
-[data-theme="obsidianDark"] .text-\[\#30394C\],
-[data-theme="obsidianDark"] .text-\[\#4B5876\],
-[data-theme="obsidianDark"] .text-\[\#475467\],
-[data-theme="obsidianDark"] .text-\[\#63739A\],
-[data-theme="obsidianDark"] .text-\[\#7A8699\],
-[data-theme="obsidianDark"] .text-\[\#63749B\],
-[data-theme="obsidianDark"] .text-\[\#627299\],
-[data-theme="obsidianDark"] .text-\[\#7886A8\],
-[data-theme="obsidianDark"] .text-\[\#4D5A78\] {
-  color: #94a3b8 !important;
-}
-
-/* Accent copper titles become neon cyan/sky in dark mode */
-html.dark .text-\[\#0D9488\],
-[data-theme="obsidianDark"] .text-\[\#0D9488\] {
-  color: #38bdf8 !important;
-}
-
-/* 6. Dashboard Hero Banner (Turn beige gradient into cosmic midnight) */
-html.dark [class*="from-[#F0FDFA]"],
-[data-theme="obsidianDark"] [class*="from-[#F0FDFA]"] {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0b1120 100%) !important;
-  border-color: #1e293b !important;
-}
-
-/* 7. Hover States */
-html.dark .hover\:bg-\[\#F4F6FA\]:hover,
-html.dark .hover\:bg-\[\#E6E9F1\]:hover,
-html.dark .hover\:bg-\[\#EEF1F7\]:hover,
-html.dark .hover\:bg-white:hover,
-[data-theme="obsidianDark"] .hover\:bg-\[\#F4F6FA\]:hover,
-[data-theme="obsidianDark"] .hover\:bg-\[\#E6E9F1\]:hover,
-[data-theme="obsidianDark"] .hover\:bg-\[\#EEF1F7\]:hover,
-[data-theme="obsidianDark"] .hover\:bg-white:hover {
-  background-color: #1a253a !important;
-}
-
-/* 8. Inputs, Selects & Search Boxes */
-html.dark input:not([type="checkbox"]):not([type="radio"]),
-html.dark select,
-html.dark textarea,
-[data-theme="obsidianDark"] input:not([type="checkbox"]):not([type="radio"]),
-[data-theme="obsidianDark"] select,
-[data-theme="obsidianDark"] textarea {
-  background-color: #0b1120 !important;
-  color: #f8fafc !important;
-  border-color: #1e293b !important;
-}
-
-html.dark input::placeholder,
-html.dark textarea::placeholder,
-[data-theme="obsidianDark"] input::placeholder,
-[data-theme="obsidianDark"] textarea::placeholder {
-  color: #64748b !important;
-}
-
-/* Topbar Global Search Button */
-html.dark button[class*="bg-[#F4F6FA]"],
-[data-theme="obsidianDark"] button[class*="bg-[#F4F6FA]"] {
-  background-color: #0b1120 !important;
-  border-color: #1e293b !important;
-  color: #94a3b8 !important;
-}
-
-html.dark kbd,
-[data-theme="obsidianDark"] kbd {
-  background-color: #1e293b !important;
-  border-color: #334155 !important;
-  color: #38bdf8 !important;
-}
-
-/* 9. Metric Badges (Avoid muddy light brown circles in dark cards) */
-html.dark .bg-\[\#E8EDF8\],
-html.dark .bg-\[\#DFE4EE\],
-[data-theme="obsidianDark"] .bg-\[\#E8EDF8\],
-[data-theme="obsidianDark"] .bg-\[\#DFE4EE\] {
-  background-color: #1e293b !important;
-  color: #38bdf8 !important;
-}
-
-html.dark .bg-crm-brand-50,
-[data-theme="obsidianDark"] .bg-crm-brand-50 {
-  background-color: #1e293b !important;
-  color: #38bdf8 !important;
-}
-
-/* 10. Tables & Grids */
-html.dark thead,
-html.dark th,
-[data-theme="obsidianDark"] thead,
-[data-theme="obsidianDark"] th {
-  background-color: #0b1120 !important;
-  color: #94a3b8 !important;
-  border-color: #1e293b !important;
-}
-
-html.dark tbody tr,
-html.dark td,
-[data-theme="obsidianDark"] tbody tr,
-[data-theme="obsidianDark"] td {
-  border-color: #1e293b !important;
-}
-
-html.dark tbody tr:hover,
-[data-theme="obsidianDark"] tbody tr:hover {
-  background-color: #172338 !important;
-}
-
-/* 11. Shadows */
-html.dark .shadow-xs,
-html.dark .shadow-sm,
-html.dark .shadow-2xs,
-[data-theme="obsidianDark"] .shadow-xs,
-[data-theme="obsidianDark"] .shadow-sm,
-[data-theme="obsidianDark"] .shadow-2xs {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
-}
-
-/* Scrollbars in Dark Mode */
-html.dark ::-webkit-scrollbar-thumb,
-[data-theme="obsidianDark"] ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
-}
-
-html.dark ::-webkit-scrollbar-thumb:hover,
-[data-theme="obsidianDark"] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
-}
-
-
-/* Modern Dark Mode Select */
-html.dark select,
-[data-theme="obsidianDark"] select {
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e") !important;
-  background-color: #0b1120 !important;
-  color: #f8fafc !important;
-  border-color: #1e293b !important;
-}
-
-html.dark select option,
-[data-theme="obsidianDark"] select option {
-  background-color: #131b2e !important;
-  color: #f8fafc !important;
-}
-
-
 /* Smooth Page Navigation Route Progress Bar Animation */
 @keyframes routeProgress {
   0% {
@@ -489,7 +208,6 @@ html.dark select option,
 .animate-route-progress {
   animation: routeProgress 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
-
 
 @keyframes pageEnter {
   0% {
@@ -1123,9 +841,6 @@ html, body, button, input, select, textarea { font-family: var(--crm-font-sans);
   background-color: var(--crm-surface-subtle, #FCFAF7) !important;
 }
 
-
-
-
 /* ------------------------------------------------------------------
    Readability pass (applies app-wide)
    - numbers/IDs use the normal UI font with tabular figures instead of monospace
@@ -1160,7 +875,6 @@ samp {
   letter-spacing: 0.035em;
 }
 
-
 /* ------------------------------------------------------------------
    Icon style: one consistent, lighter stroke across the whole app
    ------------------------------------------------------------------ */
@@ -1188,7 +902,6 @@ body {
 h1, h2, h3, h4 {
   letter-spacing: -0.01em;
 }
-
 
 /* ==========================================================================
    UMA INDUSTRIAL DESIGN SYSTEM v3 — shared look for every page
@@ -1262,11 +975,9 @@ h1, h2, h3, h4 {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-
 /* ==========================================================================
    GLASS THEME (UMA ERP – Glass spec v1.1)
    Tokens → surfaces → shell (app bar + sidebar) → components.
-   Mode  : html.dark (set by GlassThemeProvider; also follows the system setting)
    Accent: --acc on <html>; the whole brand scale (--crm-brand-*) is derived from it
    ========================================================================== */
 
@@ -1286,11 +997,6 @@ html {
   --crm-text-secondary: var(--muted) !important;
   --crm-bg-app: transparent !important;
   --crm-border-default: var(--line) !important;
-}
-html.dark {
-  --crm-brand-100: color-mix(in srgb, var(--acc) 28%, transparent) !important;
-  --crm-brand-50: color-mix(in srgb, var(--acc) 16%, transparent) !important;
-  --crm-brand-700: color-mix(in srgb, var(--acc) 82%, white) !important;
 }
 
 /* Page background: four soft radial gradients over --base, fixed to the viewport */
@@ -1334,7 +1040,6 @@ aside.erp-sidebar [class*="bg-[#E8EBF3]"] { background-color: var(--hover) !impo
 .glass-content :where(.erp-card) { background: var(--glass2); border-color: var(--edge); }
 .glass-content :where(thead th) { background: transparent; color: var(--muted); }
 .glass-content :where(tbody td) { border-bottom-color: var(--line); }
-html.dark .glass-content :where(.bg-white) { background-color: var(--glass2) !important; }
 
 /* Glass components */
 .g-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -1363,7 +1068,6 @@ html.dark .glass-content :where(.bg-white) { background-color: var(--glass2) !im
 :where(a, button, input, select, textarea, [role="menuitem"]):focus-visible { outline: 3px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
 
 :root { --signout: #b42318; }
-html.dark { --signout: #ff9a8f; }
 @media (max-width: 1023px) { aside.erp-sidebar { border-radius: 0 22px 22px 0 !important; } }
 
 /* sidebar text: left aligned, one line, ellipsis (long module names no longer wrap or centre) */
@@ -1372,15 +1076,6 @@ aside.erp-sidebar button span, aside.erp-sidebar a > span, aside.erp-sidebar a d
 aside.erp-sidebar button > div { min-width: 0; flex: 1 1 auto; }
 
 /* Dark mode: map the common light-only utility colours used by older pages onto the theme tokens */
-html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700,
-html.dark .text-gray-900, html.dark .text-gray-800, html.dark .text-gray-700 { color: var(--ink) !important; }
-html.dark .text-slate-600, html.dark .text-slate-500, html.dark .text-gray-600, html.dark .text-gray-500 { color: var(--muted) !important; }
-html.dark .bg-slate-50, html.dark .bg-slate-100, html.dark .bg-gray-50, html.dark .bg-gray-100 { background-color: var(--hover) !important; }
-html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-300, html.dark .border-gray-200, html.dark .border-gray-300 { border-color: var(--line) !important; }
-html.dark .divide-slate-100 > * + *, html.dark .divide-slate-200 > * + * { border-color: var(--line) !important; }
-html.dark input, html.dark select, html.dark textarea { color: var(--ink); }
-html.dark thead th { background: transparent !important; color: var(--muted) !important; }
-html.dark main :where(.text-teal-700, .text-teal-800) { color: var(--crm-brand-300) !important; }
 
 /* inner panes (list / detail) used inside the glass content pane — no second blur */
 .glass-inner { background: var(--glass2); border: 1px solid var(--edge); border-radius: 18px; }
@@ -1389,8 +1084,6 @@ html.dark main :where(.text-teal-700, .text-teal-800) { color: var(--crm-brand-3
 .glass-flat { background: var(--glass2); border: 1px solid var(--edge); border-radius: 22px; box-shadow: var(--shadow); }
 /* drop-down menus must stay solid */
 .glass-content .absolute.bg-white { background-color: #fff !important; }
-html.dark .glass-content .absolute.bg-white { background-color: #1b2334 !important; }
-
 
 /* ==========================================================================
    FLAT SURFACES + LIST PAGES (v4)
@@ -1437,7 +1130,6 @@ table.erp-grid tbody tr:hover td { background: var(--rowhover) !important; }
   .glass-content table tr > :is(th, td) { position: static !important; box-shadow: none !important; }
   .erp-listframe { height: auto; }
 }
-
 
 /* ==========================================================================
    COMPACT DENSITY — small boxes, more information per screen (all pages)
@@ -1514,7 +1206,7 @@ main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top
 
 /* ==========================================================================
    THEME TOKENS — the only place surface colours are defined.
-   Theme + accent come from src/lib/theme.ts (html.dark, data-glass, --acc).
+   Theme + accent come from src/lib/theme.ts (data-glass, --acc).
    ========================================================================== */
 :root {
   --ink: #14202b; --muted: #44536a; --base: #f3f5fa;
@@ -1526,15 +1218,6 @@ main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top
   --info: #0a4f9c; --info-bg: rgba(11, 103, 201, 0.14); --neutral: #475569; --neutral-bg: rgba(100, 116, 139, 0.14);
   --signout: #b42318;
 }
-html.dark {
-  --ink: #eef3fa; --muted: #a9b7ca; --base: #0e1320;
-  --glass: #171f31; --glass2: #1b2437; --panel: #1b2437;
-  --edge: #28334a; --line: #28334a; --hover: #222d44;
-  --shadow: 0 6px 20px -12px rgba(0, 0, 0, 0.6);
-  --ok: #8fe3b2; --ok-bg: rgba(60, 200, 120, 0.2); --wait: #f5c679; --wait-bg: rgba(240, 170, 50, 0.2);
-  --info: #a9cdff; --info-bg: rgba(90, 160, 255, 0.2); --neutral: #cbd5e1; --neutral-bg: rgba(148, 163, 184, 0.18);
-  --signout: #ff9a8f;
-}
 html[data-glass="true"] {
   --base: #d8e3f3;
   --glass: rgba(255, 255, 255, 0.34); --glass2: rgba(255, 255, 255, 0.7); --panel: rgba(255, 255, 255, 0.46);
@@ -1542,28 +1225,14 @@ html[data-glass="true"] {
   --edge: rgba(255, 255, 255, 0.84); --line: rgba(20, 32, 43, 0.11); --hover: rgba(255, 255, 255, 0.46);
   --shadow: 0 12px 36px rgba(30, 50, 95, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
-html[data-glass="true"].dark {
-  --base: #070b14;
-  --glass: rgba(30, 42, 68, 0.42); --glass2: rgba(38, 48, 70, 0.82); --panel: rgba(30, 42, 68, 0.5);
-  --sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-  --edge: rgba(255, 255, 255, 0.2); --line: rgba(255, 255, 255, 0.12); --hover: rgba(255, 255, 255, 0.08);
-  --shadow: 0 12px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --b1: #27457f; --b2: var(--crm-brand-900); --b3: #7a3f44; --b4: #1f6b63;
-}
 
 /* accent surfaces: sticky first/last columns and headers are the same in every table */
-html, html.dark {
+html {
   --head: color-mix(in srgb, var(--acc) 86%, #0b1220);
   --head-ink: #ffffff;
   --stick: color-mix(in srgb, var(--acc) 12%, #ffffff);
   --pager: color-mix(in srgb, var(--acc) 9%, #ffffff);
   --rowhover: color-mix(in srgb, var(--acc) 9%, #ffffff);
-}
-html.dark {
-  --head: color-mix(in srgb, var(--acc) 62%, #0b1220);
-  --stick: color-mix(in srgb, var(--acc) 22%, #131b2c);
-  --pager: color-mix(in srgb, var(--acc) 14%, #131b2c);
-  --rowhover: color-mix(in srgb, var(--acc) 20%, #131b2c);
 }
 html, body { background-color: var(--base) !important; background-image: none !important; }
 
@@ -1606,7 +1275,6 @@ html[data-glass="true"] .glass-ambient { display: block; }
 
 /* ---------- list header: breadcrumb in accent, like the reference screen ---------- */
 .erp-listframe nav[aria-label="Breadcrumb"] :is(a, span) { color: var(--acc); }
-html.dark .erp-listframe nav[aria-label="Breadcrumb"] :is(a, span) { color: color-mix(in srgb, var(--acc) 55%, #ffffff); }
 .erp-pager { background: var(--pager) !important; }
 .erp-crumbrow:empty, main:has(.erp-listframe) .erp-crumbrow { display: none; }
 
@@ -1619,7 +1287,6 @@ html[data-glass="true"] body { background-color: transparent !important; }
    STATUS — plain coloured text with a dot, no background, medium weight (whole ERP)
    ========================================================================== */
 :root { --st-ok: #0f7a3d; --st-wait: #9a5b00; --st-info: #0a5db3; --st-bad: #c0261c; --st-check: var(--crm-brand-700); --st-neutral: #475569; }
-html.dark { --st-ok: #6ee7a8; --st-wait: #fbc96b; --st-info: #93c5fd; --st-bad: #ff9a8f; --st-check: var(--crm-brand-300); --st-neutral: #cbd5e1; }
 .erp-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; line-height: 1.4; white-space: nowrap; color: var(--st-neutral); }
 .erp-status[data-tone="ok"] { color: var(--st-ok); }
 .erp-status[data-tone="wait"] { color: var(--st-wait); }
@@ -1638,11 +1305,6 @@ html.dark { --st-ok: #6ee7a8; --st-wait: #fbc96b; --st-info: #93c5fd; --st-bad: 
 .g-pill { background: transparent !important; padding-left: 0; padding-right: 0; font-weight: 500; }
 
 /* readable status colours on dark themes */
-html.dark .glass-content td :is([class*="text-emerald-"], [class*="text-green-"]) { color: var(--st-ok) !important; }
-html.dark .glass-content td :is([class*="text-amber-"], [class*="text-orange-"], [class*="text-yellow-"]) { color: var(--st-wait) !important; }
-html.dark .glass-content td :is([class*="text-red-"], [class*="text-rose-"]) { color: var(--st-bad) !important; }
-html.dark .glass-content td :is([class*="text-sky-"], [class*="text-cyan-"]) { color: var(--st-info) !important; }
-html.dark .glass-content td :is([class*="text-purple-"], [class*="text-violet-"]) { color: var(--st-check) !important; }
 
 /* ==========================================================================
    TYPE SCALE — from uma-erp-font-sizes.xlsx (font: Inter, system fallback)
@@ -1765,7 +1427,6 @@ aside.erp-sidebar a[data-module][aria-current="page"] * { color: #fff !important
 .module-card:hover { border-color: var(--acc); box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--acc) 60%, transparent); transform: translateY(-1px); }
 .module-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .module-card:hover .module-card-icon { background: var(--acc); color: #fff; }
-html.dark .module-card-icon { color: color-mix(in srgb, var(--acc) 50%, #ffffff); background: color-mix(in srgb, var(--acc) 28%, transparent); }
 
 /* ---------- tooltips (replace the browser's grey title boxes) ---------- */
 .erp-tip, .erp-flyout { position: fixed; z-index: 1000; opacity: 0; }
@@ -1790,14 +1451,11 @@ html.dark .module-card-icon { color: color-mix(in srgb, var(--acc) 50%, #ffffff)
 .erp-flyout-link:hover svg { color: var(--acc); }
 .erp-flyout-link[aria-current="page"] { background: var(--acc); color: #fff; }
 .erp-flyout-link[aria-current="page"] svg { color: #fff; }
-html.dark .erp-flyout-link:hover svg { color: var(--ink); }
-html.dark .erp-flyout-link[aria-current="page"] svg { color: #fff; }
 
 /* ---------- sidebar accordion ---------- */
 aside.erp-sidebar a[data-module] { min-height: 42px; border-radius: 13px; border: 1px solid transparent; transition: background-color 0.16s ease, border-color 0.16s ease; }
 aside.erp-sidebar:not(.is-collapsed) a[data-module] > div { gap: 10px; min-width: 0; }
 aside.erp-sidebar:not(.is-collapsed) a[data-module] > div > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; color: var(--acc) !important; background: color-mix(in srgb, var(--acc) 12%, transparent); transition: background-color 0.16s ease, color 0.16s ease; }
-html.dark aside.erp-sidebar:not(.is-collapsed) a[data-module] > div > svg { color: color-mix(in srgb, var(--acc) 45%, #fff) !important; background: color-mix(in srgb, var(--acc) 30%, transparent); }
 /* open group */
 aside.erp-sidebar a[data-module]:has(+ div):not([aria-current="page"]) { background: color-mix(in srgb, var(--acc) 12%, transparent) !important; border-color: color-mix(in srgb, var(--acc) 24%, transparent); }
 aside.erp-sidebar:not(.is-collapsed) a[data-module]:has(+ div):not([aria-current="page"]) > div > svg { background: var(--acc); color: #fff !important; }
@@ -1823,7 +1481,6 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
 @media screen {
   /* solid surfaces, so nothing shows through fields, pop-ups or tables in the glass theme */
   :root { --form-surface: #ffffff; }
-  html.dark { --form-surface: #1b2334; }
 
   /* fields */
   :is(main form, main .fixed.inset-0, body .fixed.inset-0)
@@ -1835,7 +1492,6 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
     background-color: var(--form-surface);
     color: var(--ink);
   }
-  html.dark :is(main form, body .fixed.inset-0) :is(input, select, textarea):not([class*="bg-transparent"], [class*="border-0"]) { border-color: var(--line); }
   :is(main form, body .fixed.inset-0) table :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 32px; }
   :is(main form, body .fixed.inset-0) :is(input, select, textarea):not([class*="bg-transparent"], [class*="border-0"]):focus {
     border-color: var(--acc) !important;
@@ -1968,10 +1624,6 @@ main[data-no-delete] :is(button, a):is([title^="Delete" i], [aria-label^="Delete
 .erp-dd-sub { display: block; font-size: 11px; line-height: 1.35; color: #64748b; overflow-wrap: anywhere; }
 .erp-dd-item[aria-selected="true"] .erp-dd-sub { color: rgba(255, 255, 255, 0.85); }
 .erp-dd-empty { padding: 14px 12px; text-align: center; font-size: 12px; color: #94a3b8; }
-html.dark .erp-dd, html.dark .erp-dd-search { background: #1b2334; border-color: #334155; }
-html.dark .erp-dd-head { background: #161d2c; border-color: #334155; }
-html.dark .erp-dd-search input, html.dark .erp-dd-item:not([aria-selected="true"]) { color: #e2e8f0; }
-html.dark .erp-dd-item[data-active="true"]:not([aria-selected="true"]) { background: #273248; }
 
 /* ── Slim one-row list header: whatever a page adds to it keeps the same height ── */
 .erp-listbar > div:last-child > :is(select, button, a), .erp-listbar > div:last-child > div > :is(select, button) { height: 32px !important; min-height: 32px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
