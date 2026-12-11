@@ -77,7 +77,7 @@ export function DxfViewer({ url, name }: { url: string; name: string }) {
   const ink = (c: string) => (paper ? onPaper(c) : c);
   const btn = 'p-1 rounded hover:bg-slate-700 cursor-pointer';
   return (
-    <div ref={wrap} className={`rounded-lg border border-slate-300 overflow-hidden flex flex-col ${paper ? 'bg-white' : 'bg-[#14181f]'}`}>
+    <div ref={wrap} className={`rounded-lg border border-slate-300 overflow-hidden flex flex-col ${paper ? 'bg-[#ffffff]' : 'bg-[#14181f]'}`}>
       <div className="flex items-center gap-1.5 px-2 py-1.5 bg-slate-800 text-slate-100 text-[11px]">
         <span className="mr-auto truncate">{(b.maxX - b.minX).toFixed(1)} × {(b.maxY - b.minY).toFixed(1)} units · {drawing.entityCount} objects</span>
         <button type="button" title="Zoom in" onClick={() => zoom(0.7)} className="p-1 rounded hover:bg-slate-700"><Plus className="w-3.5 h-3.5" /></button>
