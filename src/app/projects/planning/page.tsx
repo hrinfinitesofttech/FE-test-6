@@ -60,11 +60,12 @@ export default function ProjectPlanningPage() {
     return list.filter((e) => (e as any).status !== 'inactive' && (e as any).status !== 'suspended');
   }, [employees, availableEmployees]);
 
-  // people of one department: by department id, else by the first word of its name ("Production & Operations" ~ "Production & Manufacturing")
+  // people of one department who have ERP access (shop-floor records without access are left out): by department id, else by the first word of its name ("Production & Operations" ~ "Production & Manufacturing")
   const staffOfDepartment = (department?: string) => {
     const deptId = (masterTasks.find((m) => m.department === department) as any)?.departmentId;
     const word = (v?: string) => String(v || '').toLowerCase().replace(/department/g, '').trim().split(/[^a-z]+/)[0].slice(0, 6);
     return staffList.filter((e: any) => {
+      if (!(e.hasAccess ?? Object.keys(e.customPermissions?.pages || {}).length > 0)) return false;
       if (deptId && e.departmentId) return e.departmentId === deptId;
       const own = word(e.departmentName || e.department);
       return !!own && own === word(department);

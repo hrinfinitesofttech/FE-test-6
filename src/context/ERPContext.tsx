@@ -15522,7 +15522,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser,
         availableEmployees: deduplicateEmployees(employees || []),
         assignableStaff: deduplicateEmployees([
-          ...(employees || []),
+          // hasAccess (some ERP access is set for them) comes from the directory, which everyone can read
+          ...(employees || []).map((e) => ({ ...e, hasAccess: (staffDirectory.find((d) => d.id === e.id) as any)?.hasAccess })),
           ...staffDirectory.filter((d) => !(employees || []).some((e) => e.id === d.id)),
         ]),
         isAuthenticated,
