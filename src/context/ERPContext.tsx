@@ -2129,6 +2129,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   });
   const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
 
+  // Keep the stored copy of the signed-in user current: the write-permission check (apiClient) reads it, so
+  // access given after login has to reach it without a fresh sign-in.
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser?.username) return;
+    try {
+      const { password, ...safe } = currentUser as any;
+      localStorage.setItem('UMA_ERP_currentUser', JSON.stringify(safe));
+    } catch (_) {}
+  }, [currentUser, isAuthenticated]);
+
   // Synchronously re-verify and rehydrate authentication on client mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -5280,6 +5290,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // a PR from a BOM, a GRN from a PO). Without these, opening the page directly (or after a refresh) showed empty
     // dropdowns until the user happened to visit the other department first.
     else if (p.startsWith('/projects') || p.startsWith('/project')) keys.push('projects', 'crm');
+    else if (p.startsWith('/designer/bom')) keys.push('designer', 'projects', 'store'); // store items are suggested in BOM lines
     else if (p.startsWith('/designer') || p.startsWith('/engineering') || p.startsWith('/design')) keys.push('designer', 'projects');
     else if (p.startsWith('/purchase') || p.startsWith('/procurement')) keys.push('purchase', 'store', 'projects', 'designer');
     else if (p.startsWith('/store/bom-verification')) keys.push('store', 'designer', 'projects', 'purchase'); // BOMs, project names, existing PRs

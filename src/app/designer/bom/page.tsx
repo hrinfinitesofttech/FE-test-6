@@ -38,6 +38,7 @@ import {
 import Link from 'next/link';
 import { BomTemplate, copyLines, loadTemplates } from '../../../components/designer/bomTemplates';
 import { NumInput } from '@/components/ui/NumInput';
+import { ItemSuggestInput, StockNote } from '@/components/designer/ItemSuggestInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
 interface NewBOMFormItem {
@@ -1300,13 +1301,14 @@ export default function MasterBOMPage() {
                     <th className="p-3 text-center w-24">MAT</th>
                     <th className="p-3 text-center w-16">QTY</th>
                     <th className="p-3">REMARK</th>
+                    <th className="p-3 w-36">IN STORE</th>
                     <th className="p-3 text-center w-28">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[color:var(--crm-border-default)]">
                   {filteredBOMItems.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="p-8 text-center text-[color:var(--crm-text-secondary)]">
+                      <td colSpan={11} className="p-8 text-center text-[color:var(--crm-text-secondary)]">
                         <p className="font-semibold text-sm">No BOM items found.</p>
                         {!activeBOM.isLocked && (
                           <button
@@ -1325,7 +1327,8 @@ export default function MasterBOMPage() {
                       const currentPCode = item.pCode || (item.procurement === 'PURCHASE' ? 'P' : 'C');
                       const desc = item.description || item.itemName || item.material || (item as any).part_name || '-';
                       const thk = item.thk || (item as any).thickness || '-';
-                      const size = item.size || item.specification || '-';
+                      // the server copies the description into an empty specification; that is not a size
+                      const size = item.size || (item.specification !== item.description && item.specification) || '-';
                       const mat = item.mat || (item as any).material || 'SS 316';
                       const remark = item.remarks || '-';
 
@@ -1380,6 +1383,11 @@ export default function MasterBOMPage() {
                           {/* REMARK */}
                           <td className="p-3 text-[color:var(--crm-text-secondary)] text-xs">
                             {remark}
+                          </td>
+
+                          {/* IN STORE: store stock for this item against the BOM qty */}
+                          <td className="p-3">
+                            <StockNote partNumber={item.partNumber} name={item.description || item.itemName} need={qty} />
                           </td>
 
                           {/* Actions: Edit, Download (Excel), Delete */}
@@ -1585,17 +1593,15 @@ export default function MasterBOMPage() {
 
                           {/* DISCRIPTION */}
                           <td className="p-1.5">
-                            <input
-                              type="text"
-                              value={line.description || line.material}
-                              onChange={(e) => {
-                                handleUpdateCreateLine(line.id, 'description', e.target.value);
-                                handleUpdateCreateLine(line.id, 'material', e.target.value);
-                              }}
-                              placeholder="e.g. TANK SHELL, TOP CONE..."
+                            <ItemSuggestInput
+                              value={line.description || line.material || ''}
+                              onType={(text) => setCreateMaterialLines((prev) => prev.map((l) => (l.id === line.id ? { ...l, description: text, material: text, partNumber: '' } : l)))}
+                              onPick={(item) => setCreateMaterialLines((prev) => prev.map((l) => (l.id === line.id ? { ...l, ...item, material: item.description } : l)))}
+                              placeholder="Type to search store items, e.g. flange 6"
                               className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-2 py-1 text-xs text-[color:var(--crm-text-primary)] font-semibold focus:outline-none focus:border-amber-500"
                               required
                             />
+                            <StockNote partNumber={line.partNumber} name={line.description || ''} need={Number(line.quantity) || 1} />
                           </td>
 
                           {/* P. (Process Code) */}
@@ -1794,14 +1800,21 @@ export default function MasterBOMPage() {
                 <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
                   DESCRIPTION / PART NAME:
                 </label>
-                <input
-                  type="text"
+                <ItemSuggestInput
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. TANK SHELL, TOP CONE, BASE PLATE, FLANGE, PIPE..."
+                  onType={(text) => { setDescription(text); setPartNumber(''); }}
+                  onPick={(item) => {
+                    setDescription(item.description);
+                    setPartNumber(item.partNumber);
+                    if (item.size) setSize(item.size);
+                    if (item.thk) setThk(item.thk);
+                    if (item.mat) setMat(item.mat);
+                  }}
+                  placeholder="Type to search store items, e.g. flange 6"
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
                   required
                 />
+                <StockNote partNumber={partNumber} name={description} need={Number(quantity) || 1} />
               </div>
 
               {/* Row 3: THK, SIZE, MAT */}

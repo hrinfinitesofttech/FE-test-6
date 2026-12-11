@@ -1229,7 +1229,8 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data || {}),
       }),
-    me: () => request<any>('/auth/me/'),
+    // never from cache: permissions an admin has just changed must apply on the next load
+    me: () => request<any>('/auth/me/', {}, true),
     changePassword: (data: { oldPassword: string; newPassword: string }) =>
       request<{ message: string }>('/auth/change-password/', {
         method: 'POST',

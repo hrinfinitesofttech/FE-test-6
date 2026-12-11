@@ -1,5 +1,6 @@
 'use client';
 
+import { isPlaceholderCode, newItemCode } from '@/components/designer/storeItems';
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -128,7 +129,8 @@ function BOMMaterialVerificationContent() {
   const verifyBom = React.useCallback((bom: BOMHeader): VerifiedMaterialItem[] => {
     if (!bom || !bom.items) return [];
     return bom.items.map((bomItem: BOMItem, i: number) => {
-      const pNum = low(bomItem.partNumber || (bomItem as any).part_number || (bomItem as any).itemCode);
+      const rawPart = bomItem.partNumber || (bomItem as any).part_number || (bomItem as any).itemCode;
+      const pNum = isPlaceholderCode(rawPart) ? '' : low(rawPart);
       const iName = low(String(bomItem.itemName || (bomItem as any).partName || (bomItem as any).part_name || '').split(' (')[0]);
 
       const mm: any = (pNum && index.masterByCode.get(pNum)) || (iName && index.masterByName.get(iName)) || undefined;
@@ -146,14 +148,14 @@ function BOMMaterialVerificationContent() {
 
       const existingPr = (purchaseRequisitions || []).find((pr) => {
         const sameJob = pr.jobId === bom.jobNumber || pr.projectId === bom.projectId || pr.bomId === bom.bomNumber || pr.bomId === bom.id;
-        return sameJob && (pr.items || []).some((it) => low(it.itemCode) === pNum || low(it.itemName) === iName);
+        return sameJob && (pr.items || []).some((it) => (pNum && low(it.itemCode) === pNum) || low(it.itemName) === iName);
       });
 
       const status: ItemStatus = isAvailable ? 'IN_STOCK' : usableStock > 0 ? 'PARTIAL' : 'SHORTAGE';
       return {
         id: bomItem.id || `VERIF-${i + 1}`,
         itemNo: bomItem.itemNo || i + 1,
-        partNumber: bomItem.partNumber || mm?.itemCode || '',
+        partNumber: mm?.itemCode || (pNum ? rawPart : newItemCode(bomItem.itemName || bomItem.description || 'ITEM')),
         itemName: bomItem.itemName || mm?.itemName || bomItem.partNumber || '',
         description: bomItem.description || bomItem.specification || '',
         specification: bomItem.specification || bomItem.material || '',

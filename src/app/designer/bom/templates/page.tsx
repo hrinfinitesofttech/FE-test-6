@@ -10,6 +10,7 @@ import { usePagePerms } from '@/lib/usePagePerms';
 import { NumInput } from '@/components/ui/NumInput';
 import BomExcelUpload from '@/components/designer/BomExcelUpload';
 import { blankLine, BomTemplate, copyLines, loadTemplates, P_CODES, TplLine } from '@/components/designer/bomTemplates';
+import { ItemSuggestInput } from '@/components/designer/ItemSuggestInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
 type Draft = { id?: number; name: string; machineName: string; description: string; lines: TplLine[] };
@@ -147,7 +148,7 @@ export default function DefaultBomPage() {
                     {draft.lines.map((l, i) => (
                       <tr key={l.id} className="border-t border-[color:var(--crm-border-default)]">
                         <td className="p-1.5 text-slate-500">{i + 1}</td>
-                        <td className="p-1.5 min-w-[220px]"><input className={input} value={l.description} onChange={(e) => setLine(l.id, { description: e.target.value })} /></td>
+                        <td className="p-1.5 min-w-[220px]"><ItemSuggestInput className={input} aria-label="Description" value={l.description} onType={(text) => setLine(l.id, { description: text, partNumber: '' })} onPick={(item) => setLine(l.id, item)} /></td>
                         <td className="p-1.5 w-36"><select className={input} value={l.pCode} onChange={(e) => setLine(l.id, { pCode: e.target.value })}>{P_CODES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></td>
                         <td className="p-1.5 w-20"><input className={input} value={l.thk} onChange={(e) => setLine(l.id, { thk: e.target.value })} /></td>
                         <td className="p-1.5 w-36"><input className={input} value={l.size} onChange={(e) => setLine(l.id, { size: e.target.value })} /></td>
