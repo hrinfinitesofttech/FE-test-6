@@ -11,7 +11,7 @@ import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { StatusBadge } from '../../../components/workflow/StatusBadge';
 import { ProjectPlanningRecord, PlannedTaskItem, ProjectJobMaster, MasterTask } from '../../../types/crm';
 import { formatDate } from '../../../lib/utils';
-import { ERPDatePicker } from '../../../components/ui/ERPDatePicker';
+import { DateSelect } from '../../../components/ui/DateSelect';
 import {
   Workflow,
   Plus,
@@ -261,11 +261,10 @@ export default function ProjectPlanningPage() {
           updated.assignedPersons = [];
         }
 
-        // Start date or typed days give the end date; a picked end date gives the days
+        // The end date always follows from the start date and the days
         if (field === 'startDate' || field === 'durationDays') {
-          if (updated.startDate && updated.durationDays) updated.endDate = addDays(updated.startDate, updated.durationDays);
-        } else if (field === 'endDate' && updated.startDate && value) {
-          updated.durationDays = Math.max(1, Math.round((new Date(value).getTime() - new Date(updated.startDate).getTime()) / 86400000));
+          if (!updated.startDate) updated.endDate = '';
+          else if (updated.durationDays) updated.endDate = addDays(updated.startDate, updated.durationDays);
         }
 
         // Auto-update status if progress is changed
@@ -799,9 +798,9 @@ export default function ProjectPlanningPage() {
                     <th className="py-2.5 px-3 min-w-[200px]">Task / Operation (from Task Master)</th>
                     <th className="py-2.5 px-3 min-w-[130px]">Department</th>
                     <th className="py-2.5 px-3 min-w-[180px]">Assigned Person(s)</th>
-                    <th className="py-2.5 px-3 min-w-[120px]">Start Date</th>
-                    <th className="py-2.5 px-3 min-w-[120px]">End Date</th>
+                    <th className="py-2.5 px-3 min-w-[170px]">Start Date</th>
                     <th className="py-2.5 px-3 w-20 text-center">Days</th>
+                    <th className="py-2.5 px-3 min-w-[110px]">End Date</th>
                     <th className="py-2.5 px-3 min-w-[110px]">Status</th>
                     <th className="py-2.5 px-3 min-w-[100px]">Progress %</th>
                     <th className="py-2.5 px-3 w-12 text-center">Action</th>
@@ -908,21 +907,11 @@ export default function ProjectPlanningPage() {
 
                       {/* Start Date */}
                       <td className="py-2 px-3">
-                        <ERPDatePicker
+                        <DateSelect
+                          aria-label="Start date"
                           value={task.startDate}
                           onChange={(val) => handleUpdateTaskField(task.id, 'startDate', val)}
-                          size="sm"
-                          className="min-w-[130px]"
-                        />
-                      </td>
-
-                      {/* End Date */}
-                      <td className="py-2 px-3">
-                        <ERPDatePicker
-                          value={task.endDate}
-                          onChange={(val) => handleUpdateTaskField(task.id, 'endDate', val)}
-                          size="sm"
-                          className="min-w-[130px]"
+                          className="w-full min-w-[150px] px-2 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold"
                         />
                       </td>
 
@@ -936,6 +925,17 @@ export default function ProjectPlanningPage() {
                           onChange={(e) => handleUpdateTaskField(task.id, 'durationDays', Math.max(0, Math.round(Number(e.target.value) || 0)))}
                           className="w-16 px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center"
                         />
+                      </td>
+
+                      {/* End Date: start date + days */}
+                      <td className="py-2 px-3 whitespace-nowrap">
+                        {task.endDate ? (
+                          <span className="inline-block px-2.5 py-1.5 rounded-lg bg-[color:var(--crm-bg-app)] text-xs font-bold" title="Start date + days">
+                            {formatDate(task.endDate)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-xs">Auto</span>
+                        )}
                       </td>
 
                       {/* Status */}
