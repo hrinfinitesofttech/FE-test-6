@@ -8,8 +8,9 @@ export const NEST = '/nesting';
 export const nestGet = (path: string) => request<any>(`${NEST}/${path}`, { method: 'GET' }, true);
 
 export const WORK_STATUS: Record<string, { label: string; cls: string }> = {
+  planning: { label: 'Nesting (plate setting)', cls: 'bg-violet-100 text-violet-800 border-violet-200' },
   requested: { label: 'Waiting for approval', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
-  accepted: { label: 'Accepted', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+  accepted: { label: 'Approved — cut now', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
   cutting: { label: 'Cutting in progress', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
   done: { label: 'Done', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   rejected: { label: 'Rejected', cls: 'bg-rose-100 text-rose-800 border-rose-200' },

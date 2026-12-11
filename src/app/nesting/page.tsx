@@ -3,9 +3,9 @@
 import { usePagePerms } from '@/lib/usePagePerms';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Package, Plus, RefreshCw, Scissors, Undo2, X } from 'lucide-react';
+import { Check, Package, Plus, RefreshCw, Scissors, Send, Undo2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
-import { useERP } from '../../context/ERPContext';
+import { NewCuttingWork } from '../../components/shared/NewCuttingWork';
 import SearchableSelect from '../../components/common/SearchableSelect';
 import { FormModal, Field } from '../../components/shared/listKit';
 import { btnGhost, btnPrimary, cardCls, errText, inputCls, labelCls, ProgressBar } from '../../components/shared/ui';
@@ -13,8 +13,8 @@ import { f, NEST, nestGet, nestPost, sheetSize, WORK_STATUS, when } from '../../
 import { NumInput } from '@/components/ui/NumInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
-const OPEN = ['requested', 'accepted', 'cutting'];
-const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
+const OPEN = ['planning', 'rejected', 'requested', 'accepted', 'cutting'];
+const TABS: [string, string][] = [['open', 'Open'], ['planning', 'Nesting'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
 
 export default function NestingWorkPage() {
   const [works, setWorks] = useState<any[] | null>(null);
@@ -56,10 +56,11 @@ export default function NestingWorkPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-black text-[color:var(--crm-text-primary)]">Nesting Work</h1>
-          <p className="text-xs text-[color:var(--crm-text-secondary)]">Add a cutting work, get it accepted, take sheets, cut and mark it done.</p>
+          <p className="text-xs text-[color:var(--crm-text-secondary)]">Take the plate, send it for approval, cut, and put the left-over back.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={btnGhost} onClick={load}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+          <Link className={btnGhost} href="/nesting/designs">Designs for Cutting</Link>
           <Link className={btnGhost} href="/nesting/store"><Package className="w-3.5 h-3.5" /> Sheet Store</Link>
           {perms.create && <button className={btnPrimary} onClick={() => setDialog({ kind: 'new' })}><Plus className="w-3.5 h-3.5" /> New Work</button>}
         </div>
@@ -84,6 +85,9 @@ export default function NestingWorkPage() {
         const external = f(w, 'project_type') === 'external';
         const uses: any[] = w.uses || [];
         const active = w.status === 'accepted' || w.status === 'cutting';
+        const setting = w.status === 'planning' || w.status === 'rejected';
+        const decide = f(w, 'can_decide') ?? canApprove;
+        const platesOut = uses.some((u) => u.quantity > Number(f(u, 'returned_qty') || 0));
         return (
           <div key={w.id} className={`${cardCls} p-4 space-y-3`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -98,9 +102,10 @@ export default function NestingWorkPage() {
                   {f(w, 'material_note') ? ` · material: ${f(w, 'material_note')}` : ''}
                 </div>
                 {w.remarks && <div className="text-[11px] text-slate-500">Note: {w.remarks}</div>}
+                {f(w, 'design_job_id') && <Link className="text-[11px] font-semibold text-crm-brand-700 underline" href={`/nesting/designs?design=${f(w, 'design_job_id')}`}>See design</Link>}
                 {f(w, 'decided_by') && (
                   <div className="text-[11px] text-slate-500">
-                    {w.status === 'rejected' ? 'Rejected' : 'Accepted'} by {f(w, 'decided_by')} on {when(f(w, 'decided_at'))}
+                    {w.status === 'rejected' ? 'Rejected' : 'Approved'} by {f(w, 'decided_by')} on {when(f(w, 'decided_at'))}
                     {f(w, 'reject_reason') ? ` — ${f(w, 'reject_reason')}` : ''}
                   </div>
                 )}
@@ -128,7 +133,7 @@ export default function NestingWorkPage() {
                           {u.offcuts?.length ? ` · left-over put back: ${u.offcuts.join(', ')}` : ''}
                         </div>
                       </div>
-                      <button className={btnGhost} onClick={() => setDialog({ kind: 'return', work: w, use: u })}><Undo2 className="w-3.5 h-3.5" /> {out > 0 ? 'Put back / left-over' : 'Add left-over'}</button>
+                      {w.status !== 'requested' && <button className={btnGhost} onClick={() => setDialog({ kind: 'return', work: w, use: u })}><Undo2 className="w-3.5 h-3.5" /> {out > 0 ? 'Put back / left-over' : 'Add left-over'}</button>}
                     </div>
                   );
                 })}
@@ -136,20 +141,26 @@ export default function NestingWorkPage() {
             )}
 
             <div className="flex flex-wrap gap-2">
-              {w.status === 'requested' && canApprove && (
+              {w.status === 'requested' && decide && (
                 <>
-                  <button className={btnPrimary} onClick={() => act(`works/${w.id}/accept/`, 'Work accepted')}><Check className="w-3.5 h-3.5" /> Accept</button>
+                  <button className={btnPrimary} onClick={() => act(`works/${w.id}/accept/`, 'Work accepted')}><Check className="w-3.5 h-3.5" /> Approve</button>
                   <button className={btnGhost} onClick={() => setDialog({ kind: 'reject', work: w })}><X className="w-3.5 h-3.5" /> Reject</button>
                 </>
               )}
-              {w.status === 'requested' && !canApprove && <span className="text-[11px] text-amber-700 font-semibold self-center">Cutting can start after Pankajbhai / Admin accepts.</span>}
-              {active && (
+              {w.status === 'requested' && !decide && <span className="text-[11px] text-amber-700 font-semibold self-center">Waiting for {f(w, 'approver_name') || 'Pankajbhai / Admin'} to approve. Cutting starts after that.</span>}
+              {setting && perms.edit !== false && (
                 <>
-                  <button className={btnGhost} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take sheet</button>
-                  <button className={btnPrimary} onClick={() => setDialog({ kind: 'done', work: w })}><Scissors className="w-3.5 h-3.5" /> Mark cutting done</button>
+                  <button className={btnGhost} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take plate</button>
+                  <button className={btnPrimary} disabled={!platesOut} title={platesOut ? '' : 'Take the plate first'} onClick={() => act(`works/${w.id}/submit/`, 'Sent for approval')}><Send className="w-3.5 h-3.5" /> Send for approval</button>
                 </>
               )}
-              {(w.status === 'requested' || (w.status === 'accepted' && !uses.length)) && (
+              {active && (
+                <>
+                  <button className={btnGhost} onClick={() => window.confirm('Changing the plate needs approval again. Continue?') && act(`works/${w.id}/change/`, 'Take the new plate and send for approval again')}><Package className="w-3.5 h-3.5" /> Change plate</button>
+                  <button className={btnPrimary} disabled={!platesOut} title={platesOut ? '' : 'Use “Change plate” to take the plate first'} onClick={() => setDialog({ kind: 'done', work: w })}><Scissors className="w-3.5 h-3.5" /> Mark cutting done</button>
+                </>
+              )}
+              {(setting || w.status === 'requested' || w.status === 'accepted') && !platesOut && (
                 <button className={btnGhost} onClick={() => window.confirm('Cancel this work?') && act(`works/${w.id}/cancel/`, 'Work cancelled')}>Cancel work</button>
               )}
             </div>
@@ -157,7 +168,7 @@ export default function NestingWorkPage() {
         );
       })}
 
-      {dialog?.kind === 'new' && <NewWork onClose={close} />}
+      {dialog?.kind === 'new' && <NewCuttingWork onClose={close} />}
       {dialog?.kind === 'take' && <TakeSheet work={dialog.work} sheets={sheets} onClose={close} />}
       {dialog?.kind === 'done' && <MarkDone work={dialog.work} onClose={close} />}
       {dialog?.kind === 'return' && <PutBack use={dialog.use} onClose={close} />}
@@ -166,49 +177,12 @@ export default function NestingWorkPage() {
   );
 }
 
-function NewWork({ onClose }: { onClose: () => void }) {
-  const { projectJobs, customers } = useERP();
-  const [v, setV] = useState({ projectType: 'internal', projectId: '', projectName: '', customerName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });
-  const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
-  const projects = (projectJobs || []).map((p: any) => ({
-    value: String(p.id),
-    label: [p.projectNumber || p.jobNumber || p.id, p.productName, p.customerName].filter(Boolean).join(' · '),
-  }));
-  return (
-    <FormModal title="New cutting work" onClose={onClose} onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 0 })}>
-      <Field label="Project type *">
-        <select className={inputCls} value={v.projectType} onChange={(e) => setV((p) => ({ ...p, projectType: e.target.value, projectId: '', projectName: '', customerName: '' }))}>
-          <option value="internal">Internal project</option>
-          <option value="external">External project (outside customer)</option>
-        </select>
-      </Field>
-      {v.projectType === 'internal' ? (
-        <div>
-          <span className={labelCls}>Project *</span>
-          <SearchableSelect placeholder="Type to search a project" value={v.projectId} options={projects}
-            onChange={(id) => setV((p) => ({ ...p, projectId: id, projectName: projects.find((o) => o.value === id)?.label || '' }))} />
-        </div>
-      ) : (
-        <Field label="Customer name *">
-          <input className={inputCls} list="nest-customers" value={v.customerName} onChange={(e) => set('customerName', e.target.value)} placeholder="Type the customer name" />
-          <datalist id="nest-customers">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
-        </Field>
-      )}
-      <Field label="What has to be cut (part / shape) *"><input className={inputCls} value={v.taskName} onChange={(e) => set('taskName', e.target.value)} placeholder="e.g. Flange ring" /></Field>
-      <Field label="Quantity *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
-      <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} placeholder="e.g. SS 304, 3 mm" /></Field>
-      <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
-      <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
-    </FormModal>
-  );
-}
-
 function TakeSheet({ work, sheets, onClose }: { work: any; sheets: any[]; onClose: () => void }) {
   const [sheetId, setSheetId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const options = sheets.filter((s) => s.quantity > 0).map((s) => ({ value: String(s.id), label: `${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store` }));
   return (
-    <FormModal title={`Take sheet — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/take/`, { sheetId, quantity })}>
+    <FormModal title={`Take plate — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/take/`, { sheetId, quantity })}>
       <div className="sm:col-span-2">
         <span className={labelCls}>Sheet from store *</span>
         <SearchableSelect placeholder="Type sheet no., material or thickness" value={sheetId} onChange={setSheetId} options={options} />

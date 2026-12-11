@@ -101,12 +101,12 @@ export default function NestingStorePage() {
 }
 
 function AddSheets({ onClose }: { onClose: () => void }) {
-  const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', remarks: '' });
+  const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', grnNo: '', remarks: '' });
   const input = (k: keyof typeof v, label: string, type = 'text') => (
     <Field label={label}><NumInput className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
   );
   return (
-    <FormModal title="Add sheets to the store" onClose={onClose} onSave={() => api.post(`${NEST}/sheets/`, v)}>
+    <FormModal title="Add sheets to the store" onClose={onClose} onSave={() => api.post(`${NEST}/sheets/`, { ...v, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
       {input('material', 'Material (MS, SS 304, Aluminium…) *')}
       {input('grade', 'Grade')}
       {input('thicknessMm', 'Thickness (mm) *', 'number')}
@@ -114,6 +114,7 @@ function AddSheets({ onClose }: { onClose: () => void }) {
       {input('lengthMm', 'Length (mm)', 'number')}
       {input('widthMm', 'Width (mm)', 'number')}
       {input('location', 'Location / rack')}
+      {input('grnNo', 'GRN number (if received by GRN)')}
       {input('remarks', 'Remarks')}
     </FormModal>
   );
