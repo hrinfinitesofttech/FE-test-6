@@ -85,13 +85,17 @@ export function ERPModal({
 
   if (!isOpen || !mounted) return null;
 
+  // Inside <main> the dialog opens as a full page (see PAGE MODE in globals.css).
+  const host = document.querySelector('main');
+
   const modalMarkup = (
     <div
       id={id ? `${id}-backdrop` : undefined}
       data-erp-modal="true"
       className="erp-modal-backdrop fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6 animate-in fade-in duration-150 overflow-y-auto"
       onClick={(e) => {
-        if (backdropDismiss && e.target === e.currentTarget) {
+        // a full page must not close (and lose the typed data) on a click beside the card
+        if (!host && backdropDismiss && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -174,7 +178,7 @@ export function ERPModal({
   );
 
   return typeof document !== 'undefined'
-    ? createPortal(modalMarkup, document.body)
+    ? createPortal(modalMarkup, host || document.body)
     : null;
 }
 

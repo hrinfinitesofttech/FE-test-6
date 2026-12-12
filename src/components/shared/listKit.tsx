@@ -39,7 +39,7 @@ export function Header({ title, hint, problem, action }: { title: string; hint: 
 }
 
 export const Field = ({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) => (
-  <label className={`block ${wide ? 'sm:col-span-2' : ''}`}><span className={labelCls}>{label}</span>{children}</label>
+  <label className={`block ${wide ? 'sm:col-span-2 lg:col-span-3' : ''}`}><span className={labelCls}>{label}</span>{children}</label>
 );
 
 /** A dialog with a Save button that posts, reports errors from the server and closes on success. */
@@ -64,7 +64,7 @@ export function FormModal({ title, onClose, onSave, children }: { title: string;
   return (
     <ERPModal isOpen onClose={onClose} title={title} size="3xl"
       footer={<div className="flex justify-end gap-2"><button className={btnGhost} onClick={onClose}>Cancel</button><button className={btnPrimary} disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{children}</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{children}</div>
     </ERPModal>
   );
 }

@@ -25,11 +25,11 @@ export function RatesModal({ rows, settings, onClose }: { rows: any[]; settings:
   return (
     <FormModal title="Daily salary rate" onClose={onClose}
       onSave={() => api.post(`${BASE}/rates/`, { rows: Object.entries(edit).map(([employeeId, v]) => ({ employeeId, ...v })) })}>
-      <p className="sm:col-span-2 text-[11px] text-slate-500">
+      <p className="sm:col-span-2 lg:col-span-3 text-[11px] text-slate-500">
         Rate = salary for one full day ({settings.shiftStart} to {settings.shiftEnd}). Fill own timing only for people whose time is different.
       </p>
-      <input aria-label="Search employee" className={`${inputCls} sm:col-span-2`} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="sm:col-span-2 overflow-x-auto">
+      <input aria-label="Search employee" className={`${inputCls} sm:col-span-2 lg:col-span-3`} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="sm:col-span-2 lg:col-span-3 overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr>{['Employee', 'Rate per day (₹)', 'Own IN time', 'Own OUT time'].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
@@ -70,7 +70,7 @@ export function AdvanceModal({ rows, month, settings, onClose }: { rows: any[]; 
       <Field label="Note" wide><input aria-label="Note" className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       <input aria-label="Search employee" className={inputCls} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
       <p className="text-xs font-bold self-center">{entered.length} employees · {rupees(entered.reduce((s, [, a]) => s + Number(a), 0))}</p>
-      <div className="sm:col-span-2 overflow-x-auto">
+      <div className="sm:col-span-2 lg:col-span-3 overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr>{['Employee', 'Kharchi already given', 'Amount now (₹)'].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
@@ -204,23 +204,23 @@ export function PayModal({ rows, month, monthOver, onClose }: { rows: any[]; mon
   return (
     <FormModal title={`Give salary — ${monthName(month)}`} onClose={onClose}
       onSave={() => api.post(`${BASE}/pay/`, { month, mode, early, ignoreMissing: ignore, employeeIds: rows.map((r) => r.employeeId) })}>
-      <p className="sm:col-span-2 text-sm font-black">{rows.length} employees · {rupees(rows.reduce((s, r) => s + Math.max(0, r.net), 0))}</p>
+      <p className="sm:col-span-2 lg:col-span-3 text-sm font-black">{rows.length} employees · {rupees(rows.reduce((s, r) => s + Math.max(0, r.net), 0))}</p>
       <Field label="Paid by">
         <select aria-label="Paid by" className={inputCls} value={mode} onChange={(e) => setMode(e.target.value)}>
           {['Cash', 'Bank transfer', 'UPI', 'Cheque'].map((m) => <option key={m}>{m}</option>)}
         </select>
       </Field>
       {!monthOver && (
-        <label className="sm:col-span-2 flex gap-2 text-xs p-2 rounded-lg bg-amber-50 border border-amber-200">
+        <label className="sm:col-span-2 lg:col-span-3 flex gap-2 text-xs p-2 rounded-lg bg-amber-50 border border-amber-200">
           <input type="checkbox" checked={early} onChange={(e) => setEarly(e.target.checked)} /> The month is not over yet. Days after today will not be paid. Pay anyway.
         </label>
       )}
       {missing.length > 0 && (
-        <label className="sm:col-span-2 flex gap-2 text-xs p-2 rounded-lg bg-amber-50 border border-amber-200">
+        <label className="sm:col-span-2 lg:col-span-3 flex gap-2 text-xs p-2 rounded-lg bg-amber-50 border border-amber-200">
           <input type="checkbox" checked={ignore} onChange={(e) => setIgnore(e.target.checked)} /> {missing.map((r) => `${r.name} (${r.missingDays.length})`).join(', ')} have missing punches; those days are paid ₹0. Pay anyway.
         </label>
       )}
-      <p className="sm:col-span-2 text-[11px] text-slate-500">After payment the month is locked for these employees.</p>
+      <p className="sm:col-span-2 lg:col-span-3 text-[11px] text-slate-500">After payment the month is locked for these employees.</p>
     </FormModal>
   );
 }
@@ -241,7 +241,7 @@ export function SettingsModal({ settings, onClose }: { settings: any; onClose: (
       {num('otBlockMinutes', 'Count overtime in blocks of (minutes)')}
       {num('kharchiDay', 'Kharchi date of the month')}
       {num('kharchiLimit', 'Kharchi limit per month (₹)')}
-      <p className="sm:col-span-2 text-[11px] text-slate-500">Changes recalculate every month that is not paid yet.</p>
+      <p className="sm:col-span-2 lg:col-span-3 text-[11px] text-slate-500">Changes recalculate every month that is not paid yet.</p>
     </FormModal>
   );
 }
