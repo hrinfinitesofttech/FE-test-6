@@ -19,7 +19,7 @@ import { Breadcrumbs } from './Breadcrumbs';
 import { Tooltips } from './Tooltips';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
-function isRouteAllowed(pathname: string, currentUser: any): boolean {
+export function isRouteAllowed(pathname: string, currentUser: any): boolean {
   if (pathname?.startsWith('/modules/')) {
     const mod = PAGE_REGISTRY.find((m) => m.id === pathname.split('/')[2]);
     return !mod || mod.pages.some((p) => isRouteAllowed(p.href, currentUser));

@@ -3,6 +3,7 @@ import './globals.css';
 import { ERPProvider } from '@/context/ERPContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { AppShell } from '@/components/layout/AppShell';
+import { AppBridge } from '@/components/layout/AppBridge';
 import { SelectSearch } from '@/components/ui/SelectSearch';
 import { GlassThemeProvider } from '@/components/theme/GlassTheme';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
@@ -44,6 +45,7 @@ export default function RootLayout({
             <ToastProvider>
               <AppShell>{children}</AppShell>
               <SelectSearch />
+              <AppBridge />
             </ToastProvider>
           </ERPProvider>
           </GlassThemeProvider>

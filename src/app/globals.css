@@ -1646,3 +1646,35 @@ main[data-no-delete] :is(button, a):is([title^="Delete" i], [aria-label^="Delete
   /* amounts are shown in full */
   main [data-stat] [data-stat-value][data-stat-value] { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
 }
+
+/* ==========================================================================
+   INSIDE THE MOBILE APP (html[data-app], set by AppBridge)
+   The app draws its own header, tabs and menu; tables are shown as cards.
+   ========================================================================== */
+html[data-app] aside.erp-sidebar, html[data-app] header.erp-appbar, html[data-app] .erp-crumbrow { display: none !important; }
+html[data-app] body div.h-screen { padding: 0 !important; gap: 0 !important; }
+html[data-app] main.glass-content { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; padding: 10px !important; }
+html[data-app] body { background: #f4f6fb !important; }
+
+@media screen and (max-width: 639px) {
+  html[data-app] main :is(.erp-grid-scroll, .overflow-x-auto):has(table[data-cards]) { overflow: visible !important; max-height: none !important; border: 0 !important; background: transparent !important; }
+  html[data-app] main table[data-cards],
+  html[data-app] main table[data-cards] :is(tbody, tfoot) { display: block !important; width: 100% !important; min-width: 0 !important; border: 0 !important; background: transparent !important; }
+  html[data-app] main table[data-cards] :is(thead, colgroup) { display: none !important; }
+  html[data-app] main table[data-cards] tr { display: flex !important; flex-direction: column; margin: 0 0 10px; padding: 6px 12px; background: #fff !important; border: 1px solid #e3e8f1 !important; border-radius: 16px; box-shadow: 0 2px 8px rgba(23, 64, 122, 0.06); }
+  html[data-app] main table[data-cards] tr > :is(td, th) { display: flex !important; position: static !important; box-shadow: none !important; justify-content: space-between; align-items: center; gap: 12px; width: 100% !important; min-width: 0 !important; max-width: none !important; height: auto !important; padding: 6px 0 !important; border: 0 !important; background: transparent !important; text-align: right !important; white-space: normal !important; overflow-wrap: anywhere; }
+  html[data-app] main table[data-cards] tr > :is(td, th) + :is(td, th) { border-top: 1px dashed #e8ecf4 !important; }
+  html[data-app] main table[data-cards] tr > [data-label]:not([data-label=""])::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #7a879c; }
+  html[data-app] main table[data-cards] tr > [data-card-title] { order: -1; display: block !important; text-align: left !important; font-size: 14px !important; font-weight: 700 !important; border-top: 0 !important; }
+  html[data-app] main table[data-cards] tr > [data-card-title][data-label]::before { content: none; }
+  html[data-app] main table[data-cards] tr > [data-actions] { order: 99; justify-content: flex-end; }
+  html[data-app] main table[data-cards] tr > [data-actions][data-actions]::before { content: none; }
+  html[data-app] main table[data-cards] tr > :empty { display: none !important; }
+  html[data-app] main table[data-cards] tr > [colspan] { justify-content: center; text-align: center !important; }
+  /* the pinned-column tint of the wide table does not belong on a card */
+  html[data-app] main.glass-content table[data-cards][data-cards] tr > :is(td, th):is(td, th):is(td, th) { background: transparent !important; }
+  /* text cut with "..." in a table is shown in full on a card */
+  html[data-app] main table[data-cards] :is(.truncate, [data-clip]) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
+  /* form fields inside a card use the room that is left */
+  html[data-app] main table[data-cards] td > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { flex: 1; min-width: 0; width: auto !important; }
+}
