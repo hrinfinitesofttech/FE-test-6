@@ -1,6 +1,5 @@
 'use client';
 
-import { ApprovalsBox } from './ApprovalsBox';
 import { QuickActions } from './QuickActions';
 import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -78,7 +77,6 @@ export function EmployeeHome() {
         </Link>
       </div>
 
-      <ApprovalsBox />
 
       <div className="flex gap-1 bg-slate-200/60 p-1 rounded-xl w-fit max-w-full overflow-x-auto" role="tablist" aria-label="Dashboard view">
         {tabs.map(({ key, label, Icon }) => (

@@ -2,7 +2,6 @@
 
 import { isAdminUser } from '@/lib/isAdmin';
 import { EmployeeHome } from '../components/dashboard/EmployeeHome';
-import { ApprovalsBox } from '../components/dashboard/ApprovalsBox';
 import { QuickActions } from '../components/dashboard/QuickActions';
 import { userModuleIds } from '../lib/departmentModules';
 import { ExecutiveCharts } from '../components/dashboard/ExecutiveCharts';
@@ -568,7 +567,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-2.5 pb-4 max-w-[1600px] mx-auto">
-      <ApprovalsBox />
       {/* ===== TOOLBAR: view switch + main action (no greeting banner) ===== */}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <h1 className="sr-only">Dashboard</h1>

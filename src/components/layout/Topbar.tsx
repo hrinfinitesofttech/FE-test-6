@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { formatDateTime } from '../../lib/utils';
 import { AppearanceMenu } from './AppearanceMenu';
+import { ApprovalsMenu } from './ApprovalsMenu';
 import { AccountMenu } from './AccountMenu';
 import { GlobalSearch } from '../search/GlobalSearchModal';
 import {
@@ -138,6 +139,7 @@ export function Topbar() {
       {/* Right Controls: + New Lead + Notifications + User Avatar */}
       <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
 
+        <ApprovalsMenu />
         <AppearanceMenu />
 
         {/* Notifications Popover */}
