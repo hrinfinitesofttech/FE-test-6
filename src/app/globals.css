@@ -1672,7 +1672,7 @@ html[data-app] body { background: #f4f6fb !important; }
   html[data-app] main table[data-cards] tr > :empty { display: none !important; }
   html[data-app] main table[data-cards] tr > [colspan] { justify-content: center; text-align: center !important; }
   /* the pinned-column tint of the wide table does not belong on a card */
-  html[data-app] main.glass-content table[data-cards][data-cards] tr > :is(td, th):is(td, th):is(td, th) { background: transparent !important; }
+  html[data-app] main.glass-content table[data-cards][data-cards][data-cards][data-cards] tr > :is(td, th):not([data-x]):not([data-y]) { background: transparent !important; }
   /* text cut with "..." in a table is shown in full on a card */
   html[data-app] main table[data-cards] :is(.truncate, [data-clip]) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
   /* form fields inside a card use the room that is left */
