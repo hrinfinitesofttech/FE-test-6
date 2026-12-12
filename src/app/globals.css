@@ -1632,3 +1632,17 @@ main[data-no-delete] :is(button, a):is([title^="Delete" i], [aria-label^="Delete
   /* the module name gives its room to the tools: Home › Projects */
   .erp-listbar nav[aria-label="Breadcrumb"]:has(> :nth-child(4)) > :is(:nth-child(2), :nth-child(3)) { display: none; }
 }
+
+/* ==========================================================================
+   PHONES (also the UMA ERP Android app, which shows these pages)
+   ========================================================================== */
+@media screen and (max-width: 639px) {
+  :root { --fs-card: 16px; }
+  /* only the first column stays pinned: a pinned Actions column left no room for the data */
+  .glass-content :is(.erp-grid-scroll, .overflow-x-auto) table tr > :is(th, td):last-child:not([colspan]):not(:first-child) { position: static; box-shadow: none; }
+  .glass-content table.erp-grid thead tr > th:last-child:not(:first-child) { position: sticky; top: 0; right: auto; }
+  /* rows of buttons and tabs wrap, so nothing hides off the side of the screen */
+  main [data-chiprow][data-chiprow][data-chiprow] { flex-wrap: wrap !important; overflow: visible; }
+  /* amounts are shown in full */
+  main [data-stat] [data-stat-value][data-stat-value] { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+}
