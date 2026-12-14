@@ -7,6 +7,7 @@ import { ListTools, Problem } from '../../../components/shared/nestingList';
 import { errText, ProgressBar } from '../../../components/shared/ui';
 import { f, nestGet, WORK_STATUS, when } from '../../../components/shared/nesting';
 import { PART_STATUS, PartStatus } from '../../../components/shared/partStatus';
+import { usePoll } from '../../../lib/usePoll';
 
 type Row = {
   key: string; project: string; product: string; partNo: string; partName: string; material: string;
@@ -50,7 +51,7 @@ export default function ProductionCuttingPage() {
       setProblem(errText(e, 'Could not load the cutting status'));
     }
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  usePoll(load, 30000);
 
   const all = rows || [];
   const projects = Array.from(new Set(all.map((r) => r.project).filter(Boolean))).sort();

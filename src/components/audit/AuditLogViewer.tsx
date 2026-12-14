@@ -6,7 +6,8 @@ import { Shield, Clock, ArrowRight, User } from 'lucide-react';
 import { formatDateTime } from '../../lib/utils';
 
 export function AuditLogViewer() {
-  const { auditLogs } = useERP();
+  const { auditLogs, loadAuditLogs } = useERP();
+  React.useEffect(() => { loadAuditLogs(); }, [loadAuditLogs]);
 
   const getActionBadge = (action: string) => {
     switch (action) {

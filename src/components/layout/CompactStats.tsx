@@ -195,23 +195,27 @@ function iconActions(root: Element) {
 const NO_CLIP = '[data-actions], button, a[data-act], input, select, textarea, .erp-status, .erp-status *';
 
 function clipText(root: Element) {
+  // Reads and writes are done in separate passes: a size read right after a write makes the browser lay the
+  // whole page out again, and doing that once per table cell froze big lists for seconds.
   const marked: HTMLElement[] = [];
+  const own: HTMLElement[] = [];                                   // text the page already cuts itself
+  const newTags: [HTMLElement, string][] = [];
   root.querySelectorAll<HTMLElement>('table tbody td:not([colspan]):not([data-actions])').forEach((td) => {
     const holders = td.childElementCount === 0 ? [td] : Array.from(td.querySelectorAll<HTMLElement>('*')).filter((e) => e.childElementCount === 0 && !(e instanceof SVGElement));
     holders.forEach((el) => {
       if (el.closest(NO_CLIP) || (el.textContent || '').trim().length < 12) return;
-      if (/(^|\s)(truncate|line-clamp-\d)/.test(cls(el))) {          // the page already cuts this text to its own width
-        if (el.scrollWidth > el.clientWidth + 1 && !el.title) el.title = (el.textContent || '').trim();
-        return;
-      }
+      if (/(^|\s)(truncate|line-clamp-\d)/.test(cls(el))) { if (!el.title) own.push(el); return; }
       // remember how the element was laid out: a second line (block) must stay on its own line
-      if (!el.hasAttribute('data-clip')) el.setAttribute('data-clip', el === td ? 'cell' : getComputedStyle(el).display === 'inline' ? 'inline' : 'block');
+      if (!el.hasAttribute('data-clip')) newTags.push([el, el === td ? 'cell' : getComputedStyle(el).display === 'inline' ? 'inline' : 'block']);
       marked.push(el);
     });
   });
-  // measure after tagging, then add / remove the tooltip
-  marked.forEach((el) => {
-    const cut = el.scrollWidth > el.clientWidth + 1;
+  newTags.forEach(([el, how]) => el.setAttribute('data-clip', how));
+  const ownCut = own.filter((el) => el.scrollWidth > el.clientWidth + 1);
+  const cuts = marked.map((el) => el.scrollWidth > el.clientWidth + 1);
+  ownCut.forEach((el) => { el.title = (el.textContent || '').trim(); });
+  marked.forEach((el, i) => {
+    const cut = cuts[i];
     if (cut && (!el.title || el.hasAttribute('data-clip-title'))) {
       el.title = (el.textContent || '').trim();
       el.setAttribute('data-clip-title', '');
@@ -223,13 +227,17 @@ function clipText(root: Element) {
 }
 
 export function CompactStats({ target }: { target: string }) {
+  // Set up once: the observer follows every change of the page. (Without a dependency list this ran again,
+  // with a full scan of the page, each time anything in the app changed.)
   useEffect(() => {
     const root = document.querySelector(target);
     if (!root) return;
+    let timer = 0;
     let frame = 0;
-    const run = () => {
-      cancelAnimationFrame(frame);
+    const work = () => {
+      timer = 0;
       frame = requestAnimationFrame(() => {
+        frame = 0;
         scan(root);
         tidyFilters(root);
         trimIntros(root);
@@ -237,13 +245,19 @@ export function CompactStats({ target }: { target: string }) {
         clipText(root);
       });
     };
-    run();
+    // a burst of changes (a list being filled, typing in a search box) is handled once, when it settles
+    const run = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(work, 150);
+    };
+    work();
     const mo = new MutationObserver(run);
     mo.observe(root, { childList: true, subtree: true });
     return () => {
-      cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
+      if (frame) cancelAnimationFrame(frame);
       mo.disconnect();
     };
-  });
+  }, [target]);
   return null;
 }

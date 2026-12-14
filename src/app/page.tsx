@@ -80,6 +80,18 @@ import { cn } from '../lib/utils';
 import { CustomSelect } from '../components/ui/CustomSelect';
 import { KpiCard, Panel, StatusPill, EmptyState } from '../components/ui/Kpi';
 
+/** The ticking clock lives in its own small component: it used to re-render the whole dashboard every second. */
+function LiveClock() {
+  const [time, setTime] = useState('');
+  useEffect(() => {
+    const update = () => setTime(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{time || '09:00:00 AM'}</>;
+}
+
 export default function DashboardPage() {
   const [mounted, setMounted] = useState(false);
   const {
@@ -127,8 +139,6 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [timeRange, setTimeRange] = useState<'today' | 'week' | 'month' | 'fy'>('month');
 
-  // Live Digital Clock
-  const [currentTime, setCurrentTime] = useState<string>('');
   useEffect(() => {
     setMounted(true);
     if (!companyAdmin && (!hasOperationsAccess || currentUser?.roleType === 'employee')) {
@@ -136,22 +146,6 @@ export default function DashboardPage() {
     }
   }, [currentUser, hasOperationsAccess, companyAdmin]);
 
-  useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString('en-IN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true,
-        })
-      );
-    };
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Today's Date String
   const todayDateStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -898,7 +892,7 @@ export default function DashboardPage() {
                   {todayFormatted}
                 </div>
                 <div className="text-2xl sm:text-3xl font-black text-[color:var(--crm-text-primary)] font-mono tracking-tight mt-0.5">
-                  {currentTime || '09:00:00 AM'}
+                  <LiveClock />
                 </div>
                 <div className="text-[10px] font-semibold text-emerald-700 flex items-center justify-end gap-1.5 mt-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />

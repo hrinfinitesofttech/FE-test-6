@@ -8,6 +8,7 @@ import { Problem } from '../../../components/shared/nestingList';
 import { errText, ProgressBar } from '../../../components/shared/ui';
 import { f, nestGet } from '../../../components/shared/nesting';
 import { groupByProject } from '../../../components/shared/partStatus';
+import { usePoll } from '../../../lib/usePoll';
 
 /** Nesting status board: of all designs uploaded by Design, how many Nesting has cut (overall and per project). */
 export default function NestingDashboardPage() {
@@ -26,7 +27,7 @@ export default function NestingDashboardPage() {
       setProblem(errText(e, 'Could not load the nesting status'));
     }
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  usePoll(load, 30000);
 
   const d = useMemo(() => {
     const all = parts || [];

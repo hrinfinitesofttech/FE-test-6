@@ -57,6 +57,7 @@ function rowsFromPaste(text: string): Row[] {
 }
 
 type View = 'all' | 'pending' | 'uploaded';
+const hasDrawing = (p: any) => !!f(p, 'file_url');
 
 /**
  * All parts of one design job (one project / machine can have hundreds): list the parts first, then upload the
@@ -90,8 +91,7 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
   }, [job.id]);
   useEffect(() => { load(); }, [load]);
 
-  const all = parts || [];
-  const hasDrawing = (p: any) => !!f(p, 'file_url');
+  const all = useMemo(() => parts || [], [parts]);
   const uploaded = all.filter(hasDrawing).length;
   const pending = all.length - uploaded;
   const percent = all.length ? Math.round((uploaded / all.length) * 100) : 0;
@@ -99,7 +99,7 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
     const q = query.trim().toLowerCase();
     return all.filter((p) => (view === 'all' || (view === 'pending') === !hasDrawing(p))
       && (!q || [f(p, 'part_no'), f(p, 'part_name'), p.material, f(p, 'file_name')].some((x) => String(x || '').toLowerCase().includes(q))));
-  }, [parts, view, query]);
+  }, [all, view, query]);
 
   // ───── new parts ─────
   const addRows = (list: Row[]) => setRows((old) => [...old.filter((r) => !isBlank(r)), ...list]);

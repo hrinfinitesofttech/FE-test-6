@@ -6,6 +6,7 @@ import { api, request } from '../../lib/apiClient';
 import { toast } from '../../context/ToastContext';
 import { btnGhost, btnPrimary, errText, inputCls } from '../shared/ui';
 import { f } from '../shared/nesting';
+import { usePoll } from '../../lib/usePoll';
 
 const CHANGED = 'uma-approvals-changed';
 
@@ -24,11 +25,10 @@ export function useApprovals() {
     }
   }, []);
 
+  usePoll(load, 30000);   // not while the tab is hidden
   useEffect(() => {
-    load();
-    const t = setInterval(load, 30000);
     window.addEventListener(CHANGED, load); // a decision made in the other box refreshes this one
-    return () => { clearInterval(t); window.removeEventListener(CHANGED, load); };
+    return () => window.removeEventListener(CHANGED, load);
   }, [load]);
 
   return { items, isApprover, load };

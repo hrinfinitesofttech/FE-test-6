@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../../lib/apiClient';
 import { card, inputCls, btn, btnPrimary, thCls, Loading, ErrorBanner, localISO, downloadCsv, errText } from '../_parts/shared';
@@ -37,7 +38,7 @@ export default function EmployeeCountReportPage() {
     <div className="space-y-4 p-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-xl font-black text-slate-900">📊 Full Employee Count Report</h1>
-        <a href="/hr/attendance" className={btn}>⬅ Back to Attendance</a>
+        <Link href="/hr/attendance" className={btn}>⬅ Back to Attendance</Link>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">

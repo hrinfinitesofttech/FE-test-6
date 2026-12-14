@@ -14,6 +14,7 @@ import { ERPModal } from '../../components/ui/ERPModal';
 import { btnGhost, btnPrimary, errText, inputCls, labelCls, ProgressBar } from '../../components/shared/ui';
 import { f, NEST, nestGet, nestPost, sheetSize, WORK_STATUS, when } from '../../components/shared/nesting';
 import { NumInput } from '@/components/ui/NumInput';
+import { usePoll } from '../../lib/usePoll';
 
 const OPEN = ['planning', 'rejected', 'requested', 'accepted', 'cutting'];
 const TABS: [string, string][] = [['open', 'Open'], ['planning', 'Nesting'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
@@ -40,7 +41,7 @@ export default function NestingWorkPage() {
       setProblem(errText(e, 'Could not load the cutting works'));
     }
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  usePoll(load, 30000);
 
   const inTab = (w: any, key: string) => (key === 'all' ? true : key === 'open' ? OPEN.includes(w.status) : w.status === key);
   const shown = (works || []).filter((w) => inTab(w, tab));

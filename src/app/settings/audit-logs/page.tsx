@@ -9,7 +9,8 @@ import { Clock } from 'lucide-react';
 import { VersionDiffViewer } from '../../../components/audit/VersionDiffViewer';
 
 export default function AuditLogsPage() {
-  const { auditLogs } = useERP();
+  const { auditLogs, loadAuditLogs } = useERP();
+  React.useEffect(() => { loadAuditLogs(); }, [loadAuditLogs]);
   const [selectedAction, setSelectedAction] = useState<string>('all');
 
   const filteredLogs = auditLogs.filter((log) => {

@@ -129,8 +129,11 @@ function compare(a: any, b: any): number {
   return 0;
 }
 
+const EMPTY: any[] = [];
+
 export function sortByLatestDesc<T extends Record<string, any>>(list: T[]): T[] {
-  if (!Array.isArray(list) || list.length <= 1) return list ? [...list] : [];
+  if (!Array.isArray(list)) return EMPTY as T[];
+  if (list.length <= 1) return list;   // nothing to sort: the same array, so screens see no change
   const hit = sortedCache.get(list);
   if (hit && hit.length === list.length) return hit.sorted as T[];
   const sorted = [...list].sort(compare);

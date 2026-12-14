@@ -20,7 +20,7 @@ export function useHideDenied(perms: Record<ActionId, boolean>) {
 
   useEffect(() => {
     const denied = (el: HTMLElement) => {
-      const text = (el.innerText || el.textContent || '').trim();
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();   // textContent: innerText makes the browser lay the page out
       const name = text || el.getAttribute('title') || el.getAttribute('aria-label') || '';
       // a filter chip such as "CREATE" is not an action
       if (noCreate && CREATE_TEXT.test(name) && !/^[A-Z]+$/.test(name)) return true;
@@ -33,19 +33,20 @@ export function useHideDenied(perms: Record<ActionId, boolean>) {
       if (text || !el.closest('tbody') || el.closest('form')) return false;
       return (noEdit && !!el.querySelector(EDIT_ICON)) || (noDelete && !!el.querySelector(DELETE_ICON));
     };
-    let frame = 0;
+    let timer = 0;
     const apply = () => {
-      frame = 0;
+      timer = 0;
       // <main> can appear after this effect first runs (login still loading), so look it up each time
       document.querySelectorAll<HTMLElement>('main button, main a').forEach((el) => {
-        if (denied(el)) el.setAttribute('data-pa-hide', '');
-        else el.removeAttribute('data-pa-hide');
+        const hide = denied(el);
+        if (hide !== el.hasAttribute('data-pa-hide')) el.toggleAttribute('data-pa-hide', hide);
       });
     };
     apply();
     if (!noCreate && !noEdit && !noDelete) return;
-    const observer = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(apply); });
+    // changes come in bursts (a list being filled, a clock ticking): check once they settle, not on every one
+    const observer = new MutationObserver(() => { if (!timer) timer = window.setTimeout(apply, 120); });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+    return () => { observer.disconnect(); if (timer) window.clearTimeout(timer); };
   }, [pathname, noCreate, noEdit, noDelete]);
 }

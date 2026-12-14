@@ -721,6 +721,19 @@ interface CacheEntry<T> {
 const memoryCache = new Map<string, CacheEntry<any>>();
 const inflightRequests = new Map<string, Promise<any>>();
 
+// Every different URL (search text, filter, record id) used to stay in memory for as long as the tab was open,
+// so a long working day kept growing the tab. Keep the most recently used answers only.
+const MEMORY_CACHE_MAX = 150;
+function remember(cacheKey: string, entry: CacheEntry<any>) {
+  memoryCache.delete(cacheKey);            // re-insert: a Map keeps insertion order, so the oldest is first
+  memoryCache.set(cacheKey, entry);
+  while (memoryCache.size > MEMORY_CACHE_MAX) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    memoryCache.delete(oldest);
+  }
+}
+
 // Cache TTL: 30 seconds fresh, 5 minutes stale-while-revalidate
 const FRESH_TTL_MS = 30 * 1000;
 const STALE_TTL_MS = 5 * 60 * 1000;
@@ -965,7 +978,7 @@ export async function request<T>(
     if (!memCached) {
       const stored = await idbGet<T>(cacheKey);
       if (stored && !memoryCache.has(cacheKey)) {
-        memoryCache.set(cacheKey, { data: stored.data, timestamp: 0 });   // stale: the next normal read goes to the server
+        remember(cacheKey, { data: stored.data, timestamp: 0 });   // stale: the next normal read goes to the server
         revalidate(endpoint, url, options, cacheKey);
         return stored.data;
       }
@@ -1066,7 +1079,7 @@ async function fetchNetworkRequest<T>(
       const resultData: any = (json && typeof json === 'object' && Array.isArray(json.results)) ? json.results : json;
       if (cacheKey && typeof window !== 'undefined') {
         const entry: CacheEntry<T> = { data: resultData as T, timestamp: Date.now() };
-        memoryCache.set(cacheKey, entry);
+        remember(cacheKey, entry);
         persistCache(cacheKey, entry);
       }
       return resultData as T;
@@ -1196,7 +1209,7 @@ async function fetchNetworkRequest<T>(
   // Store in cache for GET requests
   if (cacheKey && typeof window !== 'undefined') {
     const entry: CacheEntry<T> = { data: resultData as T, timestamp: Date.now() };
-    memoryCache.set(cacheKey, entry);
+    remember(cacheKey, entry);
     try {
       persistCache(cacheKey, entry);
     } catch (_) {}
@@ -2467,7 +2480,7 @@ export const api = {
 
   // Audit Logs & Central Notifications
   auditLogs: {
-    list: () => request<any[]>('/audit-logs/'),
+    list: (limit?: number) => request<any[]>(limit ? `/audit-logs/?limit=${limit}` : '/audit-logs/'),
     create: (data: any) => request<any>('/audit-logs/', { method: 'POST', body: JSON.stringify(data) }),
   },
   notifications: {

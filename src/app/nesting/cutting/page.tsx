@@ -15,6 +15,7 @@ import { NumInput } from '@/components/ui/NumInput';
 import { btnGhost, btnPrimary, errText, inputCls, labelCls, ProgressBar } from '../../../components/shared/ui';
 import { f, NEST, nestGet, nestPost, sheetSize } from '../../../components/shared/nesting';
 import { groupByProject, partStatus } from '../../../components/shared/partStatus';
+import { usePoll } from '../../../lib/usePoll';
 
 const viewable = (name: string, url = '') => /\.(dxf|png|jpe?g|webp)$/i.test(name) || url.startsWith('data:image');
 const VIEWS: [string, string][] = [['open', 'Work to do'], ['done', 'Fully cut'], ['all', 'All projects']];
@@ -52,10 +53,8 @@ export default function CuttingWorkPage() {
   useEffect(() => {
     const design = new URLSearchParams(window.location.search).get('design');
     if (design) setOpenId(design);
-    load();
-    const t = setInterval(load, 30000); // new designs and approvals keep coming
-    return () => clearInterval(t);
-  }, [load]);
+  }, []);
+  usePoll(load, 30000); // new designs and approvals keep coming (not while the tab is hidden)
 
   // projects: the ones with part drawings, plus older jobs whose drawing was uploaded on the whole job
   const projects = useMemo(() => {

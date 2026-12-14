@@ -5,7 +5,8 @@ import { useERP } from '../../../context/ERPContext';
 import { Activity as ActivityIcon, Filter, Search, User, Clock, Shield } from 'lucide-react';
 
 export default function ActivityLogPage() {
-  const { auditLogs } = useERP();
+  const { auditLogs, loadAuditLogs } = useERP();
+  React.useEffect(() => { loadAuditLogs(); }, [loadAuditLogs]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedModule, setSelectedModule] = useState('all');
 

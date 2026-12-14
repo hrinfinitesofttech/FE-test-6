@@ -9,6 +9,11 @@ import { ERPListPageLayout, ERPColumn } from '@/components/ui/ERPListPageLayout'
 import { CustomerPO } from '@/types/crm';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { toast } from '@/context/ToastContext';
+import { uploadDesignFile } from '@/lib/designFiles';
+import { API_BASE_URL } from '@/lib/apiClient';
+
+/** Files moved to the server's file store are saved as "/api/..." paths: open them on the API server. */
+const fileLink = (u?: string) => (u && u.startsWith('/api/') ? API_BASE_URL.replace(/\/api\/?$/, '') + u : u || '');
 import {
   Briefcase,
   Layers,
@@ -139,21 +144,22 @@ export default function CustomerPOPage() {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      const isImg = file.type.startsWith('image/');
-      reader.onload = () => {
-        const url = reader.result as string;
-        const newAttachment = {
+    // Each file goes to the server's file store and only its link is kept on the PO. (Keeping the file inside the
+    // PO as data: text made every customer PO list megabytes big, in every browser's memory and local storage.)
+    const key = `PO-${uploadPO?.id || 'new'}`;
+    Array.from(files).forEach(async (file) => {
+      try {
+        const url = await uploadDesignFile(file, file.name, key);
+        setUploadedFiles((prev) => [...prev, {
           name: file.name,
           url,
           size: `${(file.size / 1024).toFixed(1)} KB`,
-          type: isImg ? 'image' : 'pdf',
+          type: file.type.startsWith('image/') ? 'image' : 'pdf',
           uploadedAt: new Date().toLocaleDateString(),
-        };
-        setUploadedFiles((prev) => [...prev, newAttachment]);
-      };
-      reader.readAsDataURL(file);
+        }]);
+      } catch (err: any) {
+        toast.error(`${file.name}: ${err?.data?.error || err?.message || 'could not be uploaded'}`);
+      }
     });
     // reset input
     e.target.value = '';
@@ -565,7 +571,7 @@ export default function CustomerPOPage() {
                       >
                         <div className="flex items-center gap-2 overflow-hidden">
                           {att.type === 'image' || att.url?.startsWith('data:image/') ? (
-                            <img src={att.url} alt={att.name} className="w-8 h-8 rounded-lg object-cover border border-stone-200" />
+                            <img src={fileLink(att.url)} alt={att.name} className="w-8 h-8 rounded-lg object-cover border border-stone-200" />
                           ) : (
                             <div className="w-8 h-8 rounded-lg bg-crm-brand-50 text-crm-brand-700 flex items-center justify-center shrink-0">
                               <FileText className="w-4 h-4" />
@@ -579,7 +585,7 @@ export default function CustomerPOPage() {
                           </div>
                         </div>
                         <a
-                          href={att.url}
+                          href={fileLink(att.url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           download={att.name}
@@ -881,7 +887,7 @@ export default function CustomerPOPage() {
                       >
                         <div className="flex items-center gap-2.5 overflow-hidden">
                           {f.type === 'image' || f.url?.startsWith('data:image/') ? (
-                            <img src={f.url} alt={f.name} className="w-8 h-8 rounded-lg object-cover border border-stone-200 shrink-0" />
+                            <img src={fileLink(f.url)} alt={f.name} className="w-8 h-8 rounded-lg object-cover border border-stone-200 shrink-0" />
                           ) : (
                             <div className="w-8 h-8 rounded-lg bg-crm-brand-50 text-crm-brand-700 flex items-center justify-center shrink-0">
                               <FileText className="w-4 h-4" />
@@ -897,7 +903,7 @@ export default function CustomerPOPage() {
 
                         <div className="flex items-center gap-1 shrink-0">
                           <a
-                            href={f.url}
+                            href={fileLink(f.url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 text-stone-500 hover:text-stone-800 hover:bg-stone-100 rounded-lg transition"

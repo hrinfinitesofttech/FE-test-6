@@ -1157,6 +1157,8 @@ interface ERPContextType {
 
   // Logs & Notifications
   auditLogs: AuditLogEntry[];
+  /** The audit pages ask for the longer log when they open (sign-in brings the latest entries only). */
+  loadAuditLogs: (limit?: number) => Promise<void>;
   logAction: (action: AuditLogEntry['action'], module: string, page: string, recordId: string, notes?: string, oldValue?: string, newValue?: string) => void;
   notifications: NotificationItem[];
   markNotificationRead: (id: string) => void;
@@ -1216,6 +1218,20 @@ if (typeof window !== 'undefined') {
 
 const ERPContext = createContext<ERPContextType | undefined>(undefined);
 
+
+/**
+ * The provider renders on every state change (notifications, polling, loaders). Lists given to the pages are
+ * worked out again only when their source state changed, so the pages get the same arrays back, nothing is
+ * re-sorted for nothing, and effects that depend on a list do not run again.
+ */
+const derivedCache = new Map<string, { deps: unknown[]; value: unknown }>();
+function derived<T>(key: string, deps: unknown[], make: () => T): T {
+  const hit = derivedCache.get(key);
+  if (hit && hit.deps.length === deps.length && hit.deps.every((d, i) => d === deps[i])) return hit.value as T;
+  const value = make();
+  derivedCache.set(key, { deps, value });
+  return value;
+}
 
 export function ERPProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -2409,7 +2425,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined' || !localStorage.getItem('access_token')) return;
     syncPlanningRecords();
-    const t = setInterval(syncPlanningRecords, 60000);   // pick up other users' progress
+    const t = setInterval(() => { if (!document.hidden) syncPlanningRecords(); }, 60000);   // pick up other users' progress
     return () => clearInterval(t);
   }, [syncPlanningRecords, currentUser?.id]);
   useEffect(() => {
@@ -3387,15 +3403,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           }
         } catch (_) {}
 
-        // Live Audit Logs sync from database
+        // Latest audit entries only: the whole log (thousands of rows) held up the server at every sign-in.
+        // The audit pages load the longer log themselves (loadAuditLogs). It is not kept in localStorage.
         try {
-          const rawAuditLogs: any = await api.auditLogs.list();
-          if (Array.isArray(rawAuditLogs) && rawAuditLogs.length > 0) {
-            setAuditLogs(rawAuditLogs);
-            if (typeof window !== 'undefined') {
-              try { localStorage.setItem('UMA_ERP_auditLogs', JSON.stringify(rawAuditLogs)); } catch (_) {}
-            }
-          }
+          if (typeof window !== 'undefined') localStorage.removeItem('UMA_ERP_auditLogs');
+          const rawAuditLogs: any = await api.auditLogs.list(200);
+          if (Array.isArray(rawAuditLogs) && rawAuditLogs.length > 0) setAuditLogs(rawAuditLogs);
         } catch (_) {}
       })();
 
@@ -5339,10 +5352,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     setRouteModuleLoading(true);
-    // Safety net: never keep the loader forever if a request hangs
+    // Safety net: never keep the page hidden long if the server is slow (it answers one request at a time):
+    // the page shows what it has and fills in when the data arrives
     const safety = setTimeout(() => {
       if (!cancelled) setRouteModuleLoading(false);
-    }, 15000);
+    }, 8000);
     const busy = Promise.allSettled(blocking.map((k) => perKey[keys.indexOf(k)])).then(() => undefined);
     routeBusyRef.current = busy;
     busy.finally(() => {
@@ -5604,13 +5618,20 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       notes,
       ipAddress: '192.168.1.100 (Makarpura Plant Terminal)',
     };
-    setAuditLogs((prev) => [newEntry, ...prev]);
+    setAuditLogs((prev) => [newEntry, ...prev].slice(0, 500));   // the full log is on the server; the tab keeps the latest only
 
     // Asynchronously sync to PythonAnywhere DRF backend
     api.auditLogs.create(newEntry).catch((err) => {
       console.warn('Could not sync audit log to backend:', err);
     });
   };
+
+  const loadAuditLogs = useCallback(async (limit = 2000) => {
+    try {
+      const rows: any = await api.auditLogs.list(limit);
+      if (Array.isArray(rows)) setAuditLogs(rows);
+    } catch (_) {}
+  }, []);
 
   // Notification Publisher
   const sendNotification = (notif: Omit<NotificationItem, 'id' | 'timestamp' | 'isRead'>) => {
@@ -5622,7 +5643,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     };
     knownNotificationIdsRef.current.add(newNotif.id);
     setNotifications((prev) => {
-      const updated = [newNotif, ...prev];
+      const updated = [newNotif, ...prev].slice(0, 300);
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_notifications', JSON.stringify(updated)); } catch (_) {}
       }
@@ -15520,12 +15541,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       value={{
         currentUser,
         setCurrentUser,
-        availableEmployees: deduplicateEmployees(employees || []),
-        assignableStaff: deduplicateEmployees([
+        availableEmployees: derived('availableEmployees', [employees], () => deduplicateEmployees(employees || [])),
+        assignableStaff: derived('assignableStaff', [employees, staffDirectory], () => deduplicateEmployees([
           // hasAccess (some ERP access is set for them) comes from the directory, which everyone can read
           ...(employees || []).map((e) => ({ ...e, hasAccess: (staffDirectory.find((d) => d.id === e.id) as any)?.hasAccess })),
           ...staffDirectory.filter((d) => !(employees || []).some((e) => e.id === d.id)),
-        ]),
+        ])),
         isAuthenticated,
         isInitialLoading,
         isRouteDataLoading: routeModuleLoading || (isAuthenticated && !bootstrapSynced),
@@ -15574,12 +15595,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         refreshEmployees,
         refreshCurrentUser,
         resetEmployeePassword,
-        leads: deduplicateLeads(leads),
+        leads: derived('leads', [leads], () => deduplicateLeads(leads)),
         addLead,
         updateLead,
         deleteLead,
         convertLeadToCustomer,
-        customers: deduplicateCustomers(customers),
+        customers: derived('customers', [customers], () => deduplicateCustomers(customers)),
         addCustomer,
         updateCustomer,
         deleteCustomer,
@@ -15605,18 +15626,18 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         addExhibition,
         updateExhibition,
         deleteExhibition,
-        quotations: deduplicateQuotations(quotations),
+        quotations: derived('quotations', [quotations], () => deduplicateQuotations(quotations)),
         addQuotation,
         addQuotationRevision,
         updateQuotationStatus,
         updateQuotationRevision,
         updateQuotationFull,
-        customerPOs: deduplicateCustomerPOs(customerPOs),
+        customerPOs: derived('customerPOs', [customerPOs], () => deduplicateCustomerPOs(customerPOs)),
         addCustomerPO,
         updateCustomerPO,
         deleteCustomerPO,
         convertCustomerPOToSalesOrder,
-        salesOrders: deduplicateSalesOrders(salesOrders),
+        salesOrders: derived('salesOrders', [salesOrders], () => deduplicateSalesOrders(salesOrders)),
         addSalesOrder,
         updateSalesOrder,
         deleteSalesOrder,
@@ -15625,7 +15646,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         createProjectFromSalesOrderAsync,
         createProjectFromCustomerPO,
         createProjectFromLead,
-        projectJobs: deduplicateProjects(projectJobs),
+        projectJobs: derived('projectJobs', [projectJobs], () => deduplicateProjects(projectJobs)),
         isProjectsLoading,
         updateProject,
         deleteProject,
@@ -15644,7 +15665,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         updateProjectPlanningTaskStatus,
         dispatchProjectPlanningToDepartments,
         updateProjectPlanningTaskSupervisorProgress,
-        projectPlanningStages: deduplicatePlanningStages(projectPlanningStages),
+        projectPlanningStages: derived('projectPlanningStages', [projectPlanningStages], () => deduplicatePlanningStages(projectPlanningStages)),
         updatePlanningStage,
         generateDefaultPlanningStages,
         addPlanningStage,
@@ -15677,7 +15698,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         approveProjectAction,
         projectActivities,
         logProjectActivity,
-        designJobs: deduplicateDesignJobs(designJobs),
+        designJobs: derived('designJobs', [designJobs], () => deduplicateDesignJobs(designJobs)),
         addDesignJob,
         createDesignJobFromPlan,
         updateDesignJob,
@@ -15696,7 +15717,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         addAssemblyDrawing,
         partDrawings: sortByLatestDesc(partDrawings),
         addPartDrawing,
-        boms: deduplicateBOMs(boms),
+        boms: derived('boms', [boms], () => deduplicateBOMs(boms)),
         addBOM,
         updateBOM,
         bomRevisions: sortByLatestDesc(bomRevisions),
@@ -15764,7 +15785,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         addWarehouseLocation,
         openingStocks,
         addOpeningStock,
-        goodsReceipts: deduplicateGoodsReceipts(goodsReceipts),
+        goodsReceipts: derived('goodsReceipts', [goodsReceipts], () => deduplicateGoodsReceipts(goodsReceipts)),
         addGRN,
         inwardGRNToStock,
         inspectGRN,
@@ -16072,6 +16093,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         closeJobModal,
         updateJobStatus,
         auditLogs: sortByLatestDesc(auditLogs),
+        loadAuditLogs,
         logAction,
         notifications: sortByLatestDesc(notifications),
         markNotificationRead,
