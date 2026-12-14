@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Layers, Palette, PencilRuler, Rocket } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin } from '../../lib/pageRegistry';
+import { isBomTask } from '../../lib/designTasks';
 import {
   BarPanel, CHART_COLORS, DonutPanel, KpiGrid, KpiTile, ListPanel, StatusPill, count, titleCase,
 } from '../../components/dashboard/DashboardKit';
@@ -17,7 +18,7 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 export default function DesignerDashboardPage() {
   const { designJobs, boms, drawings2D, designTasks, currentUser } = useERP();
 
-  const jobs = designJobs || [];
+  const jobs = (designJobs || []).filter((j) => !isBomTask(j.drawingTitle));
   const today = todayStr();
 
   const d = useMemo(() => {

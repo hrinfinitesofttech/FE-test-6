@@ -422,6 +422,7 @@ import {
 } from '../lib/projectPlanningHelper';
 import { sortByLatestDesc } from '../lib/sortHelper';
 import { triggerNotificationAlert } from '../lib/notificationAudio';
+import { isDesignTask } from '../lib/designTasks';
 
 // A record the server refused only lives in this browser and vanishes on refresh: tell the user why, plainly.
 /** A store scrap entry from the API (camelCase or snake_case) in the shape the Scrap & Rejection page uses. */
@@ -5480,9 +5481,15 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setDesignJobs((prev) => syncFirstPerProject(prev, (existing, pi) => {
       const prj = projectJobs[pi];
       const d = designByPrj.get(pi)!;
+      if (!d.stage) return null; // the project's planning has not loaded yet: nothing to copy
       const requiredDate = d.stage?.plannedEnd || prj.deliveryDate;
-      if (existing.assignedDesigner === d.names && existing.status === d.status && existing.requiredDate === requiredDate) return null;
-      return { ...existing, assignedDesigner: d.names, status: d.status, requiredDate, remarks: d.stage?.remarks || existing.remarks };
+      // The planning stage may move a job forward, never back: a job the designer finished or that is
+      // being worked on keeps its status (going back made the page counts jump to and fro).
+      const rank = (s?: string, done?: unknown) =>
+        done || ['approved', 'released_to_production', 'bom_approved', 'completed'].includes(String(s)) ? 2 : s === 'in_progress' ? 1 : 0;
+      const status = rank(d.status) > rank(existing.status, existing.completedDate) ? d.status : existing.status;
+      if (existing.assignedDesigner === d.names && existing.status === status && existing.requiredDate === requiredDate) return null;
+      return { ...existing, assignedDesigner: d.names, status, requiredDate, remarks: d.stage?.remarks || existing.remarks };
     }));
 
     // 2. PRODUCTION: only update an existing manufacturing job
@@ -9008,26 +9015,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         )
       );
 
-      // Auto-sync design tasks into Engineering & Design module (designJobs)
-      const isDesignRelated = (taskName: string, persons: string[] = []) => {
-        const t = (taskName || '').toLowerCase();
-        const p = persons.join(' ').toLowerCase();
-        return (
-          t.includes('design') ||
-          t.includes('drawing') ||
-          t.includes('draft') ||
-          t.includes('cad') ||
-          t.includes('model') ||
-          t.includes('ga') ||
-          t.includes('p&id') ||
-          t.includes('bom') ||
-          t.includes('layout') ||
-          t.includes('schematic') ||
-          p.includes('design')
-        );
-      };
-
-      const matchedDesignTasks = recordData.tasks.filter((t) => isDesignRelated(t.taskName, t.assignedPersons));
+      // Auto-sync design tasks into Engineering & Design module (designJobs); BOM tasks stay on the BOM page
+      const matchedDesignTasks = recordData.tasks.filter((t) => isDesignTask(t.taskName, t.assignedPersons));
       const tasksToSync = matchedDesignTasks.length > 0 ? matchedDesignTasks : [];
 
       if (tasksToSync.length > 0) {

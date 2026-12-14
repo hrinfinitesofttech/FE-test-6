@@ -9,6 +9,7 @@ import { uploadDesignFile } from '../../../lib/designFiles';
 import { DxfViewer } from '../../../components/designer/DxfViewer';
 import { DesignParts } from '../../../components/designer/DesignParts';
 import { toast } from '../../../context/ToastContext';
+import { isBomTask, isDesignTask } from '../../../lib/designTasks';
 import {
   Palette,
   CheckCircle2,
@@ -59,8 +60,12 @@ export default function DesignJobsPage() {
     currentUser,
     assignableStaff: availableEmployees,
     addDrawing2D,
+    loadedModules,
   } = useERP();
   const employees = availableEmployees;
+  // Until the design jobs have come from the server the counts are not known yet: show … instead of a wrong 0
+  const ready = (loadedModules || []).includes('designer');
+  const n = (v: number) => (ready ? v : '…');
 
   const [notificationMsg, setNotificationMsg] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'in_progress' | 'completed'>('all');
@@ -174,31 +179,12 @@ export default function DesignJobsPage() {
 
   // Merge designJobs with any design tasks from projectPlanningRecords that aren't synced yet
   const allMergedJobs = useMemo(() => {
-    const list: DesignJob[] = [...designJobs];
-
-    // Check project planning records for any design tasks
-    const isDesignRelated = (taskName: string, persons: string[] = []) => {
-      const t = (taskName || '').toLowerCase();
-      const p = persons.join(' ').toLowerCase();
-      // A BOM task is done on the BOM page (the user creates the BOM there), it is not a design job
-      if (/\bbom\b/.test(t)) return false;
-      return (
-        t.includes('design') ||
-        t.includes('drawing') ||
-        t.includes('draft') ||
-        t.includes('cad') ||
-        t.includes('model') ||
-        t.includes('ga') ||
-        t.includes('p&id') ||
-        t.includes('layout') ||
-        t.includes('schematic') ||
-        p.includes('design')
-      );
-    };
+    // BOM jobs are made on the BOM page, so only design work is listed here
+    const list: DesignJob[] = designJobs.filter((j) => !isBomTask(j.drawingTitle));
 
     projectPlanningRecords.forEach((plan) => {
       if (!plan.tasks) return;
-      const designTasks = plan.tasks.filter((t) => isDesignRelated(t.taskName, t.assignedPersons));
+      const designTasks = plan.tasks.filter((t) => isDesignTask(t.taskName, t.assignedPersons));
       designTasks.forEach((task, idx) => {
         const alreadyExists = list.some(
           (j) =>
@@ -700,7 +686,7 @@ export default function DesignJobsPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider">Total Design Jobs</span>
             <Palette className="w-4 h-4 text-crm-brand-600" />
           </div>
-          <div className="text-2xl font-black text-slate-900">{stats.total}</div>
+          <div className="text-2xl font-black text-slate-900">{n(stats.total)}</div>
           <div className="text-[11px] text-slate-500">Planned from projects</div>
         </div>
 
@@ -709,7 +695,7 @@ export default function DesignJobsPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider">In Progress</span>
             <Clock className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-black text-blue-600">{stats.pending}</div>
+          <div className="text-2xl font-black text-blue-600">{n(stats.pending)}</div>
           <div className="text-[11px] text-slate-500">Currently active on drafting</div>
         </div>
 
@@ -718,7 +704,7 @@ export default function DesignJobsPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider">Designs Uploaded</span>
             <ImageIcon className="w-4 h-4 text-purple-600" />
           </div>
-          <div className="text-2xl font-black text-purple-600">{stats.withDrawings}</div>
+          <div className="text-2xl font-black text-purple-600">{n(stats.withDrawings)}</div>
           <div className="text-[11px] text-slate-500">Drawings / images attached</div>
         </div>
 
@@ -727,7 +713,7 @@ export default function DesignJobsPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider">Completed Work</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-emerald-600">{stats.completed}</div>
+          <div className="text-2xl font-black text-emerald-600">{n(stats.completed)}</div>
           <div className="text-[11px] text-slate-500">Approved & released</div>
         </div>
       </div>
@@ -759,9 +745,9 @@ export default function DesignJobsPage() {
         extraHeaderActions={
           <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg flex-shrink-0" role="group" aria-label="Job status">
             {([
-              ['all', `All (${stats.total})`],
-              ['in_progress', `In Progress (${stats.pending})`],
-              ['completed', `Completed (${stats.completed})`],
+              ['all', `All (${n(stats.total)})`],
+              ['in_progress', `In Progress (${n(stats.pending)})`],
+              ['completed', `Completed (${n(stats.completed)})`],
             ] as const).map(([id, label]) => (
               <button
                 key={id}
