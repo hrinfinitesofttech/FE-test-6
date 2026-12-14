@@ -754,6 +754,7 @@ export default function DesignJobsPage() {
         breadcrumbs={['DASHBOARD', 'DESIGN & ENGINEERING', 'DESIGN JOBS']}
         columns={columns}
         data={displayData}
+        onRowClick={openParts}
         searchPlaceholder="Search Design Job #, Project #, Customer, Scope, Designer..."
         extraHeaderActions={
           <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg flex-shrink-0" role="group" aria-label="Job status">

@@ -10,7 +10,7 @@ import { btnGhost, errText, inputCls } from '../../../components/shared/ui';
 import { f, NEST, nestGet, when } from '../../../components/shared/nesting';
 import { NumInput } from '@/components/ui/NumInput';
 
-const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Left-over piece', adjust: 'Correction' };
+const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Reusable piece added', adjust: 'Correction' };
 const COLS: ImportColumn[] = [
   { key: 'material', header: 'Material', required: true, example: 'SS 304' },
   { key: 'grade', header: 'Grade', example: '' },
@@ -26,7 +26,7 @@ export default function NestingStorePage() {
   const [history, setHistory] = useState<any[]>([]);
   const [problem, setProblem] = useState('');
   const [view, setView] = useState('all');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'' | 'sheet' | 'piece'>('');
   const [editing, setEditing] = useState<any>(null);
 
   const load = useCallback(async () => {
@@ -51,14 +51,14 @@ export default function NestingStorePage() {
     <ListTools value={view} onChange={setView} onRefresh={load} options={[
       ['all', `All sheets (${total(all)})`],
       ['full', `Full sheets (${total(all.filter((s) => !offcut(s)))})`],
-      ['offcut', `Left-over pieces (${total(all.filter(offcut))})`],
+      ['offcut', `♻ Reusable pieces (${total(all.filter(offcut))})`],
       ['history', `Store history (${history.length})`],
     ]} />
   );
 
   const sheetColumns: ListColumn<any>[] = [
     { key: 'sheetNo', header: 'Sheet no.', exportValue: (s) => f(s, 'sheet_no'), render: (s) => (
-      <div><b>{f(s, 'sheet_no')}</b>{offcut(s) && <div className="text-[11px] text-amber-700">Left-over of {f(s, 'parent_no')}</div>}</div>) },
+      <div><b>{f(s, 'sheet_no')}</b>{offcut(s) && <div className="text-[11px] text-emerald-700">♻ Reusable{f(s, 'parent_no') ? ` · left over from ${f(s, 'parent_no')}` : ''}</div>}</div>) },
     { key: 'material', header: 'Material', render: (s) => `${s.material} ${s.grade || ''}` },
     { key: 'thickness', header: 'Thickness', exportValue: (s) => Number(f(s, 'thickness_mm')), render: (s) => `${f(s, 'thickness_mm')} mm` },
     { key: 'size', header: 'Size (mm)', exportValue: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}`, render: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}` },
@@ -85,31 +85,37 @@ export default function NestingStorePage() {
       ) : (
         <ListFrame key="sheets" title="Nesting Sheet Store" columns={sheetColumns} data={shown} getKey={(s) => s.id}
           searchPlaceholder="Search sheet no., material, thickness…" isLoading={sheets === null}
-          addLabel="Add sheets" onAdd={() => setAdding(true)}
-          extra={<>{tools}<ExcelImport entity="Sheets" columns={COLS} reloadOnClose onImportRow={(r) => api.post(`${NEST}/sheets/`, r)} /></>} />
+          addLabel="Add sheets" onAdd={() => setAdding('sheet')}
+          extra={<>{tools}<button className={btnGhost} onClick={() => setAdding('piece')}>♻ Add reusable piece</button><ExcelImport entity="Sheets" columns={COLS} reloadOnClose onImportRow={(r) => api.post(`${NEST}/sheets/`, r)} /></>} />
       )}
 
-      {adding && <AddSheets onClose={() => { setAdding(false); load(); }} />}
+      {adding && <AddSheets piece={adding === 'piece'} onClose={() => { setAdding(''); load(); }} />}
       {editing && <UpdateStock sheet={editing} onClose={() => { setEditing(null); load(); }} />}
     </>
   );
 }
 
-function AddSheets({ onClose }: { onClose: () => void }) {
+function AddSheets({ piece, onClose }: { piece?: boolean; onClose: () => void }) {
   const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', grnNo: '', remarks: '' });
   const input = (k: keyof typeof v, label: string, type = 'text') => (
     <Field label={label}><NumInput className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
   );
   return (
-    <FormModal title="Add sheets to the store" onClose={onClose} onSave={() => api.post(`${NEST}/sheets/`, { ...v, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
+    <FormModal title={piece ? 'Add a reusable piece to the store' : 'Add sheets to the store'} onClose={onClose}
+      onSave={() => api.post(`${NEST}/sheets/`, { ...v, isOffcut: !!piece, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
+      {piece && (
+        <p className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+          A left-over piece that can be cut again (e.g. kept from an old job). It is listed first when a work is started, and goes out of stock when it is used.
+        </p>
+      )}
       {input('material', 'Material (MS, SS 304, Aluminium…) *')}
       {input('grade', 'Grade')}
       {input('thicknessMm', 'Thickness (mm) *', 'number')}
-      {input('quantity', 'Number of sheets *', 'number')}
-      {input('lengthMm', 'Length (mm)', 'number')}
-      {input('widthMm', 'Width (mm)', 'number')}
+      {input('quantity', piece ? 'Number of pieces *' : 'Number of sheets *', 'number')}
+      {input('lengthMm', piece ? 'Length (mm) *' : 'Length (mm)', 'number')}
+      {input('widthMm', piece ? 'Width (mm) *' : 'Width (mm)', 'number')}
       {input('location', 'Location / rack')}
-      {input('grnNo', 'GRN number (if received by GRN)')}
+      {!piece && input('grnNo', 'GRN number (if received by GRN)')}
       {input('remarks', 'Remarks')}
     </FormModal>
   );

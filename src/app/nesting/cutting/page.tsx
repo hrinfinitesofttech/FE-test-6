@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Download, Eye, Play, RotateCcw, X } from 'lucide-react';
+import { Check, CheckCircle2, Download, Eye, Play, Plus, Recycle, RotateCcw, Trash2, X } from 'lucide-react';
 import { usePagePerms } from '@/lib/usePagePerms';
 import { api } from '../../../lib/apiClient';
 import { DxfViewer } from '../../../components/designer/DxfViewer';
@@ -34,6 +34,7 @@ export default function CuttingWorkPage() {
   const [starting, setStarting] = useState<any>(null);
   const [startingJob, setStartingJob] = useState('');
   const [rejecting, setRejecting] = useState<any>(null);
+  const [finishing, setFinishing] = useState<any>(null);
   const perms = usePagePerms();
 
   const load = useCallback(async () => {
@@ -102,7 +103,7 @@ export default function CuttingWorkPage() {
       {current && (
         <ProjectDesigns group={current} perms={perms} onClose={() => setOpenId('')} reload={load}
           onView={(name, url, title) => setPreview({ name, url, title })}
-          onStart={(part) => setStarting(part)} onStartWhole={() => setStartingJob(current.id)} onReject={setRejecting} />
+          onStart={(part) => setStarting(part)} onStartWhole={() => setStartingJob(current.id)} onReject={setRejecting} onDone={setFinishing} />
       )}
 
       {preview && (
@@ -116,14 +117,16 @@ export default function CuttingWorkPage() {
       {starting && <StartCutting part={starting} sheets={sheets} onClose={() => { setStarting(null); load(); }} />}
       {startingJob && <NewCuttingWork designId={startingJob} onClose={() => { setStartingJob(''); load(); }} />}
       {rejecting && <RejectWork work={rejecting} onClose={() => { setRejecting(null); load(); }} />}
+      {finishing && <DoneCutting part={finishing} onClose={() => { setFinishing(null); load(); }} />}
     </>
   );
 }
 
 /** One project: all its designs (parts) with what to do next on each. */
-function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStartWhole, onReject }: {
+function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStartWhole, onReject, onDone }: {
   group: any; perms: any; onClose: () => void; reload: () => void;
   onView: (name: string, url: string, title: string) => void; onStart: (part: any) => void; onStartWhole: () => void; onReject: (work: any) => void;
+  onDone: (part: any) => void;
 }) {
   const [busy, setBusy] = useState('');
   const act = async (key: string, path: string, body: any, done: string) => {
@@ -178,9 +181,8 @@ function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStar
           )}
           {p.status === 'cutting' && perms.edit !== false && (
             <button className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              disabled={!!busy} title={`Mark ${left} piece(s) cut`}
-              onClick={() => window.confirm(`${f(p, 'part_no')} ${f(p, 'part_name')}: are all ${left} piece(s) cut?`)
-                && act(`d${p.id}`, `works/${w.id}/done/`, { quantity: left }, `${f(p, 'part_no')} done. Production can see it now.`)}>
+              disabled={!!busy} title={`Mark ${left} piece(s) cut and put the left-over back in the store`}
+              onClick={() => onDone(p)}>
               <CheckCircle2 className="w-4 h-4" /> Done
             </button>
           )}
@@ -228,9 +230,12 @@ function StartCutting({ part, sheets, onClose }: { part: any; sheets: any[]; onC
 
   const inStore = sheets.filter((s) => s.quantity > 0);
   const thicknesses = Array.from(new Set(inStore.filter((s) => !kind || kindOf(s.material) === kind).map((s) => String(f(s, 'thickness_mm'))))).sort((a, b) => Number(a) - Number(b));
+  // reusable left-over pieces are listed first, so they are used up before a new full sheet is cut
   const options = inStore
     .filter((s) => (!kind || kindOf(s.material) === kind) && (!thk || String(f(s, 'thickness_mm')) === thk))
-    .map((s) => ({ value: String(s.id), label: `${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store${f(s, 'is_offcut') ? ' · left-over' : ''}` }));
+    .sort((a, b) => Number(!!f(b, 'is_offcut')) - Number(!!f(a, 'is_offcut')))
+    .map((s) => ({ value: String(s.id), label: `${f(s, 'is_offcut') ? '♻ Reusable · ' : ''}${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store` }));
+  const reusable = options.filter((o) => o.label.startsWith('♻')).length;
   const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${on ? 'bg-crm-brand-700 text-white border-transparent' : 'bg-white border-slate-200'}`;
 
   return (
@@ -257,6 +262,7 @@ function StartCutting({ part, sheets, onClose }: { part: any; sheets: any[]; onC
       <div>
         <span className={labelCls}>Sheet from store *</span>
         <SearchableSelect placeholder="Type sheet no., size…" value={sheetId} onChange={setSheetId} options={options} />
+        {reusable > 0 && <p className="text-[11px] text-emerald-700 mt-1">{reusable} reusable left-over piece(s) fit: use them first if the part fits.</p>}
         {!options.length && <p className="text-[11px] text-amber-700 mt-1">No such sheet in the store. Change the type / thickness, or add sheets in the Sheet Store.</p>}
       </div>
       <Field label="Number of sheets *"><NumInput className={inputCls} type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
@@ -275,3 +281,43 @@ function RejectWork({ work, onClose }: { work: any; onClose: () => void }) {
   );
 }
 
+
+/** Done ✓: how many pieces are cut, and what goes back into the store (unused sheets, reusable left-over pieces). */
+function DoneCutting({ part, onClose }: { part: any; onClose: () => void }) {
+  const w = f(part, 'open_work');
+  const left = w.quantity - Number(f(w, 'done_qty') || 0);
+  const [quantity, setQuantity] = useState(String(left));
+  const [returned, setReturned] = useState('');
+  const blank = { lengthMm: '', widthMm: '', quantity: '' };
+  const [pieces, setPieces] = useState([blank]);
+  const set = (i: number, k: keyof typeof blank, v: string) => setPieces((rows) => rows.map((r, n) => (n === i ? { ...r, [k]: v } : r)));
+
+  return (
+    <FormModal title={`Done — ${f(part, 'part_no')} ${f(part, 'part_name')}`} onClose={onClose}
+      onSave={() => api.post(`${NEST}/works/${w.id}/done/`, { quantity, returned, offcuts: pieces })}>
+      <Field label={`Pieces cut (${left} left) *`}><NumInput className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <Field label="Unused full sheets to put back"><NumInput className={inputCls} type="number" min={0} value={returned} onChange={(e) => setReturned(e.target.value)} placeholder="0" /></Field>
+      <div className="text-[11px] text-slate-500 self-end">Sheet on the machine: {w.sheets?.join(', ') || '—'}</div>
+
+      <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+          <Recycle className="w-4 h-4" /> Reusable left-over pieces
+        </div>
+        <p className="text-[11px] text-slate-600">
+          Pieces left after cutting that can be used again. Each one goes into the Sheet Store as reusable stock
+          (same material and thickness) and can be picked for the next work. Leave it empty if nothing is left.
+        </p>
+        {pieces.map((r, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
+            <Field label="Length (mm)"><NumInput className={inputCls} type="number" min={0} step="any" value={r.lengthMm} onChange={(e) => set(i, 'lengthMm', e.target.value)} /></Field>
+            <Field label="Width (mm)"><NumInput className={inputCls} type="number" min={0} step="any" value={r.widthMm} onChange={(e) => set(i, 'widthMm', e.target.value)} /></Field>
+            <Field label="Pieces"><NumInput className={inputCls} type="number" min={0} value={r.quantity} onChange={(e) => set(i, 'quantity', e.target.value)} /></Field>
+            <button type="button" className={btnGhost} aria-label="Remove row" title="Remove row" disabled={pieces.length === 1}
+              onClick={() => setPieces((rows) => rows.filter((_, n) => n !== i))}><Trash2 className="w-3.5 h-3.5" /></button>
+          </div>
+        ))}
+        <button type="button" className={btnGhost} onClick={() => setPieces((rows) => [...rows, blank])}><Plus className="w-3.5 h-3.5" /> Another size</button>
+      </div>
+    </FormModal>
+  );
+}

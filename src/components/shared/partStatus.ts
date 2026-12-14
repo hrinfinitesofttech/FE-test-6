@@ -1,7 +1,8 @@
 /** Where a design part stands between Design, Nesting and Production. */
-export type PartStatus = 'ready' | 'nesting' | 'waiting' | 'rejected' | 'cutting' | 'partly_cut' | 'cut';
+export type PartStatus = 'design_pending' | 'ready' | 'nesting' | 'waiting' | 'rejected' | 'cutting' | 'partly_cut' | 'cut';
 
 export const PART_STATUS: Record<PartStatus, { label: string; cls: string }> = {
+  design_pending: { label: 'Design pending', cls: 'bg-white text-amber-700 border-amber-300 border-dashed' },
   ready: { label: 'Not started', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
   nesting: { label: 'Plate being set', cls: 'bg-violet-100 text-violet-800 border-violet-200' },
   waiting: { label: 'Waiting for approval', cls: 'bg-amber-100 text-amber-800 border-amber-200' },

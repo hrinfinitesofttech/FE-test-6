@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Loader2, RefreshCw, Trash2, Upload, UploadCloud, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardPaste, Download, Loader2, Plus, RefreshCw, Save, Search, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import { uploadDesignFile } from '../../lib/designFiles';
 import { toast } from '../../context/ToastContext';
 import { ERPModal } from '../ui/ERPModal';
-import { btnGhost, btnPrimary, errText, inputCls } from '../shared/ui';
+import { btnGhost, btnPrimary, errText, inputCls, ProgressBar } from '../shared/ui';
 import { f, NEST, nestGet } from '../shared/nesting';
 import { PART_STATUS, PartStatus } from '../shared/partStatus';
 
 const sizeText = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const DRAWINGS = '.dxf,.dwg,.pdf,.step,.stp,image/*';
 
 /** What a CAD file name usually tells: "... PART NO -1 THK -3MM QTY -2 SS304 ..." */
 export function guessFromFileName(fileName: string) {
@@ -22,21 +23,47 @@ export function guessFromFileName(fileName: string) {
   return { partNo, partName: base.trim(), thickness, quantity, material };
 }
 
-type Row = { key: string; file: File; partNo: string; partName: string; material: string; thickness: string; quantity: string };
+/** A part being added: the drawing is optional, it can be uploaded later against the part. */
+type Row = { key: string; file: File | null; partNo: string; partName: string; material: string; thickness: string; quantity: string };
+let rowSeq = 0;
+const newRow = (v: Partial<Row> = {}): Row => ({ key: `r${++rowSeq}`, file: null, partNo: '', partName: '', material: '', thickness: '', quantity: '1', ...v });
+const isBlank = (r: Row) => !r.file && !r.partNo.trim() && !r.partName.trim();
 
-/** All parts of one design job: each part has its own drawing, and shows how far Nesting has cut it. */
+/** Excel / sheet rows pasted as text: Part no. | Part name | Material | Thickness | Qty (tab or comma separated). */
+function rowsFromPaste(text: string): Row[] {
+  return text.split(/\r?\n/).map((line) => line.split(line.includes('\t') ? '\t' : ',').map((c) => c.trim()))
+    .filter((c) => c.some(Boolean))
+    .filter((c) => !/part\s*(no|name)/i.test(c.join(' ')))           // the header row, if copied
+    .map(([partNo = '', partName = '', material = '', thickness = '', quantity = '']) =>
+      newRow({ partNo, partName: partName || partNo, material, thickness: thickness.replace(/mm$/i, '').trim(), quantity: quantity || '1' }));
+}
+
+type View = 'all' | 'pending' | 'uploaded';
+
+/**
+ * All parts of one design job (one project / machine can have hundreds): list the parts first, then upload the
+ * drawing of each one. A part reaches Nesting as soon as its drawing is uploaded, and shows how far it is cut.
+ */
 export function DesignParts({ job, onClose }: { job: { id: string; designJobNumber?: string; productName?: string; projectNumber?: string; customerName?: string }; onClose: () => void }) {
   const [parts, setParts] = useState<any[] | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [view, setView] = useState<View>('all');
+  const [query, setQuery] = useState('');
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
-  const replaceRef = useRef<HTMLInputElement>(null);
-  const [replacing, setReplacing] = useState<any>(null);
+  const rowFileRef = useRef<HTMLInputElement>(null);
+  const partFileRef = useRef<HTMLInputElement>(null);
+  const rowForFile = useRef('');
+  const partForFile = useRef<any>(null);
+  const jobKey = job.designJobNumber || job.id;
 
   const load = useCallback(async () => {
     try {
-      const data: any = await nestGet(`parts/?design_job_id=${encodeURIComponent(job.id)}`);
+      const data: any = await nestGet(`parts/?design_job_id=${encodeURIComponent(job.id)}&pending=1`);
       setParts(data?.items || []);
     } catch (e: any) {
       setParts([]);
@@ -45,59 +72,71 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
   }, [job.id]);
   useEffect(() => { load(); }, [load]);
 
-  const addFiles = (files: FileList | File[]) => {
-    const list = Array.from(files);
-    setRows((old) => [...old, ...list.map((file, i) => {
-      const g = guessFromFileName(file.name);
-      return { key: `${Date.now()}-${old.length + i}`, file, partNo: g.partNo, partName: g.partName, material: g.material, thickness: g.thickness, quantity: g.quantity };
-    })]);
-  };
-  const setRow = (key: string, field: keyof Row, value: string) => setRows((r) => r.map((x) => (x.key === key ? { ...x, [field]: value } : x)));
+  const all = parts || [];
+  const hasDrawing = (p: any) => !!f(p, 'file_url');
+  const uploaded = all.filter(hasDrawing).length;
+  const pending = all.length - uploaded;
+  const percent = all.length ? Math.round((uploaded / all.length) * 100) : 0;
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return all.filter((p) => (view === 'all' || (view === 'pending') === !hasDrawing(p))
+      && (!q || [f(p, 'part_no'), f(p, 'part_name'), p.material, f(p, 'file_name')].some((x) => String(x || '').toLowerCase().includes(q))));
+  }, [parts, view, query]);
 
-  /** Files go up in small groups and each group is saved at once, so a dropped connection loses little. */
+  // ───── new parts ─────
+  const addRows = (list: Row[]) => setRows((old) => [...old.filter((r) => !isBlank(r)), ...list]);
+  const addFiles = (files: FileList | File[]) => addRows(Array.from(files).map((file) => {
+    const g = guessFromFileName(file.name);
+    return newRow({ file, partNo: g.partNo, partName: g.partName, material: g.material, thickness: g.thickness, quantity: g.quantity });
+  }));
+  const setRow = (key: string, field: keyof Row, value: any) => setRows((r) => r.map((x) => (x.key === key ? { ...x, [field]: value } : x)));
+  const filled = rows.filter((r) => !isBlank(r));
+
+  /** Drawings go up in small groups and each group is saved at once, so a dropped connection loses little. */
   const save = async () => {
-    const bad = rows.find((r) => !r.partName.trim() || !(Number(r.quantity) >= 1));
-    if (bad) { toast.error(`Fill the part name and quantity of ${bad.file.name}`); return; }
-    const total = rows.length;
+    const bad = filled.find((r) => !(r.partName.trim() || r.partNo.trim()) || !(Number(r.quantity) >= 1));
+    if (bad) { toast.error(`Fill the part name and quantity of ${bad.file?.name || bad.partNo || 'every row'}`); return; }
+    const total = filled.length;
     setProgress({ done: 0, total });
-    let left = [...rows];
+    let left = [...filled];
     try {
       while (left.length) {
         const group = left.slice(0, 10);
-        const uploaded = [];
+        const items = [];
         for (const r of group) {
-          const url = await uploadDesignFile(r.file, r.file.name, job.designJobNumber || job.id);
-          uploaded.push({
-            partNo: r.partNo.trim(), partName: r.partName.trim(), material: r.material.trim(),
+          const url = r.file ? await uploadDesignFile(r.file, r.file.name, jobKey) : '';
+          items.push({
+            partNo: r.partNo.trim(), partName: (r.partName || r.partNo).trim(), material: r.material.trim(),
             thicknessMm: r.thickness === '' ? null : r.thickness, quantity: r.quantity,
-            fileName: r.file.name, fileUrl: url, fileSize: sizeText(r.file.size),
+            fileName: r.file?.name || '', fileUrl: url, fileSize: r.file ? sizeText(r.file.size) : '',
           });
         }
-        await api.post(`${NEST}/parts/`, { designJobId: job.id, parts: uploaded });
+        await api.post(`${NEST}/parts/`, { designJobId: job.id, parts: items });
         left = left.slice(group.length);
         setRows(left);
         setProgress({ done: total - left.length, total });
       }
-      toast.success(`${total} part(s) uploaded. Nesting can see them now.`);
+      toast.success(`${total} part(s) saved. Parts with a drawing go to Nesting now.`);
     } catch (e: any) {
-      toast.error(errText(e, 'Upload stopped. The parts still listed below were not saved.'));
+      toast.error(errText(e, 'Saving stopped. The parts still listed above were not saved.'));
     } finally {
       setProgress(null);
       load();
     }
   };
 
-  const replace = async (file: File) => {
-    const part = replacing;
-    setReplacing(null);
-    if (!part) return;
+  // ───── drawing of a saved part ─────
+  const uploadFor = async (part: any, file: File) => {
+    setUploadingId(part.id);
     try {
-      const url = await uploadDesignFile(file, file.name, job.designJobNumber || job.id);
+      const url = await uploadDesignFile(file, file.name, jobKey);
       await api.patch(`${NEST}/parts/${part.id}/`, { fileUrl: url, fileName: file.name, fileSize: sizeText(file.size) });
-      toast.success(`New drawing saved for ${f(part, 'part_no')}`);
+      toast.success(hasDrawing(part) ? `New drawing saved for ${f(part, 'part_no')}` : `${f(part, 'part_no')} uploaded. Nesting can cut it now.`);
       load();
     } catch (e: any) {
       toast.error(errText(e));
+    } finally {
+      setUploadingId(null);
     }
   };
 
@@ -111,101 +150,169 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
     }
   };
 
-  const count = (s: PartStatus) => (parts || []).filter((p) => p.status === s).length;
   const busy = !!progress;
+  const tab = (on: boolean) => `h-8 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap cursor-pointer ${on ? 'bg-white text-crm-brand-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
 
   return (
     <ERPModal isOpen onClose={() => !busy && onClose()} size="5xl" backdropDismiss={false}
-      title={`Parts — ${job.designJobNumber || job.id}`}
-      subtitle={[job.projectNumber, job.productName, job.customerName].filter(Boolean).join(' · ')}
+      title={`Parts — ${job.projectNumber || jobKey}`}
+      subtitle={[jobKey, job.productName, job.customerName].filter(Boolean).join(' · ')}
       footer={<div className="flex justify-end gap-2"><button className={btnGhost} disabled={busy} onClick={onClose}>Close</button></div>}>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-bold">{(parts || []).length} part(s)</span>
-          {(Object.keys(PART_STATUS) as PartStatus[]).map((s) => (
-            <span key={s} className={`px-2 py-0.5 rounded-lg border font-semibold ${PART_STATUS[s].cls}`}>{PART_STATUS[s].label}: {count(s)}</span>
+        {/* ───── how many parts, how many designs uploaded ───── */}
+        <div className="grid grid-cols-3 gap-3">
+          {[['Parts to design', all.length, 'text-slate-900'], ['Designs uploaded', uploaded, 'text-emerald-700'], ['Design pending', pending, 'text-amber-700']].map(([label, n, cls]) => (
+            <div key={label as string} className="p-3 rounded-xl border border-slate-200 bg-white">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</div>
+              <div className={`text-2xl font-black ${cls}`}>{parts === null ? '…' : n}</div>
+            </div>
           ))}
-          <button className={`${btnGhost} ml-auto`} onClick={load}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        <div className="space-y-1">
+          <ProgressBar value={percent} tone={percent === 100 ? 'green' : 'brand'} />
+          <div className="text-[11px] text-slate-500">{uploaded} of {all.length} design(s) uploaded ({percent}%)</div>
         </div>
 
         {/* ───── add parts ───── */}
-        <div
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
-          onClick={() => !busy && pickRef.current?.click()}
-          className={`p-5 border-2 border-dashed rounded-2xl flex flex-col items-center gap-1 text-center cursor-pointer ${dragging ? 'border-crm-brand-600 bg-crm-brand-50' : 'border-slate-300 bg-slate-50 hover:bg-white'}`}>
-          <input ref={pickRef} type="file" multiple className="hidden" accept=".dxf,.dwg,.pdf,.step,.stp,image/*"
-            onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
-          <UploadCloud className="w-6 h-6 text-crm-brand-700" />
-          <span className="text-xs font-bold">Drop the part drawings here, or click to pick them (many at once)</span>
-          <span className="text-[11px] text-slate-500">One file = one part. Part no., thickness, quantity and material are read from the file name when it has them (e.g. “PART NO -1 THK -3MM QTY -2 SS304”).</span>
-        </div>
+        <div className="rounded-2xl border border-slate-200 p-3 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold mr-auto">Add parts</span>
+            <button className={btnGhost} disabled={busy} onClick={() => addRows([newRow()])}><Plus className="w-3.5 h-3.5" /> Add part</button>
+            <button className={btnGhost} disabled={busy} onClick={() => addRows(Array.from({ length: 10 }, () => newRow()))}><Plus className="w-3.5 h-3.5" /> 10 rows</button>
+            <button className={btnGhost} disabled={busy} onClick={() => setPasting((x) => !x)}><ClipboardPaste className="w-3.5 h-3.5" /> Paste from Excel</button>
+            <button className={btnGhost} disabled={busy} onClick={() => pickRef.current?.click()}><UploadCloud className="w-3.5 h-3.5" /> Pick drawings</button>
+          </div>
 
-        {rows.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold">New parts to upload ({rows.length})</span>
-              <div className="flex gap-2">
+          {pasting && (
+            <div className="space-y-2">
+              <textarea className={`${inputCls} h-28 font-mono`} value={pasteText} onChange={(e) => setPasteText(e.target.value)}
+                placeholder={'Copy the rows from Excel and paste here. Columns: Part no. | Part name | Material | Thickness | Qty\nP-001\tSide plate\tSS 304\t3\t2'} />
+              <div className="flex gap-2 justify-end">
+                <button className={btnGhost} onClick={() => { setPasting(false); setPasteText(''); }}>Cancel</button>
+                <button className={btnPrimary} onClick={() => {
+                  const list = rowsFromPaste(pasteText);
+                  if (!list.length) { toast.error('Nothing to add: paste the rows from Excel.'); return; }
+                  addRows(list); setPasting(false); setPasteText('');
+                }}>Add {rowsFromPaste(pasteText).length} row(s)</button>
+              </div>
+            </div>
+          )}
+
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
+            onClick={() => !busy && pickRef.current?.click()}
+            className={`p-3 border-2 border-dashed rounded-xl flex items-center justify-center gap-2 text-center cursor-pointer ${dragging ? 'border-crm-brand-600 bg-crm-brand-50' : 'border-slate-300 bg-slate-50 hover:bg-white'}`}>
+            <input ref={pickRef} type="file" multiple className="hidden" accept={DRAWINGS}
+              onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
+            <UploadCloud className="w-5 h-5 text-crm-brand-700 shrink-0" />
+            <span className="text-[11px] text-slate-600">
+              Drop many drawings here: one file = one part (part no., thickness, qty and material are read from the file name).
+              Or add the parts first and upload each drawing later.
+            </span>
+          </div>
+
+          {rows.length > 0 && (
+            <div className="space-y-2">
+              <input ref={rowFileRef} type="file" className="hidden" accept={DRAWINGS}
+                onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) setRow(rowForFile.current, 'file', file); }} />
+              <div className="overflow-auto border border-slate-200 rounded-xl max-h-[45vh]">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 sticky top-0 z-10"><tr className="[&_th]:p-2 [&_th]:text-left">
+                    <th>#</th><th>Part no. (blank = auto)</th><th>Part name *</th><th>Material</th><th>Thk mm</th><th>Qty *</th><th>Drawing (can be later)</th><th></th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-slate-100 [&_td]:p-1.5">
+                    {rows.map((r, i) => (
+                      <tr key={r.key}>
+                        <td className="text-slate-400">{i + 1}</td>
+                        <td><input className={`${inputCls} w-24`} value={r.partNo} onChange={(e) => setRow(r.key, 'partNo', e.target.value)} /></td>
+                        <td><input className={`${inputCls} min-w-[180px]`} value={r.partName} onChange={(e) => setRow(r.key, 'partName', e.target.value)} /></td>
+                        <td><input className={`${inputCls} w-24`} value={r.material} onChange={(e) => setRow(r.key, 'material', e.target.value)} placeholder="SS 304" /></td>
+                        <td><input className={`${inputCls} w-16`} type="number" min={0} step="any" value={r.thickness} onChange={(e) => setRow(r.key, 'thickness', e.target.value)} /></td>
+                        <td><input className={`${inputCls} w-16`} type="number" min={1} value={r.quantity} onChange={(e) => setRow(r.key, 'quantity', e.target.value)} /></td>
+                        <td>
+                          {r.file ? (
+                            <span className="inline-flex items-center gap-1 max-w-[180px]">
+                              <span className="truncate" title={r.file.name}>{r.file.name}</span>
+                              <button className="text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Remove drawing" onClick={() => setRow(r.key, 'file', null)}><X className="w-3 h-3" /></button>
+                            </span>
+                          ) : (
+                            <button className={btnGhost} disabled={busy} onClick={() => { rowForFile.current = r.key; rowFileRef.current?.click(); }}><Upload className="w-3.5 h-3.5" /> Choose</button>
+                          )}
+                        </td>
+                        <td><button className={btnGhost} disabled={busy} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))} aria-label="Remove row"><X className="w-3.5 h-3.5" /></button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex items-center justify-end gap-2">
                 <button className={btnGhost} disabled={busy} onClick={() => setRows([])}>Clear</button>
-                <button className={btnPrimary} disabled={busy} onClick={save}>
-                  {busy ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading {progress!.done} / {progress!.total}</> : <><Upload className="w-3.5 h-3.5" /> Upload {rows.length} part(s)</>}
+                <button className={btnPrimary} disabled={busy || !filled.length} onClick={save}>
+                  {busy ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving {progress!.done} / {progress!.total}</> : <><Save className="w-3.5 h-3.5" /> Save {filled.length} part(s)</>}
                 </button>
               </div>
             </div>
-            <div className="overflow-x-auto border border-slate-200 rounded-xl max-h-[45vh]">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 sticky top-0 z-10"><tr className="[&_th]:p-2 [&_th]:text-left">
-                  <th>File</th><th>Part no. (blank = auto)</th><th>Part name *</th><th>Material</th><th>Thickness mm</th><th>Qty *</th><th></th>
-                </tr></thead>
-                <tbody className="divide-y divide-slate-100 [&_td]:p-1.5">
-                  {rows.map((r) => (
-                    <tr key={r.key}>
-                      <td className="max-w-[200px] truncate" title={r.file.name}>{r.file.name}</td>
-                      <td><input className={`${inputCls} w-24`} value={r.partNo} onChange={(e) => setRow(r.key, 'partNo', e.target.value)} /></td>
-                      <td><input className={`${inputCls} min-w-[200px]`} value={r.partName} onChange={(e) => setRow(r.key, 'partName', e.target.value)} /></td>
-                      <td><input className={`${inputCls} w-24`} value={r.material} onChange={(e) => setRow(r.key, 'material', e.target.value)} placeholder="SS 304" /></td>
-                      <td><input className={`${inputCls} w-20`} type="number" min={0} step="any" value={r.thickness} onChange={(e) => setRow(r.key, 'thickness', e.target.value)} /></td>
-                      <td><input className={`${inputCls} w-16`} type="number" min={1} value={r.quantity} onChange={(e) => setRow(r.key, 'quantity', e.target.value)} /></td>
-                      <td><button className={btnGhost} disabled={busy} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))} aria-label="Remove"><X className="w-3.5 h-3.5" /></button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* ───── uploaded parts ───── */}
-        <input ref={replaceRef} type="file" className="hidden" accept=".dxf,.dwg,.pdf,.step,.stp,image/*"
-          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) replace(file); }} />
-        <div className="overflow-x-auto border border-slate-200 rounded-xl">
+        {/* ───── the parts of this project ───── */}
+        <input ref={partFileRef} type="file" className="hidden" accept={DRAWINGS}
+          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file && partForFile.current) uploadFor(partForFile.current, file); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg" role="group" aria-label="Parts shown">
+            {([['all', `All (${all.length})`], ['pending', `Design pending (${pending})`], ['uploaded', `Uploaded (${uploaded})`]] as [View, string][]).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={view === id} className={tab(view === id)} onClick={() => setView(id)}>{label}</button>
+            ))}
+          </div>
+          <div className="relative ml-auto">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input className={`${inputCls} pl-8 w-56`} placeholder="Search part no., name…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <button className={btnGhost} onClick={load} aria-label="Refresh" title="Refresh"><RefreshCw className="w-3.5 h-3.5" /></button>
+        </div>
+        <div className="overflow-auto border border-slate-200 rounded-xl max-h-[60vh]">
           <table className="w-full text-xs">
-            <thead className="bg-slate-50"><tr className="[&_th]:p-2 [&_th]:text-left">
-              <th>Part no.</th><th>Part name</th><th>Material</th><th>Thk</th><th>Qty</th><th>Drawing</th><th>Nesting / cutting</th><th></th>
+            <thead className="bg-slate-50 sticky top-0 z-10"><tr className="[&_th]:p-2 [&_th]:text-left">
+              <th>Part no.</th><th>Part name</th><th>Material</th><th>Thk</th><th>Qty</th><th>Design</th><th>Nesting / cutting</th><th></th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100 [&_td]:p-2">
               {parts === null && <tr><td colSpan={8} className="text-center text-slate-500"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>}
-              {parts?.length === 0 && <tr><td colSpan={8} className="text-center text-slate-500 py-6">No part uploaded yet.</td></tr>}
-              {parts?.map((p) => {
+              {parts !== null && shown.length === 0 && (
+                <tr><td colSpan={8} className="text-center text-slate-500 py-6">{all.length ? 'No part matches.' : 'No part added yet. Use “Add part”, “Paste from Excel” or drop the drawings above.'}</td></tr>
+              )}
+              {shown.map((p) => {
                 const st = PART_STATUS[p.status as PartStatus] || PART_STATUS.ready;
+                const sending = uploadingId === p.id;
+                const pick = () => { partForFile.current = p; partFileRef.current?.click(); };
                 return (
-                  <tr key={p.id}>
-                    <td className="font-bold">{f(p, 'part_no')}</td>
+                  <tr key={p.id} className={hasDrawing(p) ? '' : 'bg-amber-50/40'}>
+                    <td className="font-bold whitespace-nowrap">{f(p, 'part_no')}</td>
                     <td>{f(p, 'part_name')}</td>
                     <td>{p.material || '—'}</td>
                     <td>{f(p, 'thickness_mm') ?? '—'}</td>
                     <td>{p.quantity}</td>
                     <td>
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate max-w-[180px]" title={f(p, 'file_name')}>{f(p, 'file_name') || '—'}</span>
-                        {p.revision > 0 && <span className="text-[10px] font-bold text-amber-700">R{p.revision}</span>}
-                        {f(p, 'file_url') && <a className={btnGhost} href={f(p, 'file_url')} download={f(p, 'file_name')} title="Download" aria-label="Download"><Download className="w-3.5 h-3.5" /></a>}
-                        <button className={btnGhost} onClick={() => { setReplacing(p); replaceRef.current?.click(); }} title="Upload a new drawing (new revision)">New drawing</button>
-                      </div>
+                      {hasDrawing(p) ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate max-w-[160px]" title={f(p, 'file_name')}>{f(p, 'file_name') || 'Drawing'}</span>
+                          {p.revision > 0 && <span className="text-[10px] font-bold text-amber-700">R{p.revision}</span>}
+                          <a className={btnGhost} href={f(p, 'file_url')} download={f(p, 'file_name')} title="Download" aria-label="Download"><Download className="w-3.5 h-3.5" /></a>
+                          <button className={btnGhost} disabled={sending} onClick={pick} title="Upload a new drawing (new revision)">
+                            {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'New drawing'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button className={btnPrimary} disabled={sending} onClick={pick}>
+                          {sending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading…</> : <><Upload className="w-3.5 h-3.5" /> Upload design</>}
+                        </button>
+                      )}
                     </td>
-                    <td><span className={`px-2 py-0.5 rounded-lg border font-semibold ${st.cls}`}>{st.label}</span>
-                      <span className="text-slate-500 ml-1">{f(p, 'cut_qty')} / {p.quantity} cut</span></td>
+                    <td className="whitespace-nowrap">
+                      <span className={`px-2 py-0.5 rounded-lg border font-semibold ${st.cls}`}>{st.label}</span>
+                      {hasDrawing(p) && <span className="text-slate-500 ml-1">{f(p, 'cut_qty')} / {p.quantity} cut</span>}
+                    </td>
                     <td>{!p.works?.length && <button className={btnGhost} onClick={() => remove(p)} title="Delete" aria-label="Delete"><Trash2 className="w-3.5 h-3.5 text-rose-600" /></button>}</td>
                   </tr>
                 );
