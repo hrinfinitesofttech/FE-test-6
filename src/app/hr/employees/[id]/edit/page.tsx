@@ -12,6 +12,8 @@ import {
   ERPCheckbox,
 } from '../../../../../components/ui/ERPFormLayout';
 import { toast } from '../../../../../context/ToastContext';
+import { api } from '../../../../../lib/apiClient';
+import { isErpUser } from '../../../../../lib/companyAdmin';
 
 const ALL_ERP_MODULES = [
   { id: 'crm', label: 'CRM & Sales' },
@@ -69,6 +71,8 @@ export default function EditEmployeePage() {
     employmentType: 'full_time' as 'full_time' | 'contract' | 'probation',
     status: 'Active',
     username: '',
+    erpLogin: false,
+    password: '',
     canAssignTasks: false,
     canApproveLeaves: false,
     canManageAttendance: false,
@@ -79,6 +83,7 @@ export default function EditEmployeePage() {
   // The employee list is rebuilt whenever anything in the app refreshes (notifications every few seconds):
   // fill the form only once, or what is being typed would be replaced by the saved values.
   const filledFor = useRef('');
+  const [wasErpUser, setWasErpUser] = useState(false);
   useEffect(() => {
     if (!decodedId || availableEmployees.length === 0 || filledFor.current === decodedId) return;
 
@@ -88,6 +93,7 @@ export default function EditEmployeePage() {
 
     if (emp) {
       filledFor.current = decodedId;
+      setWasErpUser(isErpUser(emp));
       setForm({
         id: emp.id,
         firstName: emp.firstName || emp.name?.split(' ')[0] || '',
@@ -111,6 +117,8 @@ export default function EditEmployeePage() {
         employmentType: (emp.employmentType as any) || 'full_time',
         status: emp.status || 'Active',
         username: emp.username || emp.id,
+        erpLogin: isErpUser(emp),
+        password: '',
         canAssignTasks: Boolean(emp.canAssignTasks),
         canApproveLeaves: Boolean(emp.canApproveLeaves),
         canManageAttendance: Boolean(emp.canManageAttendance),
@@ -129,6 +137,9 @@ export default function EditEmployeePage() {
     if (!form.lastName.trim()) errs.lastName = 'Last name is required';
     if (!form.mobile.trim()) errs.mobile = 'Mobile number is required';
     if (!form.email.trim()) errs.email = 'Email is required';
+    // A new ERP user needs a password to log in with; an existing one keeps theirs when this is left blank.
+    if (form.erpLogin && !wasErpUser && !form.password) errs.password = 'Give a password for the ERP login';
+    else if (form.password && form.password.length < 6) errs.password = 'Password must be at least 6 characters';
 
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -178,8 +189,19 @@ export default function EditEmployeePage() {
         canManageAttendance: form.canManageAttendance,
         canExportData: form.canExportData,
         assignedModules: form.assignedModules,
+        erpLogin: form.erpLogin,
       } as any);
       if (!ok) return;   // the reason is already on screen
+
+      if (form.erpLogin && form.password) {
+        try {
+          await api.employees.resetPassword(form.id, form.password);
+        } catch (err: any) {
+          toast.error(`Profile saved, but the password was not set: ${err?.message || 'Unknown error'}`);
+          return;
+        }
+        toast.success(`ERP login ready: username ${form.username}. They will be asked to change the password at first login.`);
+      }
 
       toast.success(`Employee ${fullName} updated successfully!`);
       router.push('/hr/employees');
@@ -406,7 +428,30 @@ export default function EditEmployeePage() {
             value={form.username}
             onChange={() => {}}
           />
+          <div className="flex flex-col justify-end">
+            <ERPCheckbox
+              label="ERP login user (can log in to the ERP)"
+              checked={form.erpLogin}
+              onChange={v => setForm({ ...form, erpLogin: v })}
+            />
+          </div>
+          {form.erpLogin && (
+            <ERPInput
+              label={wasErpUser ? 'New password (leave blank to keep the current one)' : 'Login password'}
+              required={!wasErpUser}
+              type="password"
+              value={form.password}
+              onChange={e => setForm({ ...form, password: e.target.value })}
+              placeholder="At least 6 characters"
+              error={errors.password}
+            />
+          )}
         </ERPFormGrid>
+        {form.erpLogin && !wasErpUser && (
+          <p className="mt-2 text-xs text-slate-500">
+            After saving, this employee shows on Users &amp; Employees. Give their modules and pages there (sliders icon).
+          </p>
+        )}
 
         {/* Operational Authorities Checkboxes */}
         <div className="mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200">
