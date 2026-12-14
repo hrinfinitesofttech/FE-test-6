@@ -7,6 +7,7 @@ import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPage
 import { formatDate } from '../../../lib/utils';
 import { uploadDesignFile } from '../../../lib/designFiles';
 import { DxfViewer } from '../../../components/designer/DxfViewer';
+import { DesignParts } from '../../../components/designer/DesignParts';
 import { toast } from '../../../context/ToastContext';
 import {
   Palette,
@@ -66,6 +67,7 @@ export default function DesignJobsPage() {
 
   // Upload Modal State
   const [uploadingJob, setUploadingJob] = useState<DesignJob | null>(null);
+  const [partsJob, setPartsJob] = useState<DesignJob | null>(null);
   const [modalUploadFiles, setModalUploadFiles] = useState<UploadedDesignFile[]>([]);
   const [modalDrawingTitle, setModalDrawingTitle] = useState('');
   const [modalDrawingCategory, setModalDrawingCategory] = useState<'GA' | 'Fabrication' | 'P&ID' | 'Electrical' | 'Layout' | '3D Model'>('GA');
@@ -300,6 +302,15 @@ export default function DesignJobsPage() {
   };
 
   const isSavedDesignJob = (id: string) => designJobs.some((x) => x.id === id);
+
+  // Parts are saved on the server against the job, so a job that is still only a planning task is saved first
+  const openParts = async (job: DesignJob) => {
+    try {
+      setPartsJob(isSavedDesignJob(job.id) ? job : await createDesignJobFromPlan(job));
+    } catch (err: any) {
+      toast.error(err?.data?.error || err?.message || 'The design job could not be opened');
+    }
+  };
 
   // Save Uploaded Design
   const handleSaveUploadDesign = async (andComplete = false) => {
@@ -637,6 +648,17 @@ export default function DesignJobsPage() {
               <span>{job.drawingFileName || (job.attachments && job.attachments.length > 0) ? 'Update Design' : 'Upload Design'}</span>
             </button>
 
+            {/* Part-wise drawings: each part goes to Nesting on its own */}
+            <button
+              type="button"
+              onClick={() => openParts(job)}
+              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-crm-brand-600 text-slate-700 hover:text-crm-brand-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
+              title="Upload the drawing of each part"
+            >
+              <Layers className="w-3.5 h-3.5 text-crm-brand-600" />
+              <span>Parts</span>
+            </button>
+
             {/* Complete Work Button */}
             {!isCompleted ? (
               <button
@@ -759,6 +781,8 @@ export default function DesignJobsPage() {
       {/* ========================================================================= */}
       {/* MODAL 1: UPLOAD DESIGN / DRAWING IMAGE & COMPLETE WORK                     */}
       {/* ========================================================================= */}
+      {partsJob && <DesignParts job={partsJob} onClose={() => setPartsJob(null)} />}
+
       {uploadingJob && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-5 my-8">

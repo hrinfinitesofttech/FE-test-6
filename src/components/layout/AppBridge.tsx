@@ -30,7 +30,7 @@ const SELF_SERVICE = [
 function buildMenu(user: any) {
   const modules = PAGE_REGISTRY.map((m) => {
     const pages = m.pages.map((p) => ({ href: p.href, label: p.label }));
-    if (m.id === 'nesting') pages.unshift({ href: '/nesting/designs', label: 'Designs for Cutting' });
+    if (m.id === 'nesting') pages.unshift({ href: '/nesting/dashboard', label: 'Dashboard' }, { href: '/nesting/cutting', label: 'Cutting Work' });
     if (m.id === 'settings' && isAdminUser(user)) pages.unshift({ href: '/settings/approval-setup', label: 'Approval Setup' });
     return { id: m.id, name: m.name, pages: pages.filter((p) => isRouteAllowed(p.href, user)) };
   }).filter((m) => m.pages.length > 0);

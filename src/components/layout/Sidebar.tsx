@@ -762,10 +762,16 @@ export function Sidebar() {
 
           {nestingOpen && !sidebarCollapsed && (
             <div className="ml-3.5 pl-2.5 my-1 border-l border-[color:var(--crm-border-default)] space-y-0.5">
-              {pageVisible('/nesting/designs') && (
-                <Link href="/nesting/designs" className={subNavItemClass('/nesting/designs')}>
+              {pageVisible('/nesting/dashboard') && (
+                <Link href="/nesting/dashboard" className={subNavItemClass('/nesting/dashboard')}>
+                  <LayoutDashboard className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
+                  <span>Dashboard</span>
+                </Link>
+              )}
+              {pageVisible('/nesting/cutting') && (
+                <Link href="/nesting/cutting" className={subNavItemClass('/nesting/cutting')}>
                   <PencilRuler className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                  <span>Designs for Cutting</span>
+                  <span>Cutting Work</span>
                 </Link>
               )}
               {pageVisible('/nesting') && (

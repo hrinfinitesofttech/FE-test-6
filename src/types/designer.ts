@@ -316,6 +316,8 @@ export interface BOMItem {
   rate?: number;
   totalEstimatedAmount: number;
   pCode?: 'C' | 'B' | 'OC' | 'P' | 'M' | string;
+  /** kg per piece when typed in; otherwise worked out from thk x size x mat (lib/bomLine) */
+  weight?: number;
   thk?: string;
   thickness?: string;
   size?: string;

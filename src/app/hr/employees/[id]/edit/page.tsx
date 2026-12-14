@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useERP } from '../../../../../context/ERPContext';
 import {
@@ -25,6 +25,14 @@ const ALL_ERP_MODULES = [
   { id: 'hr', label: 'HR & Payroll' },
   { id: 'accounting', label: 'Accounts & Finance' },
 ];
+
+/** A date input needs yyyy-mm-dd; the server may give a full timestamp or dd/mm/yyyy. */
+function toDateInput(value?: string | null) {
+  const v = String(value || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+  const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : '';
+}
 
 export default function EditEmployeePage() {
   const router = useRouter();
@@ -68,21 +76,25 @@ export default function EditEmployeePage() {
     assignedModules: [] as string[],
   });
 
+  // The employee list is rebuilt whenever anything in the app refreshes (notifications every few seconds):
+  // fill the form only once, or what is being typed would be replaced by the saved values.
+  const filledFor = useRef('');
   useEffect(() => {
-    if (!decodedId || availableEmployees.length === 0) return;
+    if (!decodedId || availableEmployees.length === 0 || filledFor.current === decodedId) return;
 
     const emp = availableEmployees.find(
       e => e.id === decodedId || e.id?.toLowerCase() === decodedId?.toLowerCase()
     );
 
     if (emp) {
+      filledFor.current = decodedId;
       setForm({
         id: emp.id,
         firstName: emp.firstName || emp.name?.split(' ')[0] || '',
         lastName: emp.lastName || emp.name?.split(' ').slice(1).join(' ') || '',
         gender: (emp.gender as any) || 'male',
-        dob: emp.dob || '',
-        mobile: emp.mobile || emp.phone || '',
+        dob: toDateInput(emp.dob || (emp as any).dateOfBirth || (emp as any).date_of_birth),
+        mobile: String(emp.mobile || emp.phone || (emp as any).mobileNumber || '').replace(/^\+?91[\s-]?(?=\d{10}$)/, ''),
         email: emp.email || '',
         address: emp.address || '',
         workLocation: emp.workLocation || '',
@@ -191,7 +203,7 @@ export default function EditEmployeePage() {
     value: d.id,
   }));
 
-  const designationList = designations.length > 0
+  const designationBase = designations.length > 0
     ? designations.map(d => ({ label: d.designationName, value: d.designationName }))
     : [
         { label: 'Director / Management', value: 'Director' },
@@ -204,6 +216,10 @@ export default function EditEmployeePage() {
         { label: 'HR Officer', value: 'HR Officer' },
         { label: 'Sales Executive', value: 'Sales Executive' },
       ];
+  // the saved designation stays selectable even when it is not (or no longer) in the master list
+  const designationList = form.designation && !designationBase.some(d => d.value === form.designation)
+    ? [{ label: form.designation, value: form.designation }, ...designationBase]
+    : designationBase;
 
   const managerOptions = [
     { label: 'None / Top Management', value: '' },
@@ -218,8 +234,9 @@ export default function EditEmployeePage() {
   return (
     <ERPFormLayout
       breadcrumbs={['DASHBOARD', 'HR & PAYROLL', 'EMPLOYEE MASTER', form.id || 'UPDATE']}
+      actionTitle="UPDATE"
+      submitLabel="Update & Save"
       onCancel={() => router.push('/hr/employees')}
-      onSaveDraft={() => handleUpdate()}
       onSubmit={handleUpdate}
       isSubmitting={submitting}
     >

@@ -40,16 +40,19 @@ import { BomTemplate, copyLines, loadTemplates } from '../../../components/desig
 import { NumInput } from '@/components/ui/NumInput';
 import { ItemSuggestInput, StockNote } from '@/components/designer/ItemSuggestInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
+import { ProcessBadges, ProcessPicker } from '@/components/designer/ProcessPicker';
+import { isPurchase, kg, lineWeight, pieceWeightKg, processList } from '@/lib/bomLine';
 
 interface NewBOMFormItem {
   id: string;
   partNumber: string; // BOM Code
   description: string; // DESCRIPTION
-  pCode: string; // P. (C, B, OC, P, M)
+  pCode: string; // P. one or more of C, B, OC, P, M joined by '+', e.g. "OC+B"
   thk: string; // THK
   size: string; // SIZE
   mat: string; // MAT
   quantity: number; // QTY
+  weight?: string; // kg per piece typed in; blank = worked out from THK x SIZE x MAT
   remarks?: string; // REMARK
   unit?: string;
   estimatedRate?: number;
@@ -59,49 +62,7 @@ interface NewBOMFormItem {
   item_type?: 'RAW_MATERIAL' | 'FABRICATED' | 'BOUGHT_OUT' | 'CONSUMABLE' | 'HARDWARE' | 'ELECTRICAL';
 }
 
-const renderPBadge = (code?: string) => {
-  const c = (code || 'C').toUpperCase();
-  if (c === 'C') {
-    return (
-      <span className="px-2 py-0.5 rounded font-mono font-black text-[11px] bg-blue-100 text-blue-900 border border-blue-300" title="C = CUTTING LASER & PLASMA">
-        C
-      </span>
-    );
-  }
-  if (c === 'B') {
-    return (
-      <span className="px-2 py-0.5 rounded font-mono font-black text-[11px] bg-purple-100 text-purple-900 border border-purple-300" title="B = BENDING">
-        B
-      </span>
-    );
-  }
-  if (c === 'OC') {
-    return (
-      <span className="px-2 py-0.5 rounded font-mono font-black text-[11px] bg-amber-100 text-amber-900 border border-amber-300" title="OC = OTHER CUTTING">
-        OC
-      </span>
-    );
-  }
-  if (c === 'P') {
-    return (
-      <span className="px-2 py-0.5 rounded font-mono font-black text-[11px] bg-emerald-100 text-emerald-900 border border-emerald-300" title="P = PURCHASE & STORE">
-        P
-      </span>
-    );
-  }
-  if (c === 'M') {
-    return (
-      <span className="px-2 py-0.5 rounded font-mono font-black text-[11px] bg-rose-100 text-rose-900 border border-rose-300" title="M = MACHINING">
-        M
-      </span>
-    );
-  }
-  return (
-    <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-slate-100 text-slate-800 border border-slate-300">
-      {c}
-    </span>
-  );
-};
+const renderPBadge = (code?: string) => <ProcessBadges code={code} />;
 
 export default function MasterBOMPage() {
   const [mounted, setMounted] = useState(false);
@@ -251,6 +212,7 @@ export default function MasterBOMPage() {
         'SIZE',
         'MAT',
         'QTY',
+        'WEIGHT (KG)',
         'REMARK',
       ],
     ];
@@ -274,7 +236,7 @@ export default function MasterBOMPage() {
         `"${thk.replace(/"/g, '""')}"`,
         `"${size.replace(/"/g, '""')}"`,
         `"${mat.replace(/"/g, '""')}"`,
-        String(qty),
+        kg(lineWeight(itm).piece === null ? null : lineWeight(itm).piece! * qty),
         `"${remark.replace(/"/g, '""')}"`,
       ]);
     });
@@ -502,11 +464,12 @@ export default function MasterBOMPage() {
         mat: line.mat || 'SS 316',
         material: line.mat || 'SS 316',
         quantity: qty,
+        weight: line.weight === '' || line.weight == null ? undefined : Number(line.weight),
         unit: 'NOS',
         remarks: line.remarks || '',
-        procurement: (line.pCode === 'P' ? 'PURCHASE' : 'FABRICATE') as any,
-        procurementType: (line.pCode === 'P' ? 'Purchase' : 'In-House') as any,
-        itemType: (line.pCode === 'P' ? 'Bought-Out' : 'Fabricated') as any,
+        procurement: (isPurchase(line.pCode) ? 'PURCHASE' : 'FABRICATE') as any,
+        procurementType: (isPurchase(line.pCode) ? 'Purchase' : 'In-House') as any,
+        itemType: (isPurchase(line.pCode) ? 'Bought-Out' : 'Fabricated') as any,
         estimatedRate: 0,
         totalEstimatedAmount: 0,
       };
@@ -556,6 +519,7 @@ export default function MasterBOMPage() {
   const [size, setSize] = useState('');
   const [mat, setMat] = useState('SS 316');
   const [quantity, setQuantity] = useState(1);
+  const [weight, setWeight] = useState('');
   const [remarks, setRemarks] = useState('');
 
   const handleOpenAddItem = () => {
@@ -569,6 +533,7 @@ export default function MasterBOMPage() {
     setSize('');
     setMat('SS 316');
     setQuantity(1);
+    setWeight('');
     setRemarks('');
     setIsAddItemModalOpen(true);
   };
@@ -583,6 +548,7 @@ export default function MasterBOMPage() {
     setSize(item.size || item.specification || '');
     setMat(item.mat || item.materialGrade || item.material || 'SS 316');
     setQuantity(Number(item.quantity ?? (item as any).qty ?? 1));
+    setWeight((item as any).weight != null ? String((item as any).weight) : '');
     setRemarks(item.remarks || '');
     setIsAddItemModalOpen(true);
   };
@@ -592,6 +558,7 @@ export default function MasterBOMPage() {
     if (!activeBOM) return;
 
     const qty = Number(quantity) || 1;
+    const weightValue = weight.trim() === '' ? undefined : Number(weight);
 
     if (editingItemId) {
       const updatedItems = activeBOM.items.map((i) =>
@@ -608,10 +575,11 @@ export default function MasterBOMPage() {
               material: mat,
               specification: size,
               quantity: qty,
+              weight: weightValue,
               remarks,
-              procurement: (pCode === 'P' ? 'PURCHASE' : 'FABRICATE') as any,
-              procurementType: (pCode === 'P' ? 'Purchase' : 'In-House') as any,
-              itemType: (pCode === 'P' ? 'Bought-Out' : 'Fabricated') as any,
+              procurement: (isPurchase(pCode) ? 'PURCHASE' : 'FABRICATE') as any,
+              procurementType: (isPurchase(pCode) ? 'Purchase' : 'In-House') as any,
+              itemType: (isPurchase(pCode) ? 'Bought-Out' : 'Fabricated') as any,
             }
           : i
       );
@@ -643,11 +611,12 @@ export default function MasterBOMPage() {
       material: mat,
       specification: size,
       quantity: qty,
+      weight: weightValue,
       unit: 'NOS',
       remarks,
-      procurement: (pCode === 'P' ? 'PURCHASE' : 'FABRICATE') as any,
-      procurementType: (pCode === 'P' ? 'Purchase' : 'In-House') as any,
-      itemType: (pCode === 'P' ? 'Bought-Out' : 'Fabricated') as any,
+      procurement: (isPurchase(pCode) ? 'PURCHASE' : 'FABRICATE') as any,
+      procurementType: (isPurchase(pCode) ? 'Purchase' : 'In-House') as any,
+      itemType: (isPurchase(pCode) ? 'Bought-Out' : 'Fabricated') as any,
       estimatedRate: 0,
       totalEstimatedAmount: 0,
     };
@@ -722,9 +691,17 @@ export default function MasterBOMPage() {
       if (itemTypeFilter === 'all') return true;
 
       const pCode = (item.pCode || (item.procurement === 'PURCHASE' ? 'P' : 'C')).toUpperCase();
-      return pCode === itemTypeFilter.toUpperCase();
+      return processList(pCode).includes(itemTypeFilter.toUpperCase());
     });
   }, [activeBOM, searchQuery, itemTypeFilter]);
+
+  const totalBOMWeight = useMemo(
+    () => (activeBOM?.items || []).reduce((sum, itm) => {
+      const w = lineWeight(itm);
+      return sum + (w.piece === null ? 0 : w.piece * Number(itm.quantity ?? (itm as any).qty ?? 1));
+    }, 0),
+    [activeBOM]
+  );
 
   const totalBOMCost = useMemo(() => {
     if (!activeBOM) return 0;
@@ -1155,7 +1132,7 @@ export default function MasterBOMPage() {
                 {activeBOM.items?.length || 0} Items
               </span>
               <span className="text-[10px] text-[color:var(--crm-text-secondary)] block">
-                Itemized Bill of Materials
+                Total weight: {kg(totalBOMWeight) || '0'} kg
               </span>
             </div>
 
@@ -1300,6 +1277,7 @@ export default function MasterBOMPage() {
                     <th className="p-3">SIZE</th>
                     <th className="p-3 text-center w-24">MAT</th>
                     <th className="p-3 text-center w-16">QTY</th>
+                    <th className="p-3 text-center w-24">WEIGHT (KG)</th>
                     <th className="p-3">REMARK</th>
                     <th className="p-3 w-36">IN STORE</th>
                     <th className="p-3 text-center w-28">ACTIONS</th>
@@ -1378,6 +1356,20 @@ export default function MasterBOMPage() {
                           {/* QTY */}
                           <td className="p-3 text-center font-mono font-black text-xs text-[color:var(--crm-text-primary)]">
                             {qty}
+                          </td>
+
+                          {/* WEIGHT: per piece from THK x SIZE x MAT (or as typed) x QTY */}
+                          <td className="p-3 text-center font-mono text-xs">
+                            {(() => {
+                              const w = lineWeight(item);
+                              if (w.piece === null) return <span className="text-slate-400" title="Thickness / size could not be read">-</span>;
+                              return (
+                                <span title={w.auto ? 'Worked out from thickness, size and material' : 'Typed in'}>
+                                  <b>{kg(w.piece * qty)}</b>
+                                  <span className="block text-[10px] text-slate-500">{kg(w.piece)}/pc{w.auto ? '' : ' ✎'}</span>
+                                </span>
+                              );
+                            })()}
                           </td>
 
                           {/* REMARK */}
@@ -1579,6 +1571,7 @@ export default function MasterBOMPage() {
                         <th className="p-2 w-32">SIZE</th>
                         <th className="p-2 w-24 text-center">MAT</th>
                         <th className="p-2 w-16 text-center">QTY</th>
+                        <th className="p-2 w-24 text-center">WEIGHT KG/PC</th>
                         <th className="p-2 w-28">REMARK</th>
                         <th className="p-2 w-10 text-center"></th>
                       </tr>
@@ -1606,17 +1599,7 @@ export default function MasterBOMPage() {
 
                           {/* P. (Process Code) */}
                           <td className="p-1.5">
-                            <select
-                              value={line.pCode || 'C'}
-                              onChange={(e: any) => handleUpdateCreateLine(line.id, 'pCode', e.target.value)}
-                              className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-1.5 py-1 text-[11px] font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
-                            >
-                              <option value="C">C (Cutting)</option>
-                              <option value="B">B (Bending)</option>
-                              <option value="OC">OC (Other Cutting)</option>
-                              <option value="P">P (Purchase)</option>
-                              <option value="M">M (Machining)</option>
-                            </select>
+                            <ProcessPicker compact value={line.pCode || 'C'} onChange={(v) => handleUpdateCreateLine(line.id, 'pCode', v)} />
                           </td>
 
                           {/* THK */}
@@ -1662,6 +1645,20 @@ export default function MasterBOMPage() {
                               onChange={(e) => handleUpdateCreateLine(line.id, 'quantity', Number(e.target.value))}
                               className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-1.5 py-1 text-xs font-mono font-bold text-center text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
                               required
+                            />
+                          </td>
+
+                          {/* WEIGHT per piece: blank = worked out */}
+                          <td className="p-1.5">
+                            <NumInput
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={line.weight ?? ''}
+                              onChange={(e) => handleUpdateCreateLine(line.id, 'weight', e.target.value)}
+                              placeholder={kg(pieceWeightKg(line.thk, line.size, line.mat)) || 'kg'}
+                              title="Blank = worked out from THK, SIZE and MAT"
+                              className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-1.5 py-1 text-xs font-mono text-center text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
                             />
                           </td>
 
@@ -1781,17 +1778,7 @@ export default function MasterBOMPage() {
                   <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
                     P. (PROCESS CODE):
                   </label>
-                  <select
-                    value={pCode}
-                    onChange={(e: any) => setPCode(e.target.value)}
-                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="C">C - Cutting Laser & Plasma</option>
-                    <option value="B">B - Bending</option>
-                    <option value="OC">OC - Other Cutting</option>
-                    <option value="P">P - Purchase & Store</option>
-                    <option value="M">M - Machining</option>
-                  </select>
+                  <ProcessPicker value={pCode} onChange={setPCode} />
                 </div>
               </div>
 
@@ -1876,7 +1863,23 @@ export default function MasterBOMPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
+                <div>
+                  <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
+                    WEIGHT (KG / PIECE):
+                  </label>
+                  <NumInput
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    placeholder={pieceWeightKg(thk, size, mat) === null ? 'kg' : `${kg(pieceWeightKg(thk, size, mat))} (auto)`}
+                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
+                  />
+                  <span className="text-[10px] text-[color:var(--crm-text-secondary)]">Blank = worked out from THK, SIZE and MAT</span>
+                </div>
+
+                <div>
                   <label className="text-[10px] font-bold text-[color:var(--crm-text-secondary)] block mb-1">
                     REMARK / NOTES:
                   </label>

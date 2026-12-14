@@ -10,7 +10,33 @@ import { inputCls, labelCls } from './ui';
 import { f, NEST, nestGet, sheetSize } from './nesting';
 
 /** A new cutting work. For our own projects only those whose design is uploaded can be picked. */
-export function NewCuttingWork({ designId = '', onClose }: { designId?: string; onClose: () => void }) {
+export function NewCuttingWork({ designId = '', part, onClose }: { designId?: string; part?: any; onClose: () => void }) {
+  if (part) return <PartCuttingWork part={part} onClose={onClose} />;
+  return <ProjectCuttingWork designId={designId} onClose={onClose} />;
+}
+
+/** Nesting one uploaded part: what to cut and the quantity come from the part. */
+function PartCuttingWork({ part, onClose }: { part: any; onClose: () => void }) {
+  const left = Math.max(1, part.quantity - Number(f(part, 'cut_qty') || 0));
+  const thk = f(part, 'thickness_mm');
+  const [v, setV] = useState({ quantity: String(left), materialNote: [part.material, thk ? `${thk} mm` : ''].filter(Boolean).join(', '), requiredDate: '', remarks: '' });
+  const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
+  return (
+    <FormModal title={`Start nesting — ${f(part, 'part_no')} ${f(part, 'part_name')}`} onClose={onClose}
+      onSave={() => api.post(`${NEST}/works/`, { ...v, designPartId: part.id })}>
+      <div className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <b>{f(part, 'label')}</b>
+        <div className="text-slate-600">Part {f(part, 'part_no')} · {f(part, 'part_name')} · needed {part.quantity}, cut {f(part, 'cut_qty') || 0} · drawing {f(part, 'file_name')}</div>
+      </div>
+      <Field label="Quantity to cut *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
+      <Field label="Material / thickness"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} /></Field>
+      <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
+      <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
+    </FormModal>
+  );
+}
+
+function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: () => void }) {
   const { customers } = useERP();
   const [designs, setDesigns] = useState<any[] | null>(null);
   const [v, setV] = useState({ projectType: 'internal', designJobId: designId, customerName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });

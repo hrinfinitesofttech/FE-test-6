@@ -109,7 +109,7 @@ export default function NestingWorkPage() {
                 {f(w, 'material_note') ? ` · material: ${f(w, 'material_note')}` : ''}
               </div>
               {w.remarks && <div className="text-[11px] text-slate-500">Note: {w.remarks}</div>}
-              {f(w, 'design_job_id') && <Link className="text-[11px] font-semibold text-crm-brand-700 underline" href={`/nesting/designs?design=${f(w, 'design_job_id')}`}>See design</Link>}
+              {f(w, 'design_job_id') && <Link className="text-[11px] font-semibold text-crm-brand-700 underline" href={`/nesting/cutting?design=${f(w, 'design_job_id')}`}>See design</Link>}
               {f(w, 'decided_by') && (
                 <div className="text-[11px] text-slate-500">
                   {w.status === 'rejected' ? 'Rejected' : 'Approved'} by {f(w, 'decided_by')} on {when(f(w, 'decided_at'))}
