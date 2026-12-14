@@ -1991,55 +1991,33 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         rejectionReason: item.rejectionReason || item.rejection_reason || item.disapprovalReason || item.disapproval_reason || '',
       };
 
-      const jobKey = jobNo ? `JOB_${jobNo.toLowerCase()}` : '';
-      const prjKey = prjId ? `PRJ_${prjId.toLowerCase()}` : '';
-
+      // Two records are one job only when they have the same number, or were both made for the same planning task.
+      // (Jobs were once merged just for sharing a project: many different jobs then showed as ONE row whose title
+      // and designer changed with the order the list happened to come in.)
+      const task = String(item.planningTaskId || item.planning_task_id || '').trim();
       let targetKey = primaryKey;
-      if (jobKey && semanticMap.has(jobKey)) {
-        targetKey = semanticMap.get(jobKey)!;
-      } else if (prjKey && semanticMap.has(prjKey)) {
-        targetKey = semanticMap.get(prjKey)!;
-      }
-      // Jobs made for two different planning tasks are two jobs, with their own files, even within one project
-      const task = (j: any) => j?.planningTaskId || j?.planning_task_id || '';
-      if (targetKey !== primaryKey && task(normalized) && task(map.get(targetKey)) && task(normalized) !== task(map.get(targetKey))) {
-        targetKey = primaryKey;
-      }
+      if (!map.has(targetKey) && task && semanticMap.has(`TASK_${task}`)) targetKey = semanticMap.get(`TASK_${task}`)!;
 
       if (map.has(targetKey)) {
         const existing = map.get(targetKey)!;
-        const winnerStatus =
-          existing.status === 'released_to_production' || normalized.status === 'released_to_production'
-            ? 'released_to_production'
-            : existing.status === 'approved' || normalized.status === 'approved'
-            ? 'approved'
-            : existing.status === 'rejected' || normalized.status === 'rejected'
-            ? 'rejected'
-            : (normalized.status || existing.status);
-
-        const existingNum = parseInt((existing.designJobNumber.match(/\d+$/) || ['0'])[0], 10);
-        const normNum = parseInt((normalized.designJobNumber.match(/\d+$/) || ['0'])[0], 10);
-        const bestDesNo = normNum >= existingNum ? normalized.designJobNumber : existing.designJobNumber;
-        const bestJobNo = normalized.jobNumber ? normalized.jobNumber : existing.jobNumber;
-
-        map.set(targetKey, {
-          ...existing,
-          ...normalized,
-          id: targetKey,
-          designJobNumber: bestDesNo,
-          jobNumber: bestJobNo,
-          status: winnerStatus,
-          remarks: normalized.remarks || existing.remarks,
-          approvedBy: normalized.approvedBy || existing.approvedBy,
-          approvedDate: normalized.approvedDate || existing.approvedDate,
-          disapprovedBy: normalized.disapprovedBy || existing.disapprovedBy,
-          disapprovalReason: normalized.disapprovalReason || existing.disapprovalReason,
-          rejectionReason: normalized.rejectionReason || existing.rejectionReason,
-        });
+        // The record kept is chosen by a fixed rule, never by list order, so the screen shows the same every time
+        const rank = (j: DesignJob) => [
+          j.status === 'released_to_production' ? 3 : j.status === 'approved' ? 2 : j.status === 'rejected' ? 1 : 0,
+          j.drawingFileName || j.fileUrl || (j.attachments && j.attachments.length) ? 1 : 0,
+          String(j.designJobNumber || '').startsWith('DES-PRJ-') ? 0 : 1,
+        ];
+        const better = (x: DesignJob, y: DesignJob) => {
+          const rx = rank(x), ry = rank(y);
+          for (let i = 0; i < rx.length; i++) if (rx[i] !== ry[i]) return rx[i] > ry[i];
+          return String(x.designJobNumber || '') > String(y.designJobNumber || '');
+        };
+        const [win, lose] = better(normalized, existing) ? [normalized, existing] : [existing, normalized];
+        const filled: any = { ...lose };
+        Object.entries(win).forEach(([k, v]) => { if (v !== '' && v !== null && v !== undefined) filled[k] = v; });
+        map.set(targetKey, { ...filled, id: win.id, designJobNumber: win.designJobNumber });
       } else {
         map.set(primaryKey, normalized);
-        if (jobKey) semanticMap.set(jobKey, primaryKey);
-        if (prjKey) semanticMap.set(prjKey, primaryKey);
+        if (task) semanticMap.set(`TASK_${task}`, primaryKey);
       }
     }
     return sortByLatestDesc(Array.from(map.values()));
@@ -3842,7 +3820,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           const seenIds = new Set<string>();
 
           rawDesignJobs.forEach((j: any) => {
-            const local = localMap.get(j.id) || localMap.get(j.designJobNumber) || localMap.get(j.design_job_number) || localMap.get(j.job_number) || localMap.get(j.jobNumber);
+            // matched by the design job's own number only (one project can have several design jobs)
+            const found = localMap.get(j.id) || localMap.get(j.designJobNumber) || localMap.get(j.design_job_number);
+            // a browser copy with the same number but another project is a different job: never mix the two
+            const serverPrj = j.projectId || j.project_id;
+            const local = found && (!found.projectId || !serverPrj || found.projectId === serverPrj) ? found : undefined;
             const isReleased =
               String(j.status || '').toLowerCase() === 'released_to_production' ||
               String(j.status || '').toLowerCase() === 'approved' ||
@@ -3877,6 +3859,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           });
 
           localMap.forEach((localJob) => {
+            // An old browser-only copy made from a planning task is dropped: the Design Jobs page lists that task
+            // from the planning itself, and the copy's made-up number could belong to another job on the server.
+            if (localJob && localJob.planningTaskId) return;
             if (localJob && localJob.id && !seenIds.has(localJob.id) && !seenIds.has(localJob.designJobNumber)) {
               seenIds.add(localJob.id);
               if (localJob.designJobNumber) seenIds.add(localJob.designJobNumber);
@@ -5477,30 +5462,39 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return out || prev;
     };
 
+    // These copies from the planning only FILL IN what a job does not have yet, and only move a status forward.
+    // They never replace what was saved on the server: replacing it made names, notes and counts on the pages
+    // flip for a moment until the next server load put the saved value back.
+    const blank = (v?: string) => !v || !String(v).trim() || ['unassigned', 'design team', 'design dept'].includes(String(v).trim().toLowerCase());
+
     // 1. ENGINEERING & DESIGN: only update a design job the user created
     setDesignJobs((prev) => syncFirstPerProject(prev, (existing, pi) => {
       const prj = projectJobs[pi];
       const d = designByPrj.get(pi)!;
       if (!d.stage) return null; // the project's planning has not loaded yet: nothing to copy
-      const requiredDate = d.stage?.plannedEnd || prj.deliveryDate;
-      // The planning stage may move a job forward, never back: a job the designer finished or that is
-      // being worked on keeps its status (going back made the page counts jump to and fro).
       const rank = (s?: string, done?: unknown) =>
         done || ['approved', 'released_to_production', 'bom_approved', 'completed'].includes(String(s)) ? 2 : s === 'in_progress' ? 1 : 0;
       const status = rank(d.status) > rank(existing.status, existing.completedDate) ? d.status : existing.status;
-      if (existing.assignedDesigner === d.names && existing.status === status && existing.requiredDate === requiredDate) return null;
-      return { ...existing, assignedDesigner: d.names, status, requiredDate, remarks: d.stage?.remarks || existing.remarks };
+      const assignedDesigner = blank(existing.assignedDesigner) && d.names ? d.names : existing.assignedDesigner;
+      const requiredDate = existing.requiredDate || d.stage.plannedEnd || prj.deliveryDate;
+      const remarks = existing.remarks || d.stage.remarks || '';
+      if (existing.assignedDesigner === assignedDesigner && existing.status === status && existing.requiredDate === requiredDate && (existing.remarks || '') === remarks) return null;
+      return { ...existing, assignedDesigner, status, requiredDate, remarks };
     }));
 
-    // 2. PRODUCTION: only update an existing manufacturing job
+    // 2. PRODUCTION: only update an existing manufacturing job (progress and status only go forward)
     setManufacturingJobs((prev) => syncFirstPerProject(prev, (existing, pi) => {
       const prj = projectJobs[pi];
       const supervisor = prodByPrj.get(pi) || '';
-      if (existing.productionManager === supervisor && existing.productionProgress === prj.progressPercent) return null;
-      return {
-        ...existing, productionManager: supervisor, productionProgress: prj.progressPercent,
-        status: prj.progressPercent >= 100 ? 'Completed' : prj.progressPercent > 50 ? 'In Production' : 'Planning',
-      };
+      const productionManager = blank(existing.productionManager) && supervisor ? supervisor : existing.productionManager;
+      const productionProgress = Math.max(Number(existing.productionProgress) || 0, Number(prj.progressPercent) || 0);
+      // later steps (QC Pending, WIP, ...) and On Hold / Cancelled set by people are never pulled back
+      const stRank = (st?: string) =>
+        st === 'Completed' || st === 'Cancelled' ? 3 : ['In Production', 'WIP', 'QC Pending', 'On Hold'].includes(String(st)) ? 2 : st === 'Pending' || st === 'Planning' || !st ? 0 : 1;
+      const fromPrj = productionProgress >= 100 ? 'Completed' : productionProgress > 50 ? 'In Production' : 'Planning';
+      const status = stRank(fromPrj) > stRank(existing.status) ? fromPrj : existing.status;
+      if (existing.productionManager === productionManager && existing.productionProgress === productionProgress && existing.status === status) return null;
+      return { ...existing, productionManager, productionProgress, status } as typeof existing;
     }));
 
     // 3. WORK ORDERS: only update existing ones
@@ -9019,79 +9013,34 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const matchedDesignTasks = recordData.tasks.filter((t) => isDesignTask(t.taskName, t.assignedPersons));
       const tasksToSync = matchedDesignTasks.length > 0 ? matchedDesignTasks : [];
 
-      if (tasksToSync.length > 0) {
-        setDesignJobs((prev) => {
-          let updated = [...prev];
-          tasksToSync.forEach((task, idx) => {
-            const existingIdx = updated.findIndex(
-              (j) =>
-                (j.planningTaskId && j.planningTaskId === task.id) ||
-                (j.projectId === recordData.projectId && (j.drawingTitle || '').toLowerCase() === (task.taskName || '').toLowerCase())
-            );
-
-            if (existingIdx >= 0) {
-              const existing = updated[existingIdx];
-              updated[existingIdx] = {
-                ...existing,
-                productName: recordData.productName || existing.productName,
-                customerName: recordData.customerName || existing.customerName,
-                customerPoNumber: recordData.customerPoNumber || existing.customerPoNumber,
-                assignedDesigner: task.assignedPersons && task.assignedPersons.length > 0 ? task.assignedPersons.join(', ') : existing.assignedDesigner,
-                startDate: task.startDate || existing.startDate,
-                requiredDate: task.endDate || existing.requiredDate,
-                targetCompletionDate: task.endDate || existing.targetCompletionDate,
-                durationDays: task.durationDays || existing.durationDays,
-                status: task.status === 'completed' ? 'approved' : existing.status,
-                drawingTitle: task.taskName,
-                planningTaskId: task.id,
-                planningId: savedRecord.id,
-              };
-            } else {
-              let maxNum = 0;
-              updated.forEach((j) => {
-                const match = (j.id || '').match(/(\d+)$/) || (j.designJobNumber || '').match(/(\d+)$/);
-                if (match) maxNum = Math.max(maxNum, parseInt(match[1], 10));
-              });
-              const desNum = `DES-${new Date().getFullYear()}-${String(maxNum + 1 + idx).padStart(4, '0')}`;
-              const newDesJob: DesignJob = {
-                id: desNum,
-                designJobNumber: desNum,
-                projectId: recordData.projectId,
-                projectNumber: recordData.projectNumber,
-                jobNumber: (recordData as any).jobNumber || recordData.projectNumber,
-                customerId: (recordData as any).customerId || '',
-                customerName: recordData.customerName || 'Customer',
-                customerPoNumber: recordData.customerPoNumber || '',
-                salesOrderNumber: '',
-                productName: recordData.productName || 'Process Equipment',
-                quantity: 1,
-                deliveryDate: recordData.deliveryDate || task.endDate || '',
-                designManager: task.assignedPersons?.[0] || 'Design Dept',
-                assignedDesigner: task.assignedPersons && task.assignedPersons.length > 0 ? task.assignedPersons.join(', ') : 'Design Team',
-                priority: 'high',
-                requiredDate: task.endDate || recordData.deliveryDate || '',
-                startDate: task.startDate || '',
-                targetCompletionDate: task.endDate || '',
-                durationDays: task.durationDays || 0,
-                status: task.status === 'completed' ? 'approved' : 'assigned',
-                remarks: task.remarks || `Auto-created from Project Planning (${recordData.projectNumber})`,
-                activeRevision: 'REV-00',
-                drawingTitle: task.taskName,
-                createdDate: now.split('T')[0],
-                planningTaskId: task.id,
-                planningId: savedRecord.id,
-              };
-              updated = [newDesJob, ...updated];
-            }
-          });
-
-          const deduped = deduplicateDesignJobs(updated);
-          if (typeof window !== 'undefined') {
-            try { localStorage.setItem('UMA_ERP_designJobs', JSON.stringify(deduped)); } catch (_) {}
-          }
-          return deduped;
-        });
-      }
+      // A design job that already exists for a task takes the changes made in the planning, and they are SAVED to
+      // the server (changing only the browser copy was undone by the next server load, so names flipped back).
+      // A task with no design job yet is NOT made into one here: the Design Jobs page lists it from the planning
+      // and saves it to the server (which gives the number) when someone works on it. Numbers made up here
+      // clashed with jobs already on the server, and the two records then swapped places on the screen.
+      tasksToSync.forEach((task) => {
+        const existing = (designJobs || []).find(
+          (j) =>
+            (j.planningTaskId && j.planningTaskId === task.id) ||
+            (j.projectId === recordData.projectId && (j.drawingTitle || '').toLowerCase() === (task.taskName || '').toLowerCase())
+        );
+        if (!existing) return;
+        const patch: Partial<DesignJob> = {
+          productName: recordData.productName || existing.productName,
+          customerName: recordData.customerName || existing.customerName,
+          customerPoNumber: recordData.customerPoNumber || existing.customerPoNumber,
+          assignedDesigner: task.assignedPersons && task.assignedPersons.length > 0 ? task.assignedPersons.join(', ') : existing.assignedDesigner,
+          startDate: task.startDate || existing.startDate,
+          requiredDate: task.endDate || existing.requiredDate,
+          targetCompletionDate: task.endDate || existing.targetCompletionDate,
+          durationDays: task.durationDays || existing.durationDays,
+          status: task.status === 'completed' ? 'approved' : existing.status,
+          drawingTitle: task.taskName,
+          planningTaskId: task.id,
+        };
+        const changed = (Object.keys(patch) as (keyof DesignJob)[]).some((k) => (existing as any)[k] !== (patch as any)[k]);
+        if (changed) updateDesignJob(existing.id, patch);
+      });
     }
 
     return savedRecord;

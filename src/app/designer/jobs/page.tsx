@@ -186,14 +186,16 @@ export default function DesignJobsPage() {
       if (!plan.tasks) return;
       const designTasks = plan.tasks.filter((t) => isDesignTask(t.taskName, t.assignedPersons));
       designTasks.forEach((task, idx) => {
+        const desNo = `DES-${plan.projectNumber}-${idx + 1}`;
         const alreadyExists = list.some(
           (j) =>
+            j.id === desNo ||
             (j.planningTaskId && j.planningTaskId === task.id) ||
             (j.projectId === plan.projectId && (j.drawingTitle || '').toLowerCase() === task.taskName.toLowerCase())
         );
 
         if (!alreadyExists) {
-          const desNum = `DES-${plan.projectNumber}-${idx + 1}`;
+          const desNum = desNo;
           list.push({
             id: desNum,
             designJobNumber: desNum,
