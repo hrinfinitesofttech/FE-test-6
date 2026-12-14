@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardPaste, Download, Loader2, Plus, RefreshCw, Save, Search, Trash2, Upload, UploadCloud, X } from 'lucide-react';
+import { ClipboardPaste, Download, FileArchive, Loader2, Plus, RefreshCw, Save, Search, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import { uploadDesignFile } from '../../lib/designFiles';
+import { isZip, readZip } from '../../lib/zip';
 import { toast } from '../../context/ToastContext';
 import { ERPModal } from '../ui/ERPModal';
 import { btnGhost, btnPrimary, errText, inputCls, ProgressBar } from '../shared/ui';
@@ -11,20 +12,37 @@ import { f, NEST, nestGet } from '../shared/nesting';
 import { PART_STATUS, PartStatus } from '../shared/partStatus';
 
 const sizeText = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-const DRAWINGS = '.dxf,.dwg,.pdf,.step,.stp,image/*';
+const DRAWINGS = '.dxf,.dwg,.pdf,.step,.stp,.igs,.iges,image/*';
+const DRAWING_FILE = /\.(dxf|dwg|pdf|step|stp|igs|iges|png|jpe?g|webp|bmp|tiff?)$/i;
 
-/** What a CAD file name usually tells: "... PART NO -1 THK -3MM QTY -2 SS304 ..." */
+const PART_NO = /PART\s*NO\.?\s*[-:#]?\s*([A-Z0-9][\w./]*)/i;
+const THICKNESS = /(?:THK|THICK(?:NESS)?)\s*[-:]?\s*(\d+(?:\.\d+)?)\s*(?:MM)?/i;
+const QUANTITY = /QTY\s*[-:]?\s*(\d+)/i;
+const MATERIAL = /\b(SS\s?-?\s?3(?:04|16)L?|SS\s?-?\s?202|MS|GI|CRC|HRC|ALUMINI?UM|AL)\b/i;
+
+/**
+ * What a CAD file name usually tells: "PART NO -1 THK -3MM QTY -2 SS304 SIDE PLATE", "P-012 Side plate",
+ * "12 - Side plate" or "12_side_plate". What is left after the part no., thickness, qty and material is the name.
+ */
 export function guessFromFileName(fileName: string) {
-  const base = fileName.replace(/\.[^.]+$/, '');
-  const partNo = base.match(/PART\s*NO\.?\s*[-:#]?\s*([A-Z0-9][\w./]*)/i)?.[1] || '';
-  const thickness = base.match(/(?:THK|THICK(?:NESS)?)\s*[-:]?\s*(\d+(?:\.\d+)?)\s*(?:MM)?/i)?.[1] || '';
-  const quantity = base.match(/QTY\s*[-:]?\s*(\d+)/i)?.[1] || '1';
-  const material = (base.match(/\b(SS\s?-?\s?3(?:04|16)L?|SS\s?-?\s?202|MS|GI|CRC|HRC|ALUMINI?UM|AL)\b/i)?.[1] || '').toUpperCase().replace(/^SS\s?-?\s?/, 'SS ');
-  return { partNo, partName: base.trim(), thickness, quantity, material };
+  const base = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
+  let partNo = base.match(PART_NO)?.[1] || '';
+  const thickness = base.match(THICKNESS)?.[1] || '';
+  const quantity = base.match(QUANTITY)?.[1] || '1';
+  const material = (base.match(MATERIAL)?.[1] || '').toUpperCase().replace(/^SS\s?-?\s?/, 'SS ');
+  let name = base.replace(PART_NO, ' ').replace(THICKNESS, ' ').replace(QUANTITY, ' ').replace(MATERIAL, ' ');
+  if (!partNo) {
+    const lead = name.match(/^\s*((?:P(?:ART)?\s*[-.]?\s*)?\d+[A-Z]?)(?:\s*[-.)]\s*|\s+)(.*)$/i);
+    if (lead) { partNo = lead[1].replace(/\s+/g, '').toUpperCase(); name = lead[2]; }
+  }
+  name = name.replace(/\s*[-,]+\s*(?=[-,]|$)/g, ' ').replace(/^[\s\-,.]+|[\s\-,.]+$/g, '').replace(/\s{2,}/g, ' ');
+  return { partNo, partName: name || base, thickness, quantity, material };
 }
 
+const sameNo = (a?: string, b?: string) => !!a && !!b && a.replace(/\s+/g, '').toUpperCase() === b.replace(/\s+/g, '').toUpperCase();
+
 /** A part being added: the drawing is optional, it can be uploaded later against the part. */
-type Row = { key: string; file: File | null; partNo: string; partName: string; material: string; thickness: string; quantity: string };
+type Row = { key: string; file: File | null; partNo: string; partName: string; material: string; thickness: string; quantity: string; attachTo?: any };
 let rowSeq = 0;
 const newRow = (v: Partial<Row> = {}): Row => ({ key: `r${++rowSeq}`, file: null, partNo: '', partName: '', material: '', thickness: '', quantity: '1', ...v });
 const isBlank = (r: Row) => !r.file && !r.partNo.trim() && !r.partName.trim();
@@ -85,10 +103,38 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
 
   // ───── new parts ─────
   const addRows = (list: Row[]) => setRows((old) => [...old.filter((r) => !isBlank(r)), ...list]);
-  const addFiles = (files: FileList | File[]) => addRows(Array.from(files).map((file) => {
-    const g = guessFromFileName(file.name);
-    return newRow({ file, partNo: g.partNo, partName: g.partName, material: g.material, thickness: g.thickness, quantity: g.quantity });
-  }));
+  const [reading, setReading] = useState(false);
+  /** Drawings and zips of drawings: each drawing becomes a part, or the new drawing of a part already listed. */
+  const addFiles = async (picked: FileList | File[]) => {
+    const files: File[] = [];
+    let skipped = 0, zips = 0;
+    setReading(true);
+    try {
+      for (const file of Array.from(picked)) {
+        if (!isZip(file)) { if (DRAWING_FILE.test(file.name)) files.push(file); else skipped++; continue; }
+        zips++;
+        const inside = await readZip(file);
+        for (const { path, file: f2 } of inside) {
+          if (/(^|\/)(__MACOSX|\.)/.test(path) || /^thumbs\.db$/i.test(f2.name)) continue;
+          if (DRAWING_FILE.test(f2.name)) files.push(f2); else skipped++;
+        }
+      }
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not open the zip');
+    } finally {
+      setReading(false);
+    }
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    if (!files.length) { if (zips || skipped) toast.error('No drawing found (DXF, DWG, PDF, STEP or image).'); return; }
+    addRows(files.map((file) => {
+      const g = guessFromFileName(file.name);
+      const attachTo = g.partNo ? all.find((p) => sameNo(f(p, 'part_no'), g.partNo)) : undefined;
+      return newRow({ file, partNo: g.partNo, partName: attachTo ? f(attachTo, 'part_name') : g.partName, material: g.material, thickness: g.thickness, quantity: g.quantity, attachTo });
+    }));
+    const attached = files.filter((file) => { const n = guessFromFileName(file.name).partNo; return n && all.some((p) => sameNo(f(p, 'part_no'), n)); }).length;
+    toast.success(`${files.length} drawing(s) read${zips ? ` from ${zips} zip file(s)` : ''}: ${files.length - attached} new part(s)`
+      + `${attached ? `, ${attached} for parts already listed` : ''}${skipped ? ` · ${skipped} other file(s) left out` : ''}. Check and press Save.`);
+  };
   const setRow = (key: string, field: keyof Row, value: any) => setRows((r) => r.map((x) => (x.key === key ? { ...x, [field]: value } : x)));
   const filled = rows.filter((r) => !isBlank(r));
 
@@ -96,10 +142,24 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
   const save = async () => {
     const bad = filled.find((r) => !(r.partName.trim() || r.partNo.trim()) || !(Number(r.quantity) >= 1));
     if (bad) { toast.error(`Fill the part name and quantity of ${bad.file?.name || bad.partNo || 'every row'}`); return; }
+    const nos = filled.filter((r) => !r.attachTo && r.partNo.trim()).map((r) => r.partNo.trim().toUpperCase());
+    const twice = nos.find((n, i) => nos.indexOf(n) !== i);
+    if (twice) { toast.error(`Part no. ${twice} is in the list twice. Change one of them, or clear it to number it automatically.`); return; }
+    const taken = filled.find((r) => (r.attachTo && !r.file) || (!r.attachTo && all.some((p) => sameNo(f(p, 'part_no'), r.partNo))));
+    if (taken) { toast.error(`Part no. ${taken.partNo} is already in this project. Change it, or clear it to number it automatically.`); return; }
     const total = filled.length;
     setProgress({ done: 0, total });
     let left = [...filled];
     try {
+      // drawings for parts already listed: each one is saved on that part (first drawing, or a new revision)
+      for (const r of left.filter((x) => x.attachTo && x.file)) {
+        const url = await uploadDesignFile(r.file!, r.file!.name, jobKey);
+        await api.patch(`${NEST}/parts/${r.attachTo.id}/`, { fileUrl: url, fileName: r.file!.name, fileSize: sizeText(r.file!.size) });
+        left = left.filter((x) => x.key !== r.key);
+        setRows(left);
+        setProgress({ done: total - left.length, total });
+      }
+      left = left.filter((x) => !x.attachTo);
       while (left.length) {
         const group = left.slice(0, 10);
         const items = [];
@@ -180,7 +240,7 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
             <button className={btnGhost} disabled={busy} onClick={() => addRows([newRow()])}><Plus className="w-3.5 h-3.5" /> Add part</button>
             <button className={btnGhost} disabled={busy} onClick={() => addRows(Array.from({ length: 10 }, () => newRow()))}><Plus className="w-3.5 h-3.5" /> 10 rows</button>
             <button className={btnGhost} disabled={busy} onClick={() => setPasting((x) => !x)}><ClipboardPaste className="w-3.5 h-3.5" /> Paste from Excel</button>
-            <button className={btnGhost} disabled={busy} onClick={() => pickRef.current?.click()}><UploadCloud className="w-3.5 h-3.5" /> Pick drawings</button>
+            <button className={btnGhost} disabled={busy || reading} onClick={() => pickRef.current?.click()}><UploadCloud className="w-3.5 h-3.5" /> Upload ZIP / drawings</button>
           </div>
 
           {pasting && (
@@ -201,15 +261,17 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
-            onClick={() => !busy && pickRef.current?.click()}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); }}
+            onClick={() => !busy && !reading && pickRef.current?.click()}
             className={`p-3 border-2 border-dashed rounded-xl flex items-center justify-center gap-2 text-center cursor-pointer ${dragging ? 'border-crm-brand-600 bg-crm-brand-50' : 'border-slate-300 bg-slate-50 hover:bg-white'}`}>
-            <input ref={pickRef} type="file" multiple className="hidden" accept={DRAWINGS}
-              onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
-            <UploadCloud className="w-5 h-5 text-crm-brand-700 shrink-0" />
+            <input ref={pickRef} type="file" multiple className="hidden" accept={`${DRAWINGS},.zip`}
+              onChange={(e) => { if (e.target.files) addFiles(Array.from(e.target.files)); e.target.value = ''; }} />
+            {reading ? <Loader2 className="w-5 h-5 text-crm-brand-700 shrink-0 animate-spin" /> : <FileArchive className="w-5 h-5 text-crm-brand-700 shrink-0" />}
             <span className="text-[11px] text-slate-600">
-              Drop many drawings here: one file = one part (part no., thickness, qty and material are read from the file name).
-              Or add the parts first and upload each drawing later.
+              {reading ? 'Opening the zip…' : <>
+                <b>Drop the ZIP from the design program here</b> (or many drawings). One drawing = one part: part no., name, thickness,
+                qty and material are read from each file name. New parts are added below the ones already in this project.
+              </>}
             </span>
           </div>
 
@@ -226,14 +288,21 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
                     {rows.map((r, i) => (
                       <tr key={r.key}>
                         <td className="text-slate-400">{i + 1}</td>
-                        <td><input className={`${inputCls} w-24`} value={r.partNo} onChange={(e) => setRow(r.key, 'partNo', e.target.value)} /></td>
+                        <td><input className={`${inputCls} w-24`} value={r.partNo} onChange={(e) => setRows((x) => x.map((y) => (y.key === r.key
+                          ? { ...y, partNo: e.target.value, attachTo: e.target.value ? all.find((p) => sameNo(f(p, 'part_no'), e.target.value)) : undefined } : y)))} /></td>
                         <td><input className={`${inputCls} min-w-[180px]`} value={r.partName} onChange={(e) => setRow(r.key, 'partName', e.target.value)} /></td>
                         <td><input className={`${inputCls} w-24`} value={r.material} onChange={(e) => setRow(r.key, 'material', e.target.value)} placeholder="SS 304" /></td>
                         <td><input className={`${inputCls} w-16`} type="number" min={0} step="any" value={r.thickness} onChange={(e) => setRow(r.key, 'thickness', e.target.value)} /></td>
                         <td><input className={`${inputCls} w-16`} type="number" min={1} value={r.quantity} onChange={(e) => setRow(r.key, 'quantity', e.target.value)} /></td>
                         <td>
                           {r.file ? (
-                            <span className="inline-flex items-center gap-1 max-w-[180px]">
+                            <span className="inline-flex items-center gap-1 max-w-[220px]">
+                              {r.attachTo && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-[10px] font-bold text-amber-800"
+                                  title={hasDrawing(r.attachTo) ? 'This part already has a drawing: this one becomes its new revision' : 'This part is already listed: the drawing is saved on it'}>
+                                  {hasDrawing(r.attachTo) ? 'New revision' : 'Listed part'}
+                                </span>
+                              )}
                               <span className="truncate" title={r.file.name}>{r.file.name}</span>
                               <button className="text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="Remove drawing" onClick={() => setRow(r.key, 'file', null)}><X className="w-3 h-3" /></button>
                             </span>
