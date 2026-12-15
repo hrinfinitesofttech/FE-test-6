@@ -149,7 +149,8 @@ export default function ProjectListPage() {
           custName.toLowerCase().includes(q) ||
           prodName.toLowerCase().includes(q) ||
           poNumber.toLowerCase().includes(q) ||
-          p.specification?.toLowerCase().includes(q)
+          p.specification?.toLowerCase().includes(q) ||
+          String((p as any).linkedRecords?.sheetJobNo || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -240,97 +241,115 @@ export default function ProjectListPage() {
     showToast(`Project ${deletingProject.projectNumber} deleted successfully.`);
   };
 
-  // Table Columns
-  const columns: ERPColumn<ProjectJobMaster>[] = [
+  // Table Columns: the same headings as the office's Job Number List (Excel)
+  const checkCols: { key: string; header: string; sheet: string }[] = [
+    { key: 'chkInterorder', header: 'Inter Order', sheet: 'Interorder' },
+    { key: 'chkJobCard', header: 'Job Card', sheet: 'Job card' },
+    { key: 'chkInspReport', header: 'Insp Report', sheet: 'Inspection report' },
+    { key: 'chkDwg', header: 'DWG', sheet: 'Drawing' },
+    { key: 'chkMaterialInsp', header: 'Material Insp', sheet: 'Material inspection' },
+    { key: 'chkTc', header: 'T.C', sheet: 'Test certificate' },
+  ];
+  const sheetRows = useMemo(() => {
+    const extra = (p: ProjectJobMaster) => ((p as any).linkedRecords || (p as any).linked_records || {}) as Record<string, any>;
+    // Projects made in the ERP carry on the sheet's serial numbers, oldest first
+    let lastNo = 0;
+    projectJobs.forEach((p) => { lastNo = Math.max(lastNo, Number(extra(p).sheetRow) || 0); });
+    const newer = projectJobs
+      .filter((p) => !Number(extra(p).sheetRow))
+      .sort((a, b) => String(a.createdAt || a.startDate || '').localeCompare(String(b.createdAt || b.startDate || '')));
+    const noOf = new Map(newer.map((p, i) => [p.id, lastNo + i + 1]));
+    return filteredProjects.map((p) => {
+      const x = extra(p);
+      const spec = String(p.specification || '');
+      const checks = (x.checks || {}) as Record<string, string>;
+      const row: Record<string, any> = {
+        ...p,
+        sheetNo: Number(x.sheetRow) || noOf.get(p.id) || '',
+        drg: (spec.match(/^Material:\s*(.+)$/m) || [])[1] || '',
+        parts: (spec.match(/^Includes:\s*(.+)$/m) || [])[1] || '',
+        qtyText: `${p.quantity || 1} ${p.unit || ''}`.trim(),
+        dispatchDate: (p as any).actualDeliveryDate || (p as any).actual_delivery_date || (p.status === 'dispatched' || p.status === 'completed' ? p.deliveryDate : '') || '',
+      };
+      checkCols.forEach((c) => { row[c.key] = checks[c.sheet] || ''; });
+      return row as ProjectJobMaster & Record<string, any>;
+    });
+  }, [filteredProjects, projectJobs]);
+
+  const checkCell = (v: string) => {
+    const t = String(v || '').trim();
+    if (!t) return <span className="text-slate-300">—</span>;
+    const u = t.toUpperCase();
+    const tone = u === 'OK' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : u === 'P' ? 'bg-amber-50 text-amber-700 border-amber-200'
+      : u === 'X' ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : 'bg-slate-50 text-slate-600 border-slate-200';
+    return (
+      <span title={u === 'P' ? 'Pending' : u === 'X' ? 'Not done' : t} className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold ${tone}`}>
+        {u === 'OK' || u === 'P' || u === 'X' ? u : t}
+      </span>
+    );
+  };
+
+  const columns: ERPColumn<ProjectJobMaster & Record<string, any>>[] = [
+    {
+      key: 'sheetNo',
+      header: 'No',
+      cell: (p) => <span className="font-mono text-[11px] text-slate-600">{p.sheetNo || '—'}</span>,
+    },
     {
       key: 'projectNumber',
-      header: 'UTF no.',
+      header: 'Job No',
       isCodeLink: true,
       onCodeClick: (p) => router.push(`/projects/${p.id}`),
       cell: (p) => (
-        <div className="space-y-1">
-          <span className="font-mono font-bold text-[color:var(--crm-brand-600)] hover:underline cursor-pointer">
-            {p.projectNumber}
-          </span>
-          <span className="text-[10px] text-slate-500 block">Start: {formatDate(p.startDate)}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'customerName',
-      header: 'Customer & References',
-      cell: (p) => (
-        <div className="space-y-0.5">
-          <span className="font-bold text-slate-900 block truncate max-w-[200px]">{p.customerName || 'Customer'}</span>
-          <div className="text-[10px] text-slate-500 font-mono">
-            <span>Customer PO: <strong>{p.customerPoNumber || 'N/A'}</strong></span>
-          </div>
-        </div>
+        <span className="font-mono font-bold text-[color:var(--crm-brand-600)] hover:underline cursor-pointer whitespace-nowrap">
+          {p.projectNumber}
+        </span>
       ),
     },
     {
       key: 'productName',
-      header: 'Machine / Equipment Scope',
+      header: 'Title',
       cell: (p) => (
-        <div className="max-w-[220px]">
-          <span className="font-semibold text-slate-900 block truncate">{p.productName || 'Process Equipment'}</span>
-          <span className="text-[11px] text-slate-500 block truncate">{cleanSpecification(p.specification) || 'As per approved Quotation & Customer PO specs'}</span>
+        <div className="max-w-[240px]">
+          <span className="font-semibold text-slate-900 block truncate" title={p.productName}>{p.productName || 'Process Equipment'}</span>
+          {p.parts && <span className="text-[10px] text-slate-500 block truncate" title={p.parts}>Includes: {p.parts}</span>}
         </div>
       ),
     },
     {
-      key: 'deliveryDate',
-      header: 'Delivery Target',
-      cell: (p) => {
-        const targetDate = p.deliveryDate || p.startDate;
-        return (
-          <div className="space-y-0.5">
-            <span className="text-slate-900 font-mono text-[11px] font-semibold block">
-              {formatDate(targetDate)}
-            </span>
-            {p.expectedDeliveryDate && new Date(p.expectedDeliveryDate) > new Date(targetDate) && (
-              <span className="text-[10px] text-rose-600 font-semibold block">
-                Rev: {formatDate(p.expectedDeliveryDate)}
-              </span>
-            )}
-          </div>
-        );
-      },
+      key: 'drg',
+      header: 'DRG',
+      cell: (p) => <span className="text-[11px] text-slate-700 whitespace-nowrap">{p.drg || '—'}</span>,
     },
     {
-      key: 'progressPercent',
-      header: 'Progress %',
-      cell: (p) => {
-        const pct = p.progressPercent || 0;
-        return (
-          <div className="w-56 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[10px]">
-              <span className="text-slate-500 font-medium truncate min-w-0" title={p.currentStage || p.status || 'Planning'}>
-                {p.currentStage || p.status || 'Planning'}
-              </span>
-              <span className="font-bold font-mono text-[color:var(--crm-brand-600)] shrink-0">{pct}%</span>
-            </div>
-            <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  pct >= 100
-                    ? 'bg-emerald-500'
-                    : pct >= 50
-                    ? 'bg-gradient-to-r from-[color:var(--crm-brand-600)] to-emerald-500'
-                    : 'bg-[color:var(--crm-brand-600)]'
-                }`}
-                style={{ width: `${Math.min(pct, 100)}%` }}
-              />
-            </div>
-          </div>
-        );
-      },
+      key: 'qtyText',
+      header: 'QTY',
+      cell: (p) => <span className="text-[11px] font-mono text-slate-700 whitespace-nowrap">{p.qtyText}</span>,
     },
     {
-      key: 'status',
-      header: 'Status',
-      cell: (p) => <StatusBadge status={(p.status || 'planning') as any} />,
+      key: 'customerName',
+      header: 'Client',
+      cell: (p) => <span className="font-semibold text-slate-900 block truncate max-w-[200px]" title={p.customerName}>{p.customerName && p.customerName !== 'Customer' ? p.customerName : '—'}</span>,
     },
+    {
+      key: 'startDate',
+      header: 'Starting',
+      cell: (p) => <span className="font-mono text-[11px] text-slate-700 whitespace-nowrap">{p.startDate ? formatDate(p.startDate) : '—'}</span>,
+    },
+    {
+      key: 'dispatchDate',
+      header: 'Dispatch',
+      cell: (p) => p.dispatchDate
+        ? <span className="font-mono text-[11px] text-emerald-700 font-semibold whitespace-nowrap">{formatDate(p.dispatchDate)}</span>
+        : <span className="text-[10px] text-slate-500 whitespace-nowrap">{p.status === 'completed' ? 'Completed' : p.deliveryDate ? `Due ${formatDate(p.deliveryDate)}` : '—'}</span>,
+    },
+    ...checkCols.map((c) => ({
+      key: c.key,
+      header: c.header,
+      cell: (p: ProjectJobMaster & Record<string, any>) => checkCell(p[c.key]),
+    })),
     {
       key: 'actions',
       header: 'Actions',
@@ -452,10 +471,10 @@ export default function ProjectListPage() {
       </div>
 
       {/* Main Shasvatm ERP Standard List View with integrated header filter */}
-      <ERPListPageLayout<ProjectJobMaster>
+      <ERPListPageLayout<ProjectJobMaster & Record<string, any>>
         breadcrumbs={['Dashboard', 'Projects', 'Project Directory']}
         columns={columns}
-        data={filteredProjects}
+        data={sheetRows}
         addNewLabel={can('projects', 'projects', 'create') ? 'Create Project' : undefined}
         onAddNew={can('projects', 'projects', 'create') ? () => setIsCreateModalOpen(true) : undefined}
         extraHeaderActions={
