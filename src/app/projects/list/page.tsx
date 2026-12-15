@@ -9,7 +9,7 @@ import { KCard } from '../../../components/ui/KCard';
 import { StatusBadge } from '../../../components/workflow/StatusBadge';
 import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { ProjectJobMaster } from '../../../types/crm';
-import { formatCurrency, formatDate } from '../../../lib/utils';
+import { formatDate } from '../../../lib/utils';
 import {
   Briefcase,
   Plus,
@@ -89,7 +89,7 @@ export default function ProjectListPage() {
       ...availableCustomerPOs.map((po) => ({
         value: `po:${po.id}`,
         label: `${po.customerName || 'Customer'} — ${po.poNumber}`,
-        description: `Customer PO • ${po.quotationNumber ? `Quotation ${po.quotationNumber} • ` : ''}${formatCurrency(po.poAmount)} • PO Date: ${formatDate(po.poDate)}`,
+        description: `Customer PO • ${po.quotationNumber ? `Quotation ${po.quotationNumber} • ` : ''}PO Date: ${formatDate(po.poDate)}`,
       })),
     ],
     [availableLeads, availableCustomerPOs]
@@ -748,10 +748,6 @@ export default function ProjectListPage() {
                             <span className="text-[color:var(--crm-text-primary)] font-bold truncate max-w-xs">{lead.productName || lead.machineType || '-'}</span>
                           </div>
                           <div className="flex justify-between font-semibold">
-                            <span className="text-[color:var(--crm-text-secondary)]">Budget:</span>
-                            <span className="font-mono text-emerald-700 font-bold">{formatCurrency(Number(lead.budget) || 0)}</span>
-                          </div>
-                          <div className="flex justify-between font-semibold">
                             <span className="text-[color:var(--crm-text-secondary)]">Expected Delivery:</span>
                             <span className="font-mono text-[color:var(--crm-text-secondary)] font-bold">{lead.expectedDelivery ? formatDate(lead.expectedDelivery) : 'Not set (default 60 days)'}</span>
                           </div>
@@ -790,16 +786,12 @@ export default function ProjectListPage() {
                           <span className="text-[color:var(--crm-text-primary)] font-bold truncate max-w-xs">{machineName}</span>
                         </div>
                         <div className="flex justify-between font-semibold">
-                          <span className="text-[color:var(--crm-text-secondary)]">Confirmed Order Value:</span>
-                          <span className="font-mono text-emerald-700 font-bold">{formatCurrency(po.poAmount)}</span>
-                        </div>
-                        <div className="flex justify-between font-semibold">
                           <span className="text-[color:var(--crm-text-secondary)]">Committed Delivery Date:</span>
                           <span className="font-mono text-[color:var(--crm-text-secondary)] font-bold">{formatDate(po.deliveryDate)}</span>
                         </div>
 
                         <div className="pt-2 border-t border-[color:var(--crm-border-default)] flex justify-between text-[11px] font-mono font-bold text-crm-brand-700">
-                          <span>Auto Project ID: PRJ-2026-xxx</span>
+                          <span>Auto Project ID: UTF-{String(new Date().getFullYear() % 100).padStart(2, '0')}-xxx</span>
                         </div>
                       </>
                     );

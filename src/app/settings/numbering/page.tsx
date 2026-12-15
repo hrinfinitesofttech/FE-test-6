@@ -6,6 +6,7 @@ import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPage
 import { NumberingSetting } from '../../../types/crm';
 import { INITIAL_NUMBERING } from '../../../data/dbStore';
 import { toast } from '@/context/ToastContext';
+import { fillYear } from '../../../lib/docNumber';
 import {
   Hash,
   Edit,
@@ -54,7 +55,7 @@ export default function NumberingSettingsPage() {
   };
 
   const saveEdit = (item: NumberingSetting) => {
-    const nextPreview = `${editPrefix}${String(editCurrentNum + 1).padStart(editDigits, '0')}`;
+    const nextPreview = `${fillYear(editPrefix)}${String(editCurrentNum + 1).padStart(editDigits, '0')}`;
     updateNumbering(item.id, {
       prefix: editPrefix,
       digitCount: editDigits,
@@ -74,7 +75,7 @@ export default function NumberingSettingsPage() {
       prefix: newPrefix.trim(),
       currentNumber: Math.max(0, newStartNum - 1),
       digitCount: newDigits,
-      samplePreview: `${newPrefix.trim()}${String(newStartNum).padStart(newDigits, '0')}`,
+      samplePreview: `${fillYear(newPrefix.trim())}${String(newStartNum).padStart(newDigits, '0')}`,
     });
     setShowAddModal(false);
     setSavedMsg(`Successfully added new numbering rule for ${newDocType.toUpperCase()}`);
@@ -161,8 +162,8 @@ export default function NumberingSettingsPage() {
       cell: (n) => {
         const preview =
           editingId === n.id
-            ? `${editPrefix}${String(editCurrentNum + 1).padStart(editDigits, '0')}`
-            : n.samplePreview || `${n.prefix}${String(n.currentNumber + 1).padStart(n.digitCount || 4, '0')}`;
+            ? `${fillYear(editPrefix)}${String(editCurrentNum + 1).padStart(editDigits, '0')}`
+            : `${fillYear(n.prefix)}${String(n.currentNumber + 1).padStart(n.digitCount || 4, '0')}`;
         return (
           <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-xs border border-emerald-200 inline-flex items-center gap-1 shadow-2xs">
             <Sparkles className="w-3 h-3 text-emerald-600" />
@@ -382,7 +383,7 @@ export default function NumberingSettingsPage() {
               <div className="p-3 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl flex items-center justify-between">
                 <span className="text-[color:var(--crm-text-secondary)] font-medium">Sample Next Auto Number:</span>
                 <span className="font-mono font-bold text-sm text-pink-700 bg-pink-100/60 px-3 py-1 rounded-md border border-pink-200">
-                  {newPrefix.trim()}{String(newStartNum).padStart(newDigits, '0')}
+                  {fillYear(newPrefix.trim())}{String(newStartNum).padStart(newDigits, '0')}
                 </span>
               </div>
 

@@ -423,6 +423,7 @@ import {
 import { sortByLatestDesc } from '../lib/sortHelper';
 import { triggerNotificationAlert } from '../lib/notificationAudio';
 import { isDesignTask } from '../lib/designTasks';
+import { fillYear, isProjectNumber } from '../lib/docNumber';
 
 // A record the server refused only lives in this browser and vanishes on refresh: tell the user why, plainly.
 /** A store scrap entry from the API (camelCase or snake_case) in the shape the Scrap & Rejection page uses. */
@@ -1744,13 +1745,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         } catch (_) {}
       }
 
-      let key = prjNo || jobNo || (id && id.startsWith('PRJ-') ? id : '') || (customer && soNo ? `${customer.toLowerCase()}__${soNo.toLowerCase()}` : id);
+      let key = prjNo || jobNo || (isProjectNumber(id) ? id : '') || (customer && soNo ? `${customer.toLowerCase()}__${soNo.toLowerCase()}` : id);
       if (!key) continue;
 
       const normalized: ProjectJobMaster = {
         ...item,
         id: id || prjNo || key,
-        projectNumber: prjNo || (id && id.startsWith('PRJ-') ? id : key),
+        projectNumber: prjNo || (isProjectNumber(id) ? id : key),
         jobNumber: jobNo || item.jobNumber || (prjNo ? `JOB-${prjNo.replace(/^[^\d]*-?/, '')}` : 'JOB-001'),
         salesOrderId: item.salesOrderId || item.sales_order_id || '',
         salesOrderNumber: soNo || item.salesOrderNumber || '',
@@ -2004,7 +2005,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         const rank = (j: DesignJob) => [
           j.status === 'released_to_production' ? 3 : j.status === 'approved' ? 2 : j.status === 'rejected' ? 1 : 0,
           j.drawingFileName || j.fileUrl || (j.attachments && j.attachments.length) ? 1 : 0,
-          String(j.designJobNumber || '').startsWith('DES-PRJ-') ? 0 : 1,
+          /^DES-(PRJ|UTF)-/.test(String(j.designJobNumber || '')) ? 0 : 1, // a planning row's number (DES-<project>-1)
         ];
         const better = (x: DesignJob, y: DesignJob) => {
           const rx = rank(x), ry = rank(y);
@@ -5535,8 +5536,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   // Numbering Generator Helper
   const getNextDocNumber = (docType: NumberingSetting['docType']): string => {
     const numConfig = numbering.find((n) => n.docType === docType);
-    let prefix = numConfig?.prefix || '';
-    let digitCount = numConfig?.digitCount || 4;
+    // {YY} / {YYYY} in a prefix is the current year (project numbers: UTF-{YY}- gives UTF-26-011)
+    let prefix = fillYear(numConfig?.prefix || '');
+    let digitCount = numConfig?.digitCount || (docType === 'project' ? 3 : 4);
     let suffix = numConfig?.suffix || '';
 
     if (!prefix) {
@@ -5547,7 +5549,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       else if (docType === 'enquiry') prefix = 'ENQ-2026-';
       else if (docType === 'opportunity') prefix = 'OPP-2026-';
       else if (docType === 'visit') prefix = 'VIS-2026-';
-      else if (docType === 'project') prefix = 'PRJ-2026-';
+      else if (docType === 'project') prefix = fillYear('UTF-{YY}-');
       else if (docType === 'job') prefix = 'JOB-2026-';
       else prefix = `${docType?.toUpperCase()}-2026-`;
     }
@@ -5574,23 +5576,26 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       existingIds = (projectJobs || []).flatMap((p) => [p.jobNumber]).filter(Boolean);
     }
 
-    let maxNum = numConfig?.currentNumber || 0;
+    // A prefix with the year in it starts again at 1 in a new year
+    const newYear = Boolean(numConfig?.prefix && /\{YY/.test(numConfig.prefix) && numConfig.samplePreview && !numConfig.samplePreview.startsWith(prefix));
+    let maxNum = newYear ? 0 : numConfig?.currentNumber || 0;
+    // Only numbers in THIS format count (an old PRJ-2026-0809 must not make the next UTF-26 number 810)
     existingIds.forEach((idStr) => {
-      const match = String(idStr).match(/(\d+)$/);
-      if (match) {
-        const parsed = parseInt(match[1], 10);
-        if (!isNaN(parsed) && parsed > maxNum) {
-          maxNum = parsed;
-        }
-      }
+      const s = String(idStr);
+      if (!s.startsWith(prefix) || (suffix && !s.endsWith(suffix))) return;
+      const middle = s.slice(prefix.length, suffix ? s.length - suffix.length : undefined);
+      if (!/^\d+$/.test(middle)) return;
+      const parsed = parseInt(middle, 10);
+      if (parsed > maxNum) maxNum = parsed;
     });
 
     const nextNum = maxNum + 1;
-    setNumbering((prev) =>
-      prev.map((n) => (n.docType === docType ? { ...n, currentNumber: nextNum } : n))
-    );
     const padded = String(nextNum).padStart(digitCount, '0');
-    return `${prefix}${padded}${suffix}`;
+    const result = `${prefix}${padded}${suffix}`;
+    setNumbering((prev) =>
+      prev.map((n) => (n.docType === docType ? { ...n, currentNumber: nextNum, samplePreview: result } : n))
+    );
+    return result;
   };
 
   // Audit Logger Hook

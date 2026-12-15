@@ -1604,6 +1604,8 @@ export const api = {
     dashboardSummary: () => request<any>('/projects/dashboard-summary/'),
     list: () => request<any[]>('/projects/'),
     get: (id: string) => request<any>(`/projects/${id}/`),
+    /** Everything about one project: sales, planning, design, cutting, purchase, store, production, dispatch, payments, history */
+    profile: (id: string) => request<any>(`/projects/${encodeURIComponent(id)}/profile/`, { method: 'GET' }, true),
     create: (data: any) => request<any>('/projects/', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: any) => request<any>(`/projects/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id: string) => request<any>(`/projects/${id}/`, { method: 'DELETE' }),
