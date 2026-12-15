@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
+import { useAnchoredPanel } from '@/components/ui/useAnchoredPanel';
 import type { SearchOption } from './SearchableSelect';
 
 interface Props {
@@ -18,6 +20,8 @@ export default function SearchableMultiSelect({ options, value, onChange, placeh
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLDivElement>(null);
+  const style = useAnchoredPanel(open, field, { minWidth: 240, maxHeight: 260, gap: 4 });
   const list = useRef<HTMLUListElement>(null);
 
   const shown = useMemo(() => {
@@ -31,7 +35,7 @@ export default function SearchableMultiSelect({ options, value, onChange, placeh
 
   useEffect(() => {
     if (!open) return;
-    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const outside = (e: MouseEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !list.current?.contains(t)) setOpen(false); };
     document.addEventListener('mousedown', outside);
     return () => document.removeEventListener('mousedown', outside);
   }, [open]);
@@ -68,14 +72,16 @@ export default function SearchableMultiSelect({ options, value, onChange, placeh
           <span className="text-[11px] text-slate-500 font-semibold ml-1">{value.length} selected</span>
         </div>
       )}
-      <div className="relative">
+      <div ref={field} className="relative">
         <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input ref={input} type="text" role="combobox" aria-expanded={open} aria-label={placeholder} placeholder={placeholder} value={query} autoComplete="off"
           onChange={(e) => { setQuery(e.target.value); setActive(0); setOpen(true); }}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey}
           className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15" />
-        {open && (
-          <ul ref={list} role="listbox" aria-multiselectable="true" className="absolute z-30 mt-1 w-full max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
+        {open && style && createPortal(
+          <ul ref={list} role="listbox" aria-multiselectable="true" style={{ ...style, display: 'block' }}
+            onClick={(e) => e.stopPropagation()}
+            className="overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg py-1">
             {shown.length === 0 && <li className="px-3 py-2 text-xs text-slate-500">{query ? 'No name matches' : 'Everyone is already selected'}</li>}
             {shown.map((o, i) => (
               <li key={o.value} role="option" aria-selected="false" data-active={i === active} onMouseEnter={() => setActive(i)}
@@ -85,7 +91,8 @@ export default function SearchableMultiSelect({ options, value, onChange, placeh
                 {o.group && <span className="text-[10px] text-slate-400 shrink-0">{o.group}</span>}
               </li>
             ))}
-          </ul>
+          </ul>,
+          document.body
         )}
       </div>
     </div>

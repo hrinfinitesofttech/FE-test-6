@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAnchoredPanel } from '@/components/ui/useAnchoredPanel';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { OptionText } from '@/components/ui/optionText';
 
@@ -27,6 +29,9 @@ export default function SearchableSelect({ options, value, onChange, placeholder
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const style = useAnchoredPanel(open, button, { minWidth: 300, maxHeight: 340 });
   const selected = options.find((o) => o.value === value);
 
   const shown = useMemo(() => {
@@ -39,7 +44,7 @@ export default function SearchableSelect({ options, value, onChange, placeholder
 
   useEffect(() => {
     if (!open) return;
-    const outside = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const outside = (e: MouseEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !panel.current?.contains(t)) setOpen(false); };
     document.addEventListener('mousedown', outside);
     return () => document.removeEventListener('mousedown', outside);
   }, [open]);
@@ -58,14 +63,16 @@ export default function SearchableSelect({ options, value, onChange, placeholder
 
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={placeholder} onClick={() => (open ? setOpen(false) : show())}
+      <button ref={button} type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={placeholder} onClick={() => (open ? setOpen(false) : show())}
         className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 text-left cursor-pointer focus:outline-none focus:border-crm-brand-600 focus:ring-2 focus:ring-crm-brand-600/15">
         <span className={`truncate ${selected ? '' : 'text-slate-500'}`}>{selected?.label || placeholder}</span>
         <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
       </button>
 
-      {open && (
-        <div className="erp-dd absolute z-30 mt-1.5 w-full min-w-[300px]">
+      {open && style && createPortal(
+        <div ref={panel} className="erp-dd" style={style}
+          // a click in the list must not reach a clickable row or card around the field
+          onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
           <div className="erp-dd-head">
             <label className="erp-dd-search">
               <Search className="w-3.5 h-3.5 shrink-0" />
@@ -78,7 +85,7 @@ export default function SearchableSelect({ options, value, onChange, placeholder
               )}
             </label>
           </div>
-          <ul ref={list} role="listbox" className="erp-dd-list max-h-64">
+          <ul ref={list} role="listbox" className="erp-dd-list min-h-0 flex-1">
             {shown.length === 0 && <li className="erp-dd-empty">No matching options found</li>}
             {shown.map((o, i) => (
               <React.Fragment key={o.value}>
@@ -91,7 +98,8 @@ export default function SearchableSelect({ options, value, onChange, placeholder
               </React.Fragment>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

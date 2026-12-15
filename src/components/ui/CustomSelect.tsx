@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
+import { useAnchoredPanel } from './useAnchoredPanel';
 import { cn } from '../../lib/utils';
 import { OptionText } from './optionText';
 
@@ -59,24 +61,13 @@ export function CustomSelect({
   fullWidth = true,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [placement, setPlacement] = useState<'bottom' | 'top'>('bottom');
   const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useAnchoredPanel(isOpen, triggerRef, { minWidth: 260, maxHeight: 340, align });
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto-detect optimal placement (open upwards if close to bottom of screen)
-  useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      if (spaceBelow < 260 && spaceAbove > spaceBelow) {
-        setPlacement('top');
-      } else {
-        setPlacement('bottom');
-      }
-    }
-  }, [isOpen]);
 
   // Extract options from props or children (<option> tags)
   const options: SelectOption[] = useMemo(() => {
@@ -120,7 +111,8 @@ export function CustomSelect({
     function handleClickOutside(event: MouseEvent) {
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        !containerRef.current.contains(event.target as Node) &&
+        !menuRef.current?.contains(event.target as Node)
       ) {
         setIsOpen(false);
         setSearchQuery('');
@@ -148,12 +140,12 @@ export function CustomSelect({
 
   // Auto-focus search input on open
   useEffect(() => {
-    if (isOpen && (searchable || options.length > 0) && searchInputRef.current) {
+    if (isOpen && menuStyle && (searchable || options.length > 0) && searchInputRef.current) {
       setTimeout(() => {
-        searchInputRef.current?.focus();
+        searchInputRef.current?.focus({ preventScroll: true });
       }, 50);
     }
-  }, [isOpen, searchable, options.length]);
+  }, [isOpen, !!menuStyle, searchable, options.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelect = (option: SelectOption) => {
     if (disabled || option.disabled) return;
@@ -230,6 +222,7 @@ export function CustomSelect({
 
       {/* Trigger Button */}
       <button
+        ref={triggerRef}
         id={id}
         name={name}
         type="button"
@@ -280,14 +273,14 @@ export function CustomSelect({
       <input type="hidden" name={name} id={id ? `${id}-hidden` : undefined} value={value ?? ''} />
 
       {/* Floating Menu Popover */}
-      {isOpen && (
+      {isOpen && menuStyle && createPortal(
         <div
-          className={cn(
-            'erp-dd absolute min-w-[260px] w-full z-50 animate-in fade-in zoom-in-95 duration-150',
-            placement === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            align === 'right' ? 'right-0' : 'left-0',
-            menuClassName
-          )}
+          ref={menuRef}
+          style={menuStyle}
+          // a click in the list must not reach a clickable row or card around the field
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          className={cn('erp-dd text-left animate-in fade-in zoom-in-95 duration-150', menuClassName)}
         >
           {(searchable || options.length > 0) && (
             <div className="erp-dd-head">
@@ -298,7 +291,7 @@ export function CustomSelect({
             </div>
           )}
 
-          <div role="listbox" className="erp-dd-list max-h-60 scrollbar-thin">
+          <div role="listbox" className="erp-dd-list min-h-0 flex-1 scrollbar-thin">
             {filteredOptions.length === 0 ? (
               <div className="erp-dd-empty">No matching options found</div>
             ) : (
@@ -314,7 +307,8 @@ export function CustomSelect({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Error message */}

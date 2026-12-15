@@ -10,7 +10,7 @@ import { btnGhost, errText, inputCls } from '../../../components/shared/ui';
 import { f, NEST, nestGet, when } from '../../../components/shared/nesting';
 import { NumInput } from '@/components/ui/NumInput';
 
-const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Reusable piece added', adjust: 'Correction' };
+const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Reusable piece added', adjust: 'Correction', edit: 'Details changed' };
 const COLS: ImportColumn[] = [
   { key: 'material', header: 'Material', required: true, example: 'SS 304' },
   { key: 'grade', header: 'Grade', example: '' },
@@ -64,7 +64,7 @@ export default function NestingStorePage() {
     { key: 'size', header: 'Size (mm)', exportValue: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}`, render: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}` },
     { key: 'quantity', header: 'In store', render: (s) => <b className={s.quantity ? '' : 'text-rose-600'}>{s.quantity}</b> },
     { key: 'location', header: 'Location', render: (s) => s.location || '—' },
-    { key: 'actions', header: 'Actions', isActions: true, render: (s) => <button className={btnGhost} onClick={() => setEditing(s)}>Update stock</button> },
+    { key: 'actions', header: 'Actions', isActions: true, render: (s) => <button className={btnGhost} onClick={() => setEditing(s)}>Edit</button> },
   ];
 
   const historyColumns: ListColumn<any>[] = [
@@ -90,7 +90,7 @@ export default function NestingStorePage() {
       )}
 
       {adding && <AddSheets piece={adding === 'piece'} onClose={() => { setAdding(''); load(); }} />}
-      {editing && <UpdateStock sheet={editing} onClose={() => { setEditing(null); load(); }} />}
+      {editing && <EditSheet sheet={editing} onClose={() => { setEditing(null); load(); }} />}
     </>
   );
 }
@@ -121,13 +121,30 @@ function AddSheets({ piece, onClose }: { piece?: boolean; onClose: () => void })
   );
 }
 
-function UpdateStock({ sheet, onClose }: { sheet: any; onClose: () => void }) {
-  const [quantity, setQuantity] = useState(String(sheet.quantity));
-  const [remarks, setRemarks] = useState('');
+function EditSheet({ sheet, onClose }: { sheet: any; onClose: () => void }) {
+  const piece = !!f(sheet, 'is_offcut');
+  const [v, setV] = useState({
+    sheetNo: String(f(sheet, 'sheet_no') || ''), material: String(sheet.material || ''), grade: String(sheet.grade || ''),
+    thicknessMm: String(f(sheet, 'thickness_mm') ?? ''), lengthMm: String(f(sheet, 'length_mm') ?? ''), widthMm: String(f(sheet, 'width_mm') ?? ''),
+    quantity: String(sheet.quantity ?? 0), location: String(sheet.location || ''), remarks: String(sheet.remarks || ''), reason: '',
+  });
+  const reducing = Number(v.quantity) < Number(sheet.quantity);
+  const input = (k: keyof typeof v, label: string, type = 'text') => (
+    <Field label={label}><NumInput className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
+  );
   return (
-    <FormModal title={`Update stock — ${f(sheet, 'sheet_no')}`} onClose={onClose} onSave={() => api.post(`${NEST}/sheets/${sheet.id}/stock/`, { quantity, remarks })}>
-      <Field label="Sheets in store now *"><NumInput className={inputCls} type="number" min={0} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
-      <Field label="Reason (needed when reducing)"><input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
+    <FormModal title={`Edit sheet — ${f(sheet, 'sheet_no')}`} onClose={onClose}
+      onSave={() => api.patch(`${NEST}/sheets/${sheet.id}/`, v)}>
+      {input('sheetNo', 'Sheet no. *')}
+      {input('material', 'Material (MS, SS 304, Aluminium…) *')}
+      {input('grade', 'Grade')}
+      {input('thicknessMm', 'Thickness (mm) *', 'number')}
+      {input('lengthMm', piece ? 'Length (mm) *' : 'Length (mm)', 'number')}
+      {input('widthMm', piece ? 'Width (mm) *' : 'Width (mm)', 'number')}
+      {input('quantity', piece ? 'Pieces in store now *' : 'Sheets in store now *', 'number')}
+      {input('location', 'Location / rack')}
+      {input('remarks', 'Remarks')}
+      {reducing && input('reason', 'Why is the stock less? *')}
     </FormModal>
   );
 }
