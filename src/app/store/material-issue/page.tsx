@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -59,6 +60,7 @@ function MaterialIssueContent() {
     purchaseRequisitions,
     openJobModal,
   } = useERP();
+  const projectNo = useProjectNo();
 
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -639,6 +641,21 @@ function MaterialIssueContent() {
         data={filtered}
         columns={[
           {
+            key: 'project',
+            header: 'UTF no.',
+            cell: (i) => {
+              const no = projectNo(...projectRefs(i));
+              const matchedProj = (projectJobs || []).find((p) => p.projectNumber === no || p.id === no);
+              const custName = i.customerName || matchedProj?.customerName || '—';
+              return (
+                <div>
+                  <UtfNo value={no} />
+                  <span className="text-[11px] font-semibold text-[#1E293B] block">{custName}</span>
+                </div>
+              );
+            },
+          },
+          {
             key: 'issueNumber',
             header: 'ISSUE SLIP NO',
             isCodeLink: true,
@@ -663,21 +680,6 @@ function MaterialIssueContent() {
                 {formatDate(i.issueDate || i.issue_date || i.createdAt)}
               </span>
             ),
-          },
-          {
-            key: 'project',
-            header: 'PROJECT & CUSTOMER',
-            cell: (i) => {
-              const projCode = i.projectId || i.jobId || i.job_number || i.jobNumber || '—';
-              const matchedProj = (projectJobs || []).find((p) => p.projectNumber === projCode || p.id === projCode);
-              const custName = i.customerName || matchedProj?.customerName || '—';
-              return (
-                <div>
-                  <span className="font-bold text-[color:var(--crm-brand-600)] text-xs font-mono block">{projCode}</span>
-                  <span className="text-[11px] font-semibold text-[#1E293B]">{custName}</span>
-                </div>
-              );
-            },
           },
           {
             key: 'bomStage',

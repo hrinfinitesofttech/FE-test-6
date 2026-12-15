@@ -59,7 +59,7 @@ export default function ProductionCuttingPage() {
   const shown = all.filter((r) => inView(r, view) && inProject(r));
 
   const columns: ListColumn<Row>[] = [
-    { key: 'project', header: 'Project', render: (r) => <b>{r.project}</b> },
+    { key: 'project', header: 'UTF no.', render: (r) => <b>{r.project}</b> },
     { key: 'product', header: 'Product', render: (r) => r.product || '—' },
     { key: 'partNo', header: 'Part no.', render: (r) => (r.partNo ? <b>{r.partNo}</b> : '—') },
     { key: 'partName', header: 'Part', render: (r) => r.partName },

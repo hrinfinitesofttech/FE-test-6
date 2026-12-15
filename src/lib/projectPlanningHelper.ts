@@ -361,7 +361,7 @@ export function deduplicatePlanningStages(stages: ProjectPlanningStage[]): Proje
 
   const normalizeProjectKey = (stg: any): string => {
     const raw = String(stg.projectId || stg.project_id || stg.jobNumber || stg.job_number || '').trim();
-    const digits = raw.replace(/^(PRJ|JOB|PROJECT)-/i, '').trim().toLowerCase();
+    const digits = raw.replace(/^(PRJ|UTF|JOB|PROJECT)-/i, '').trim().toLowerCase();
     return digits || raw.toLowerCase() || 'default_prj';
   };
 

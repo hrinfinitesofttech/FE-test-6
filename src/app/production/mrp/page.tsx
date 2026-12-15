@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import type { MRPItemRequirement } from '../../../types/production';
 import { useSearchParams } from 'next/navigation';
@@ -46,6 +47,7 @@ function MRPContent() {
     openJobModal,
     currentUser,
   } = useERP();
+  const projectNo = useProjectNo();
 
   /**
    * MRP engine (this list was never filled before, so the tab was always empty).
@@ -439,7 +441,7 @@ function MRPContent() {
             <table className="w-full text-left text-xs text-[color:var(--crm-text-secondary)]">
               <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-bold uppercase text-[10px] tracking-wider border-b border-[color:var(--crm-border-default)]">
                 <tr>
-                  <th className="p-3.5">Job Number</th>
+                  <th className="p-3.5">UTF no.</th>
                   <th className="p-3.5">Item Code & Name</th>
                   <th className="p-3.5 text-right">Required Qty</th>
                   <th className="p-3.5 text-right">Available Stock</th>
@@ -460,7 +462,7 @@ function MRPContent() {
                 ) : (
                   filteredMrp.map((item) => (
                     <tr key={item.id} className="hover:bg-[#F4F6FA]/60 transition">
-                      <td className="p-3.5 font-mono font-bold text-crm-brand-700">{item.jobNumber}</td>
+                      <td className="p-3.5"><UtfNo value={projectNo(...projectRefs(item)) || item.jobNumber} /></td>
                       <td className="p-3.5">
                         <div className="font-mono font-bold text-[color:var(--crm-text-primary)]">{item.itemCode}</div>
                         <div className="text-[11px] text-[color:var(--crm-text-secondary)] font-medium">{item.itemName}</div>

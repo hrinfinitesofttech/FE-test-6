@@ -34,6 +34,7 @@ export default function CuttingWorkPage() {
   const [preview, setPreview] = useState<{ name: string; url: string; title: string } | null>(null);
   const [starting, setStarting] = useState<any>(null);
   const [startingJob, setStartingJob] = useState('');
+  const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<any>(null);
   const [finishing, setFinishing] = useState<any>(null);
   const perms = usePagePerms();
@@ -51,8 +52,10 @@ export default function CuttingWorkPage() {
     }
   }, []);
   useEffect(() => {
-    const design = new URLSearchParams(window.location.search).get('design');
+    const q = new URLSearchParams(window.location.search);
+    const design = q.get('design');
     if (design) setOpenId(design);
+    if (q.get('new') === '1') setCreating(true);
   }, []);
   usePoll(load, 30000); // new designs and approvals keep coming (not while the tab is hidden)
 
@@ -78,7 +81,7 @@ export default function CuttingWorkPage() {
   const current = projects.find((g) => g.id === openId);
 
   const columns: ListColumn<any>[] = [
-    { key: 'project', header: 'Project no.', render: (g) => <button className="font-semibold text-crm-brand-700 hover:underline cursor-pointer" onClick={() => setOpenId(g.id)}>{g.project}</button> },
+    { key: 'project', header: 'UTF no.', render: (g) => <button className="font-semibold text-crm-brand-700 hover:underline cursor-pointer" onClick={() => setOpenId(g.id)}>{g.project}</button> },
     { key: 'product', header: 'Product', render: (g) => g.product },
     { key: 'customer', header: 'Customer', render: (g) => g.customer },
     { key: 'total', header: 'Designs', render: (g) => g.total },
@@ -96,6 +99,7 @@ export default function CuttingWorkPage() {
       <Problem text={problem} />
       <ListFrame title="Cutting Work" columns={columns} data={shown} getKey={(g) => g.id} onRowClick={(g) => setOpenId(g.id)}
         searchPlaceholder="Search project, product, customer…" isLoading={parts === null}
+        addLabel="Create new cutting" onAdd={() => setCreating(true)}
         extra={<ListTools value={view} onChange={setView} onRefresh={load}
           options={VIEWS.map(([key, label]) => [key, `${label} (${projects.filter((g) => inView(g, key)).length})`])} />} />
 
@@ -115,6 +119,7 @@ export default function CuttingWorkPage() {
 
       {starting && <StartCutting part={starting} sheets={sheets} onClose={() => { setStarting(null); load(); }} />}
       {startingJob && <NewCuttingWork designId={startingJob} onClose={() => { setStartingJob(''); load(); }} />}
+      {creating && <NewCuttingWork onClose={() => { setCreating(false); load(); }} />}
       {rejecting && <RejectWork work={rejecting} onClose={() => { setRejecting(null); load(); }} />}
       {finishing && <DoneCutting part={finishing} onClose={() => { setFinishing(null); load(); }} />}
     </>

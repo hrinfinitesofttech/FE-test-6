@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -59,6 +60,7 @@ export default function PurchaseRequisitionPage() {
     currentUser,
     isInitialLoading,
   } = useERP();
+  const projectNo = useProjectNo();
 
   const projects = projectJobs;
 
@@ -259,6 +261,16 @@ export default function PurchaseRequisitionPage() {
   // 1. Columns for ITEM-WISE LIST (Default View)
   const itemColumns: ERPColumn<RequisitionLineItemRow>[] = [
     {
+      key: 'projectId',
+      header: 'UTF no.',
+      cell: (row) => (
+        <div>
+          <UtfNo value={projectNo(...projectRefs(row))} />
+          <span className="text-[11px] text-[#64748B] block truncate max-w-[160px]">{row.customerName || 'Engineering Project'}</span>
+        </div>
+      ),
+    },
+    {
       key: 'seqNo',
       header: '#',
       cell: (row) => (
@@ -286,20 +298,6 @@ export default function PurchaseRequisitionPage() {
         <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 font-mono text-xs font-bold">
           {row.itemCode}
         </span>
-      ),
-    },
-    {
-      key: 'projectId',
-      header: 'PROJECT REFERENCE',
-      cell: (row) => (
-        <div>
-          <span className="font-bold font-mono text-xs text-crm-brand-700 block">
-            {row.projectId}
-          </span>
-          <span className="text-[11px] text-[#64748B] block truncate max-w-[160px]">
-            {row.customerName || 'Engineering Project'}
-          </span>
-        </div>
       ),
     },
     {
@@ -405,6 +403,16 @@ export default function PurchaseRequisitionPage() {
   // 2. Columns for DOSSIER-WISE LIST (Grouped View)
   const dossierColumns: ERPColumn<PurchaseRequisition>[] = [
     {
+      key: 'project',
+      header: 'UTF no.',
+      cell: (pr) => (
+        <div>
+          <UtfNo value={projectNo(...projectRefs(pr))} />
+          <span className="text-[11px] text-[#64748B] block">{pr.customerName || 'Engineering Project'}</span>
+        </div>
+      ),
+    },
+    {
       key: 'prNumber',
       header: 'PR NUMBER',
       isCodeLink: true,
@@ -417,16 +425,6 @@ export default function PurchaseRequisitionPage() {
         >
           {pr.prNumber}
         </button>
-      ),
-    },
-    {
-      key: 'project',
-      header: 'PROJECT REFERENCE',
-      cell: (pr) => (
-        <div>
-          <span className="font-bold font-mono text-[#1E293B] block">{pr.projectId || pr.jobId}</span>
-          <span className="text-[11px] text-[#64748B]">{pr.customerName || 'Engineering Project'}</span>
-        </div>
       ),
     },
     {

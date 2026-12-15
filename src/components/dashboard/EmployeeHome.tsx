@@ -24,7 +24,7 @@ const DASHBOARDS: Record<string, { href: string; View: React.ComponentType }> = 
   production: { href: '/production/dashboard', View: dynamic(() => import('../../app/production/dashboard/page'), { loading }) },
   accounting: { href: '/accounting/dashboard', View: dynamic(() => import('../../app/accounting/dashboard/page'), { loading }) },
   maintenance: { href: '/maintenance/dashboard', View: dynamic(() => import('../../app/maintenance/dashboard/page'), { loading }) },
-  nesting: { href: '/nesting', View: dynamic(() => import('./NestingGraphs'), { loading }) },
+  nesting: { href: '/nesting/cutting', View: dynamic(() => import('./NestingGraphs'), { loading }) },
   hr: { href: '/hr/dashboard', View: dynamic(() => import('../../app/hr/dashboard/page'), { loading }) },
 };
 

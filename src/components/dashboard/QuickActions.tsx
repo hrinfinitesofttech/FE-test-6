@@ -33,7 +33,7 @@ export const QUICK_ACTIONS: Record<string, Action[]> = {
     { label: 'New BOM', href: '/designer/bom?new=1', page: 'designer.bom', icon: Layers },
   ],
   nesting: [
-    { label: 'New Cutting Work', href: '/nesting?new=1', page: 'nesting.jobs', icon: Scissors },
+    { label: 'New Cutting Work', href: '/nesting/cutting?new=1', page: 'nesting.jobs', icon: Scissors },
     { label: 'Sheet Store', href: '/nesting/store', page: 'nesting.cutting-store', icon: PackageCheck, view: true },
   ],
   purchase: [

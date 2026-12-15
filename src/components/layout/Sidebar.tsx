@@ -774,12 +774,6 @@ export function Sidebar() {
                   <span>Cutting Work</span>
                 </Link>
               )}
-              {pageVisible('/nesting') && (
-                <Link href="/nesting" className={subNavItemClass('/nesting')}>
-                  <Layers className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                  <span>Nesting Work</span>
-                </Link>
-              )}
               {pageVisible('/nesting/store') && (
                 <Link href="/nesting/store" className={subNavItemClass('/nesting/store')}>
                   <Package className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />

@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -14,6 +15,7 @@ import { UmaLoader } from '@/components/common/UmaLoader';
 function MaterialReturnContent() {
   const searchParams = useSearchParams();
   const { currentUser, materialReturns, addMaterialReturn, projectJobs, itemMasters, warehouses, materialIssues } = useERP();
+  const projectNo = useProjectNo();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -285,6 +287,19 @@ function MaterialReturnContent() {
 
   const columns = [
     {
+      key: 'jobId',
+      header: 'UTF no.',
+      cell: (r: MaterialReturn) => {
+        const issueSlip = r.materialIssueNumber || (r as any).material_issue_number || '—';
+        return (
+          <div>
+            <UtfNo value={projectNo(...projectRefs(r))} />
+            <div className="text-[11px] text-gray-400">Issue: {issueSlip}</div>
+          </div>
+        );
+      },
+    },
+    {
       key: 'returnNumber',
       header: 'RETURN SLIP NO',
       isCodeLink: true,
@@ -296,23 +311,6 @@ function MaterialReturnContent() {
           <div>
             <div className="font-semibold text-[color:var(--crm-brand-600)] hover:underline cursor-pointer">{retNo}</div>
             <div className="text-[11px] text-gray-400">{retDate}</div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'jobId',
-      header: 'JOB / ISSUE SLIP',
-      cell: (r: MaterialReturn) => {
-        const jobCode = r.jobId || (r as any).job_number || (r as any).jobNumber || '—';
-        const issueSlip = r.materialIssueNumber || (r as any).material_issue_number || '—';
-        return (
-          <div>
-            <div className="font-semibold text-gray-800 flex items-center gap-1">
-              <Cpu className="w-3.5 h-3.5 text-[color:var(--crm-brand-600)]" />
-              {jobCode}
-            </div>
-            <div className="text-[11px] text-gray-400">Issue: {issueSlip}</div>
           </div>
         );
       },
@@ -380,11 +378,11 @@ function MaterialReturnContent() {
 
   const handleExport = () => {
     if (materialReturns.length === 0) return;
-    const headers = ['Return No', 'Date', 'Project No', 'Issue No', 'Returned By', 'Warehouse', 'Value (INR)', 'Receiver'];
+    const headers = ['Return No', 'Date', 'UTF no.', 'Issue No', 'Returned By', 'Warehouse', 'Value (INR)', 'Receiver'];
     const rows = materialReturns.map((r) => [
       r.returnNumber || (r as any).return_number || r.id,
       r.returnDate || '',
-      r.projectId || r.jobId || '',
+      projectNo(...projectRefs(r)) || r.jobId || '',
       r.materialIssueNumber || '',
       `"${r.returnedBy || ''}"`,
       `"${r.warehouseName || ''}"`,

@@ -423,7 +423,7 @@ import {
 import { sortByLatestDesc } from '../lib/sortHelper';
 import { triggerNotificationAlert } from '../lib/notificationAudio';
 import { isDesignTask } from '../lib/designTasks';
-import { fillYear, isProjectNumber } from '../lib/docNumber';
+import { fillYear, isProjectNumber, updateStoredProjectNumbers } from '../lib/docNumber';
 
 // A record the server refused only lives in this browser and vanishes on refresh: tell the user why, plainly.
 /** A store scrap entry from the API (camelCase or snake_case) in the shape the Scrap & Rejection page uses. */
@@ -3579,6 +3579,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const prjPromise = api.projects.list()
         .then((rawProjects) => {
           if (rawProjects && Array.isArray(rawProjects)) {
+            updateStoredProjectNumbers(rawProjects);   // once: stored copies follow the new UTF numbers
             const sorted = sortByLatestDesc(deduplicateProjects(rawProjects)) as ProjectJobMaster[];
             setProjectJobs(sorted);
             if (typeof window !== 'undefined') {
@@ -5305,6 +5306,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     else if (p.startsWith('/production/mrp')) keys.push('production', 'designer', 'store', 'purchase', 'projects'); // BOMs, stock, open POs
     else if (p.startsWith('/production') || p.startsWith('/manufacturing')) keys.push('production', 'projects', 'store', 'designer');
     else if (p.startsWith('/maintenance') || p.startsWith('/service')) keys.push('maintenance', 'crm', 'projects');
+    else if (p.startsWith('/dispatch')) keys.push('projects', 'crm'); // gate passes show the UTF no. and customer
     else if (p.startsWith('/accounting') || p.startsWith('/accounts') || p.startsWith('/finance')) keys.push('accounting', 'crm', 'purchase');
     else if (p.startsWith('/integration') || p.startsWith('/admin')) keys.push('integration');
     if (keys.length === 0) {

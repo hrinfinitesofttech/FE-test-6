@@ -394,7 +394,7 @@ export default function ProjectPlanningPage() {
   const columns: ERPColumn<ProjectPlanningRecord>[] = [
     {
       key: 'projectNumber',
-      header: 'Project No',
+      header: 'UTF no.',
       isCodeLink: true,
       onCodeClick: (r) => router.push(`/projects/${r.projectId}`),
       cell: (r) => (

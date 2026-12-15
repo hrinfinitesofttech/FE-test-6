@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import Link from 'next/link';
@@ -52,6 +53,7 @@ export default function PurchaseDashboardPage() {
     purchaseReturns,
     projectJobs,
   } = useERP();
+  const projectNo = useProjectNo();
 
   const [selectedProjectFilter, setSelectedProjectFilter] = useState<string>('ALL');
 
@@ -483,8 +485,8 @@ export default function PurchaseDashboardPage() {
             <table className="w-full text-xs text-left text-[color:var(--crm-text-secondary)]">
               <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-semibold border-b border-[color:var(--crm-border-default)]">
                 <tr>
+                  <th className="p-2.5">UTF no.</th>
                   <th className="p-2.5">PR Number</th>
-                  <th className="p-2.5">Project / Job</th>
                   <th className="p-2.5">Priority</th>
                   <th className="p-2.5">Status</th>
                   <th className="p-2.5">Total Est.</th>
@@ -493,11 +495,10 @@ export default function PurchaseDashboardPage() {
               <tbody className="divide-y divide-[color:var(--crm-border-default)]">
                 {purchaseRequisitions.slice(0, 5).map(pr => (
                   <tr key={pr.id} className="hover:bg-white/40 transition">
-                    <td className="p-2.5 font-mono font-bold text-crm-brand-500">{pr.prNumber}</td>
                     <td className="p-2.5">
-                      <div className="font-semibold text-[color:var(--crm-text-primary)]">{pr.jobId}</div>
-                      <div className="text-[10px] text-[color:var(--crm-text-secondary)]">{pr.projectId}</div>
+                      <UtfNo value={projectNo(...projectRefs(pr)) || pr.jobId || ''} />
                     </td>
+                    <td className="p-2.5 font-mono font-bold text-crm-brand-500">{pr.prNumber}</td>
                     <td className="p-2.5">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                         pr.priority === 'Urgent' ? 'bg-red-500/20 text-red-700' :

@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -51,6 +52,7 @@ export default function PurchaseRequestsPage() {
     currentUser,
     isInitialLoading,
   } = useERP();
+  const projectNo = useProjectNo();
 
   // Modals state
   const [selectedRequest, setSelectedRequest] = useState<RequestForQuotation | null>(null);
@@ -993,6 +995,11 @@ export default function PurchaseRequestsPage() {
 
   // Table Columns
   const columns: ERPColumn<RequestForQuotation>[] = [
+    {
+      key: 'utfNo',
+      header: 'UTF no.',
+      cell: (r) => <UtfNo value={projectNo(...projectRefs(r), ...(r.items || []).flatMap((i: any) => [i.projectNumber, i.projectId, i.jobId, i.jobNumber]), r.subject)} />,
+    },
     {
       key: 'rfqNumber',
       header: 'REQ. NO',

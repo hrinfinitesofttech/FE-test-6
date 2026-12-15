@@ -5,7 +5,7 @@ import { useERP } from '../../../context/ERPContext';
 import { DesignJob, DesignJobStatus } from '../../../types/designer';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { formatDate } from '../../../lib/utils';
-import { uploadDesignFile } from '../../../lib/designFiles';
+import { limited, uploadDesignFile, UPLOADS_AT_ONCE } from '../../../lib/designFiles';
 import { DxfViewer } from '../../../components/designer/DxfViewer';
 import { DesignParts } from '../../../components/designer/DesignParts';
 import { toast } from '../../../context/ToastContext';
@@ -315,10 +315,9 @@ export default function DesignJobsPage() {
       const existingAtts = uploadingJob.attachments || [];
       // The server keeps each file compressed and gives back a link that returns the original
       const jobKey = uploadingJob.designJobNumber || uploadingJob.id;
-      const links: string[] = [];
-      for (const f of modalUploadFiles) {
-        links.push(await uploadDesignFile(f.file || (await (await fetch(f.dataUrl as string)).blob()), f.name, jobKey));
-      }
+      const run = limited(UPLOADS_AT_ONCE);   // several files go up at the same time
+      const links = await Promise.all(modalUploadFiles.map((f) => run(async () =>
+        uploadDesignFile(f.file || (await (await fetch(f.dataUrl as string)).blob()), f.name, jobKey))));
       const newAtts = modalUploadFiles.map((f, idx) => ({
         id: `ATT-${Date.now()}-${idx}`,
         name: f.name,
@@ -403,6 +402,32 @@ export default function DesignJobsPage() {
   // Table Columns Definition
   const columns: ERPColumn<DesignJob>[] = [
     {
+      key: 'projectDetails',
+      header: 'UTF no. & Customer',
+      cell: (job) => {
+        return (
+          <div className="space-y-1 max-w-[240px]">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-mono font-bold text-xs text-crm-brand-700">
+                {job.projectNumber || job.projectId}
+              </span>
+              {job.customerPoNumber && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                  PO: {job.customerPoNumber}
+                </span>
+              )}
+            </div>
+            <div className="font-bold text-xs text-slate-800 truncate" title={job.productName}>
+              {job.productName}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate" title={job.customerName}>
+              {job.customerName}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
       key: 'designJobNumber',
       header: 'Design Job #',
       cell: (job) => {
@@ -418,32 +443,6 @@ export default function DesignJobsPage() {
             </div>
             <div className="text-[10px] text-slate-400 font-mono">
               Created: {formatDate(job.createdDate)}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'projectDetails',
-      header: 'Project & Customer',
-      cell: (job) => {
-        return (
-          <div className="space-y-1 max-w-[240px]">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono font-bold text-xs text-slate-900">
-                {job.projectNumber || job.projectId}
-              </span>
-              {job.customerPoNumber && (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                  PO: {job.customerPoNumber}
-                </span>
-              )}
-            </div>
-            <div className="font-bold text-xs text-slate-800 truncate" title={job.productName}>
-              {job.productName}
-            </div>
-            <div className="text-[11px] text-slate-500 truncate" title={job.customerName}>
-              {job.customerName}
             </div>
           </div>
         );

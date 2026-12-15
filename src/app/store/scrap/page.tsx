@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { ScrapEntry, ScrapStatus } from '../../../types/store';
@@ -10,6 +11,7 @@ import { NumInput } from '@/components/ui/NumInput';
 
 export default function ScrapPage() {
   const { scrapEntries, addScrapEntry, itemMasters, warehouses, projectJobs } = useERP();
+  const projectNo = useProjectNo();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Form State
@@ -25,6 +27,19 @@ export default function ScrapPage() {
   const selectedWh = warehouses[0] || null;
 
   const columns = [
+    {
+      key: 'source',
+      header: 'UTF no.',
+      cell: (s: ScrapEntry) => {
+        const no = projectNo(...projectRefs(s));
+        return (
+          <div>
+            {no ? <UtfNo value={no} /> : <span className="text-[11px] text-gray-400">Shop Floor General</span>}
+            <div className="font-medium text-amber-700 text-[11px]">{s.source}</div>
+          </div>
+        );
+      },
+    },
     {
       key: 'scrapNumber',
       header: 'SCRAP ENTRY NO & DATE',
@@ -44,16 +59,6 @@ export default function ScrapPage() {
         <div>
           <div className="font-semibold text-gray-800">{s.itemCode}</div>
           <div className="text-[11px] text-gray-500">{s.itemName}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'source',
-      header: 'SOURCE & PROJECT NO',
-      cell: (s: ScrapEntry) => (
-        <div>
-          <div className="font-medium text-amber-700">{s.source}</div>
-          <div className="text-[11px] text-gray-400 font-mono">{s.projectId || s.jobId || 'Shop Floor General'}</div>
         </div>
       ),
     },

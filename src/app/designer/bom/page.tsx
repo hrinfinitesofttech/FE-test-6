@@ -817,6 +817,18 @@ export default function MasterBOMPage() {
 
   const projectBOMColumns: ERPColumn<(typeof projectsWithBOM)[0]>[] = [
     {
+      key: 'projectName',
+      header: 'UTF NO. & EQUIPMENT',
+      cell: (item) => (
+        <div className="min-w-[180px]">
+          <span className="font-mono font-bold text-xs text-crm-brand-700 block">{item.projectNumber}</span>
+          <span className="text-[11px] text-slate-600 block truncate max-w-xs" title={item.projectName}>
+            {item.projectName}
+          </span>
+        </div>
+      ),
+    },
+    {
       key: 'bomNumber',
       header: 'MASTER BOM # / VER',
       isCodeLink: true,
@@ -832,18 +844,6 @@ export default function MasterBOMPage() {
           <span className="text-[10px] text-slate-500 font-mono">
             v{item.bom.revisionNumber || item.bom.version || '1'}
           </span>
-        </div>
-      ),
-    },
-    {
-      key: 'projectName',
-      header: 'PROJECT & EQUIPMENT',
-      cell: (item) => (
-        <div className="min-w-[180px]">
-          <span className="font-bold text-slate-800 text-xs block truncate max-w-xs" title={item.projectName}>
-            {item.projectName}
-          </span>
-          <span className="text-[11px] text-purple-700 font-mono font-semibold">{item.projectNumber}</span>
         </div>
       ),
     },

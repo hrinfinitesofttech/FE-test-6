@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
@@ -78,6 +79,7 @@ function GoodsReceiptContent() {
     projectJobs,
     isInitialLoading,
   } = useERP();
+  const projectNo = useProjectNo();
   const perms = usePagePerms();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -442,6 +444,14 @@ function GoodsReceiptContent() {
   }, [combinedSuppliers, supplierId]);
 
   const columns: ERPColumn<GoodsReceiptNote>[] = [
+    {
+      key: 'utfNo',
+      header: 'UTF no.',
+      cell: (g) => {
+        const po: any = purchaseOrders.find((p) => p.id === (g as any).poId || p.poNumber === g.poNumber);
+        return <UtfNo value={projectNo(...projectRefs(g), ...projectRefs(po), ...((g as any).items || []).flatMap((i: any) => [i.projectId, i.jobId]))} />;
+      },
+    },
     {
       key: 'grnNumber',
       header: 'GRN NUMBER',

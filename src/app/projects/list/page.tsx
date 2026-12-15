@@ -244,7 +244,7 @@ export default function ProjectListPage() {
   const columns: ERPColumn<ProjectJobMaster>[] = [
     {
       key: 'projectNumber',
-      header: 'Project No',
+      header: 'UTF no.',
       isCodeLink: true,
       onCodeClick: (p) => router.push(`/projects/${p.id}`),
       cell: (p) => (

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardPaste, Download, FileArchive, Loader2, Plus, RefreshCw, Save, Search, Trash2, Upload, UploadCloud, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
-import { uploadDesignFile } from '../../lib/designFiles';
+import { limited, uploadDesignFile, UPLOADS_AT_ONCE } from '../../lib/designFiles';
 import { isZip, readZip } from '../../lib/zip';
 import { toast } from '../../context/ToastContext';
 import { ERPModal } from '../ui/ERPModal';
@@ -138,7 +138,10 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
   const setRow = (key: string, field: keyof Row, value: any) => setRows((r) => r.map((x) => (x.key === key ? { ...x, [field]: value } : x)));
   const filled = rows.filter((r) => !isBlank(r));
 
-  /** Drawings go up in small groups and each group is saved at once, so a dropped connection loses little. */
+  /**
+   * Drawings go up several at a time; the new parts are saved in groups of 10, in list order, as soon as the drawings of
+   * a group are up, so a dropped connection loses little and the parts keep their order.
+   */
   const save = async () => {
     const bad = filled.find((r) => !(r.partName.trim() || r.partNo.trim()) || !(Number(r.quantity) >= 1));
     if (bad) { toast.error(`Fill the part name and quantity of ${bad.file?.name || bad.partNo || 'every row'}`); return; }
@@ -149,37 +152,42 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
     if (taken) { toast.error(`Part no. ${taken.partNo} is already in this project. Change it, or clear it to number it automatically.`); return; }
     const total = filled.length;
     setProgress({ done: 0, total });
-    let left = [...filled];
+    let done = 0, over = false;                       // after a failure, uploads still running must not show progress again
+    const tick = () => { if (!over) setProgress({ done: ++done, total }); };
+    const saved = (keys: string[]) => setRows((old) => old.filter((x) => !keys.includes(x.key)));
+    const run = limited(UPLOADS_AT_ONCE);
     try {
       // drawings for parts already listed: each one is saved on that part (first drawing, or a new revision)
-      for (const r of left.filter((x) => x.attachTo && x.file)) {
+      const attached = filled.filter((r) => r.attachTo && r.file).map((r) => run(async () => {
         const url = await uploadDesignFile(r.file!, r.file!.name, jobKey);
         await api.patch(`${NEST}/parts/${r.attachTo.id}/`, { fileUrl: url, fileName: r.file!.name, fileSize: sizeText(r.file!.size) });
-        left = left.filter((x) => x.key !== r.key);
-        setRows(left);
-        setProgress({ done: total - left.length, total });
-      }
-      left = left.filter((x) => !x.attachTo);
-      while (left.length) {
-        const group = left.slice(0, 10);
-        const items = [];
-        for (const r of group) {
-          const url = r.file ? await uploadDesignFile(r.file, r.file.name, jobKey) : '';
-          items.push({
+        saved([r.key]);
+        tick();
+      }));
+      const fresh = filled.filter((r) => !r.attachTo);
+      const urls = fresh.map((r) => (r.file ? run(() => uploadDesignFile(r.file!, r.file!.name, jobKey)).then((url) => { tick(); return url; }) : Promise.resolve('')));
+      [...attached, ...urls].forEach((p) => p.catch(() => undefined));   // the first failure is reported below
+      for (let i = 0; i < fresh.length; i += 10) {
+        const group = fresh.slice(i, i + 10);
+        const got = await Promise.all(urls.slice(i, i + 10));
+        await api.post(`${NEST}/parts/`, {
+          designJobId: job.id,
+          parts: group.map((r, j) => ({
             partNo: r.partNo.trim(), partName: (r.partName || r.partNo).trim(), material: r.material.trim(),
             thicknessMm: r.thickness === '' ? null : r.thickness, quantity: r.quantity,
-            fileName: r.file?.name || '', fileUrl: url, fileSize: r.file ? sizeText(r.file.size) : '',
-          });
-        }
-        await api.post(`${NEST}/parts/`, { designJobId: job.id, parts: items });
-        left = left.slice(group.length);
-        setRows(left);
-        setProgress({ done: total - left.length, total });
+            fileName: r.file?.name || '', fileUrl: got[j], fileSize: r.file ? sizeText(r.file.size) : '',
+          })),
+        });
+        saved(group.map((r) => r.key));
+        group.filter((r) => !r.file).forEach(tick);
       }
+      await Promise.all(attached);
       toast.success(`${total} part(s) saved. Parts with a drawing go to Nesting now.`);
     } catch (e: any) {
+      run.stop();
       toast.error(errText(e, 'Saving stopped. The parts still listed above were not saved.'));
     } finally {
+      over = true;
       setProgress(null);
       load();
     }

@@ -243,7 +243,7 @@ function ProductionPlanningHubContent() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
-                  <th className="py-3 px-4 min-w-[140px]">Project No</th>
+                  <th className="py-3 px-4 min-w-[140px]">UTF no.</th>
                   <th className="py-3 px-4 min-w-[240px]">Customer &amp; Scope</th>
                   <th className="py-3 px-4 min-w-[120px]">Planned Tasks</th>
                   <th className="py-3 px-4 min-w-[200px]">Assigned Team</th>

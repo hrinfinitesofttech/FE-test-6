@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { RotateCcw, Plus, AlertTriangle, CheckCircle2, Clock, Wrench, X } from 'lucide-react';
@@ -8,6 +9,7 @@ import { NumInput } from '@/components/ui/NumInput';
 
 export default function ReworkOrderPage() {
   const { reworkOrders, workOrders, assignableStaff: availableEmployees, addReworkOrder, isInitialLoading } = useERP();
+  const projectNo = useProjectNo();
   const [showModal, setShowModal] = useState(false);
 
   const [selectedWo, setSelectedWo] = useState(workOrders[0]?.workOrderNumber || '');
@@ -81,6 +83,7 @@ export default function ReworkOrderPage() {
           <table className="w-full text-left text-xs text-[color:var(--crm-text-secondary)]">
             <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-semibold uppercase text-[10px] tracking-wider border-b border-[color:var(--crm-border-default)]">
               <tr>
+                <th className="p-3">UTF no.</th>
                 <th className="p-3">Rework #</th>
                 <th className="p-3">Job & WO #</th>
                 <th className="p-3">Component / Item</th>
@@ -94,6 +97,7 @@ export default function ReworkOrderPage() {
               {isInitialLoading && reworkOrders.length === 0 ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={`shimmer-rework-${i}`} className="border-b border-[color:var(--crm-border-default)]">
+                    <td className="p-3"><div className="h-4 w-20 rounded animate-shimmer" /></td>
                     <td className="p-3"><div className="h-4 w-24 rounded animate-shimmer" /></td>
                     <td className="p-3 space-y-1">
                       <div className="h-3.5 w-20 rounded animate-shimmer" />
@@ -108,13 +112,14 @@ export default function ReworkOrderPage() {
                 ))
               ) : reworkOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-[color:var(--crm-text-secondary)]">
+                  <td colSpan={8} className="p-8 text-center text-[color:var(--crm-text-secondary)]">
                     No rework orders found in database. Click &quot;Issue Rework Order&quot; to log defect corrections.
                   </td>
                 </tr>
               ) : (
                 reworkOrders.map((rwk) => (
                   <tr key={rwk.id} className="hover:bg-[#F4F6FA]/40 transition">
+                    <td className="p-3"><UtfNo value={projectNo(...projectRefs(rwk))} /></td>
                     <td className="p-3 font-mono font-bold text-amber-600">{rwk.reworkNumber}</td>
                     <td className="p-3">
                       <div className="font-mono font-bold text-sky-600">{rwk.jobNumber}</div>

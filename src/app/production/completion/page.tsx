@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
@@ -123,6 +124,7 @@ function ProductionCompletionContent() {
     completeWorkOrder,
     addFinishedGoods,
   } = useERP();
+  const projectNo = useProjectNo();
 
   // Completed / Inspection Records List (Persisted in localStorage)
   const [completions, setCompletions] = useState<ProductionCompletion[]>(() => {
@@ -879,6 +881,7 @@ function ProductionCompletionContent() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
+                    <th className="py-3 px-4 min-w-[120px]">UTF no.</th>
                     <th className="py-3 px-4 min-w-[130px]">Certificate No</th>
                     <th className="py-3 px-4 min-w-[140px]">Work Order / Job</th>
                     <th className="py-3 px-4 min-w-[200px]">Customer &amp; Equipment</th>
@@ -892,7 +895,7 @@ function ProductionCompletionContent() {
                 <tbody className="divide-y divide-slate-100">
                   {filteredCompletions.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                      <td colSpan={9} className="py-12 text-center text-slate-400">
                         <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                         <p className="font-semibold text-slate-600 text-sm">No QC inspection reports found</p>
                         <p className="text-xs text-slate-400 mt-1">
@@ -903,6 +906,7 @@ function ProductionCompletionContent() {
                   ) : (
                     filteredCompletions.map((row) => (
                       <tr key={row.id} className="hover:bg-amber-50/30 transition group">
+                        <td className="py-3 px-4"><UtfNo value={projectNo(...projectRefs(row))} /></td>
                         {/* Certificate / Completion No */}
                         <td className="py-3 px-4 font-mono">
                           <span className="font-bold text-emerald-800 block text-xs">

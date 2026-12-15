@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import { isPlaceholderCode, newItemCode } from '@/components/designer/storeItems';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -52,6 +53,7 @@ function BOMMaterialVerificationContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { boms, stockBalances, itemMasters, purchaseRequisitions, addPurchaseRequisition, projectJobs, currentUser } = useERP();
+  const projectNo = useProjectNo();
 
   const [mounted, setMounted] = useState(false);
   const [selectedBomId, setSelectedBomId] = useState('');
@@ -350,7 +352,7 @@ function BOMMaterialVerificationContent() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-wide text-[color:var(--crm-text-secondary)] bg-[color:var(--crm-surface-subtle)]">
-                  <th className="px-4 py-2.5">#</th>
+                  <th className="px-4 py-2.5">UTF no.</th>
                   <th className="px-4 py-2.5">Project</th>
                   <th className="px-4 py-2.5">Customer</th>
                   <th className="px-4 py-2.5">BOM</th>
@@ -371,7 +373,7 @@ function BOMMaterialVerificationContent() {
                   return (
                     <tr key={b.id} onClick={() => openBom(b.id)}
                       className="border-t border-[color:var(--crm-border-default)] hover:bg-blue-50/40 cursor-pointer">
-                      <td className="px-4 py-3 text-[color:var(--crm-text-secondary)]">{idx + 1}</td>
+                      <td className="px-4 py-3"><UtfNo value={projectNo(p?.projectNumber, p?.id, ...projectRefs(b))} /></td>
                       <td className="px-4 py-3">
                         <div className="font-bold text-[13px] text-[color:var(--crm-text-primary)]">{projectNameOf(b)}</div>
                         {b.machineName && b.machineName !== projectNameOf(b) && (

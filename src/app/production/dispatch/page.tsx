@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Link from 'next/link';
@@ -58,6 +59,7 @@ function DispatchPageContent() {
     projectPlanningRecords,
     productionCompletions,
   } = useERP();
+  const projectNo = useProjectNo();
 
   // Delivery Challan List (Fetched from Django database)
   const [challans, setChallans] = useState<DeliveryChallanDoc[]>([]);
@@ -637,6 +639,7 @@ function DispatchPageContent() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px] tracking-wider">
+                <th className="py-3 px-4 min-w-[120px]">UTF no.</th>
                 <th className="py-3 px-4 min-w-[120px]">Challan # &amp; Date</th>
                 <th className="py-3 px-4 min-w-[200px]">Customer (M/s) &amp; Address</th>
                 <th className="py-3 px-4 min-w-[240px]">Particulars (Material / Equipment)</th>
@@ -649,14 +652,14 @@ function DispatchPageContent() {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <UmaLoader variant="block" />
                     <p className="text-xs text-slate-400 mt-0.5">Please wait while we retrieve active shipments.</p>
                   </td>
                 </tr>
               ) : filteredChallans.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <Truck className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                     <p className="font-semibold text-slate-600 text-sm">No delivery challans found</p>
                     <p className="text-xs text-slate-400 mt-0.5">Click "+ Generate Delivery Challan" to issue one.</p>
@@ -665,6 +668,7 @@ function DispatchPageContent() {
               ) : (
                 filteredChallans.map((ch) => (
                   <tr key={ch.id} className="hover:bg-amber-50/20 transition">
+                    <td className="py-3 px-4"><UtfNo value={projectNo(...projectRefs(ch))} /></td>
                     {/* Challan No & Date */}
                     <td className="py-3 px-4 font-mono">
                       <div className="flex items-center gap-1.5">

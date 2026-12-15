@@ -131,7 +131,7 @@ body, .crm-app {
 }
 
 .crm-focusable:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--crm-brand-500), transparent 60%);
+  outline: 3px solid rgba(var(--crm-brand-500-rgb), 0.4);
   outline-offset: 2px;
 }
 
@@ -178,7 +178,7 @@ select:hover {
 select:focus {
   outline: none !important;
   border-color: var(--crm-brand-700, #0F766E) !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-brand-700, #0F766E), transparent 80%) !important;
+  box-shadow: 0 0 0 3px rgba(var(--crm-brand-700-rgb, 15, 118, 110), 0.2) !important;
 }
 
 /* Styled option elements */
@@ -981,18 +981,37 @@ h1, h2, h3, h4 {
    Accent: --acc on <html>; the whole brand scale (--crm-brand-*) is derived from it
    ========================================================================== */
 
-/* The whole existing brand scale follows the chosen accent (beats the inline vars of the old theme engine) */
+/* The whole existing brand scale follows the chosen accent (beats the inline vars of the old theme engine).
+   Plain rgb() values, worked out in src/lib/theme.ts (no color-mix(), which older browsers such as
+   Chrome 109 on Windows 7 do not know). These are the Blue accent; theme.ts sets the chosen one on <html>. */
 html {
-  --crm-brand-900: color-mix(in srgb, var(--acc) 62%, black) !important;
-  --crm-brand-800: color-mix(in srgb, var(--acc) 80%, black) !important;
-  --crm-brand-700: var(--acc) !important;
-  --crm-brand-600: color-mix(in srgb, var(--acc) 90%, white) !important;
-  --crm-brand-500: color-mix(in srgb, var(--acc) 78%, white) !important;
-  --crm-brand-400: color-mix(in srgb, var(--acc) 62%, white) !important;
-  --crm-brand-300: color-mix(in srgb, var(--acc) 45%, white) !important;
-  --crm-brand-200: color-mix(in srgb, var(--acc) 28%, white) !important;
-  --crm-brand-100: color-mix(in srgb, var(--acc) 16%, white) !important;
-  --crm-brand-50: color-mix(in srgb, var(--acc) 8%, white) !important;
+  --crm-brand-900: rgb(7, 64, 125) !important;
+  --crm-brand-900-rgb: 7, 64, 125;
+  --crm-brand-800: rgb(9, 82, 161) !important;
+  --crm-brand-800-rgb: 9, 82, 161;
+  --crm-brand-700: rgb(11, 103, 201) !important;
+  --crm-brand-700-rgb: 11, 103, 201;
+  --crm-brand-600: rgb(35, 118, 206) !important;
+  --crm-brand-600-rgb: 35, 118, 206;
+  --crm-brand-500: rgb(65, 136, 213) !important;
+  --crm-brand-500-rgb: 65, 136, 213;
+  --crm-brand-400: rgb(104, 161, 222) !important;
+  --crm-brand-400-rgb: 104, 161, 222;
+  --crm-brand-300: rgb(145, 187, 231) !important;
+  --crm-brand-300-rgb: 145, 187, 231;
+  --crm-brand-200: rgb(187, 212, 240) !important;
+  --crm-brand-200-rgb: 187, 212, 240;
+  --crm-brand-100: rgb(216, 231, 246) !important;
+  --crm-brand-100-rgb: 216, 231, 246;
+  --crm-brand-50: rgb(235, 243, 251) !important;
+  --crm-brand-50-rgb: 235, 243, 251;
+  --acc-rgb: 11, 103, 201;
+  --acc-head: rgb(11, 91, 177);
+  --acc-deep: rgb(11, 79, 154);
+  --acc-night: rgb(11, 50, 96);
+  --acc-tint-12: rgb(226, 237, 249);
+  --acc-tint-10: rgb(231, 240, 250);
+  --acc-tint-9: rgb(233, 241, 250);
   --crm-text-primary: var(--ink) !important;
   --crm-text-secondary: var(--muted) !important;
   --crm-bg-app: transparent !important;
@@ -1053,7 +1072,7 @@ aside.erp-sidebar [class*="bg-[#E8EBF3]"] { background-color: var(--hover) !impo
 .g-btn.secondary { background: var(--glass2); color: var(--ink); border: 1px solid var(--edge); }
 .g-btn.secondary:hover { background: var(--hover); }
 .g-input { min-height: 44px; width: 100%; background: var(--hover); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px 0 40px; color: var(--ink); font-size: 14px; }
-.g-input:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); border-color: var(--acc); }
+.g-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(var(--acc-rgb), 0.35); border-color: var(--acc); }
 .g-row { display: block; width: 100%; text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer; transition: background-color .12s ease; color: var(--ink); }
 .g-row:hover { background: var(--hover); }
 .g-row[aria-current="true"] { background: var(--acc); color: #fff; }
@@ -1065,7 +1084,7 @@ aside.erp-sidebar [class*="bg-[#E8EBF3]"] { background-color: var(--hover) !impo
 .g-step { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); white-space: nowrap; }
 .g-step.done { color: var(--ink); background: var(--hover); }
 .g-step.current { background: var(--acc); color: #fff; border-color: transparent; }
-:where(a, button, input, select, textarea, [role="menuitem"]):focus-visible { outline: 3px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
+:where(a, button, input, select, textarea, [role="menuitem"]):focus-visible { outline: 3px solid rgba(var(--acc-rgb), 0.7); outline-offset: 2px; }
 
 :root { --signout: #b42318; }
 @media (max-width: 1023px) { aside.erp-sidebar { border-radius: 0 22px 22px 0 !important; } }
@@ -1209,7 +1228,7 @@ main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top
    Theme + accent come from src/lib/theme.ts (data-glass, --acc).
    ========================================================================== */
 :root {
-  --ink: #14202b; --muted: #44536a; --base: #f3f5fa;
+  --ink: #14202b; --muted: #44536a; --base: #f3f5fa; --base-rgb: 243, 245, 250;
   --glass: #ffffff; --glass2: #ffffff; --panel: #ffffff; --sheen: none;
   --edge: #e3e8f2; --line: #e3e8f2; --hover: #f1f4f9;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px -12px rgba(15, 23, 42, 0.14);
@@ -1219,7 +1238,7 @@ main [data-filterbar]:has(label > select) button { min-height: 32px; padding-top
   --signout: #b42318;
 }
 html[data-glass="true"] {
-  --base: #d8e3f3;
+  --base: #d8e3f3; --base-rgb: 216, 227, 243;
   --glass: rgba(255, 255, 255, 0.34); --glass2: rgba(255, 255, 255, 0.7); --panel: rgba(255, 255, 255, 0.46);
   --sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.14) 100%);
   --edge: rgba(255, 255, 255, 0.84); --line: rgba(20, 32, 43, 0.11); --hover: rgba(255, 255, 255, 0.46);
@@ -1228,11 +1247,11 @@ html[data-glass="true"] {
 
 /* accent surfaces: sticky first/last columns and headers are the same in every table */
 html {
-  --head: color-mix(in srgb, var(--acc) 86%, #0b1220);
+  --head: var(--acc-head);
   --head-ink: #ffffff;
-  --stick: color-mix(in srgb, var(--acc) 12%, #ffffff);
-  --pager: color-mix(in srgb, var(--acc) 9%, #ffffff);
-  --rowhover: color-mix(in srgb, var(--acc) 9%, #ffffff);
+  --stick: var(--acc-tint-12);
+  --pager: var(--acc-tint-9);
+  --rowhover: var(--acc-tint-9);
 }
 html, body { background-color: var(--base) !important; background-image: none !important; }
 
@@ -1270,7 +1289,7 @@ html[data-glass="true"] .glass-ambient { display: block; }
 .glass-content table tbody td :is(.font-bold, .font-extrabold, .font-black) { font-weight: 600 !important; }
 .glass-content table thead th, .glass-content table thead th *:not(svg):not(svg *) { font-size: 12px !important; font-weight: 600 !important; }
 .glass-content table thead th { letter-spacing: 0.04em !important; text-transform: uppercase; }
-.glass-content table thead tr th { background: var(--head) !important; border-color: color-mix(in srgb, #ffffff 18%, transparent) !important; }
+.glass-content table thead tr th { background: var(--head) !important; border-color: rgba(255, 255, 255, 0.18) !important; }
 .glass-content table thead tr th, .glass-content table thead tr th *:not(input) { color: var(--head-ink) !important; }
 
 /* ---------- list header: breadcrumb in accent, like the reference screen ---------- */
@@ -1383,8 +1402,8 @@ main ::placeholder { color: var(--muted); opacity: 0.75; }
 }
 .glass-content table tbody td[data-actions] :is(button, a)[data-act] > svg { width: 16px !important; height: 16px !important; margin: 0 !important; color: inherit !important; }
 .glass-content table tbody td[data-actions] :is(button, a)[data-act="other"][class*="bg-crm-brand-7"] { background: var(--acc) !important; border-color: transparent !important; color: #fff !important; }
-.glass-content table tbody td[data-actions] :is(button, a)[data-act="edit"] { color: var(--acc) !important; border-color: color-mix(in srgb, var(--acc) 35%, transparent) !important; background: color-mix(in srgb, var(--acc) 10%, transparent) !important; }
-.glass-content table tbody td[data-actions] :is(button, a)[data-act="delete"] { color: var(--st-bad) !important; border-color: color-mix(in srgb, var(--st-bad) 35%, transparent) !important; background: color-mix(in srgb, var(--st-bad) 10%, transparent) !important; }
+.glass-content table tbody td[data-actions] :is(button, a)[data-act="edit"] { color: var(--acc) !important; border-color: rgba(var(--acc-rgb), 0.35) !important; background: rgba(var(--acc-rgb), 0.1) !important; }
+.glass-content table tbody td[data-actions] :is(button, a)[data-act="delete"] { color: var(--st-bad) !important; border-color: rgba(192, 38, 28, 0.35) !important; background: rgba(192, 38, 28, 0.1) !important; }
 .glass-content table tbody td[data-actions] :is(button, a)[data-act]:hover { filter: brightness(0.95); }
 .glass-content table tbody td[data-actions] :is(button, a)[data-act]:disabled { opacity: 0.45 !important; }
 
@@ -1424,8 +1443,8 @@ aside.erp-sidebar a[data-module][aria-current="page"] * { color: #fff !important
 
 /* ---------- module landing cards (theme surfaces + accent) ---------- */
 .module-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--edge); color: var(--ink); transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease; }
-.module-card:hover { border-color: var(--acc); box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--acc) 60%, transparent); transform: translateY(-1px); }
-.module-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.module-card:hover { border-color: var(--acc); box-shadow: 0 8px 22px -12px rgba(var(--acc-rgb), 0.6); transform: translateY(-1px); }
+.module-card-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--acc); background: rgba(var(--acc-rgb), 0.12); }
 .module-card:hover .module-card-icon { background: var(--acc); color: #fff; }
 
 /* ---------- tooltips (replace the browser's grey title boxes) ---------- */
@@ -1433,21 +1452,21 @@ aside.erp-sidebar a[data-module][aria-current="page"] * { color: #fff !important
 .erp-tip.is-open, .erp-flyout.is-open { animation: erp-pop 0.14s ease-out forwards; }
 @keyframes erp-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 .erp-tip { max-width: min(340px, calc(100vw - 16px)); padding: 7px 11px; border-radius: 10px; font-size: 13px; line-height: 1.4; color: #fff; pointer-events: none; white-space: pre-line; overflow-wrap: anywhere;
-  background: color-mix(in srgb, var(--acc) 38%, #0b1220); border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent); box-shadow: 0 12px 28px -10px rgba(7, 12, 24, 0.55); }
+  background: var(--acc-night); border: 1px solid rgba(var(--acc-rgb), 0.55); box-shadow: 0 12px 28px -10px rgba(7, 12, 24, 0.55); }
 .erp-tip::after { content: ""; position: absolute; width: 8px; height: 8px; background: inherit; border: inherit; transform: rotate(45deg); }
 .erp-tip[data-side="top"]::after { left: calc(var(--arrow) - 5px); bottom: -5px; border-top: 0; border-left: 0; }
 .erp-tip[data-side="bottom"]::after { left: calc(var(--arrow) - 5px); top: -5px; border-bottom: 0; border-right: 0; }
 .erp-tip[data-side="right"]::after { top: calc(var(--arrow) - 5px); left: -5px; border-top: 0; border-right: 0; }
 
 /* ---------- collapsed sidebar: flyout with the pages of a module ---------- */
-.erp-flyout { width: 264px; padding: 6px; border-radius: 16px; color: var(--ink); background: color-mix(in srgb, var(--base) 94%, transparent); backdrop-filter: blur(18px); border: 1px solid color-mix(in srgb, var(--acc) 26%, var(--edge)); box-shadow: 0 22px 48px -18px rgba(7, 12, 24, 0.45); transform-origin: left top; }
+.erp-flyout { width: 264px; padding: 6px; border-radius: 16px; color: var(--ink); background: rgba(var(--base-rgb), 0.94); backdrop-filter: blur(18px); border: 1px solid rgba(var(--acc-rgb), 0.26); box-shadow: 0 22px 48px -18px rgba(7, 12, 24, 0.45); transform-origin: left top; }
 .erp-flyout::before { content: ""; position: absolute; top: 0; bottom: 0; left: -18px; width: 18px; }
-.erp-flyout-head { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; color: #fff; background: linear-gradient(135deg, var(--acc), color-mix(in srgb, var(--acc) 72%, #0b1220)); }
+.erp-flyout-head { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; color: #fff; background: linear-gradient(135deg, var(--acc), var(--acc-deep)); }
 .erp-flyout-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(255, 255, 255, 0.2); }
 .erp-flyout-list { margin-top: 4px; max-height: min(52vh, 420px); overflow-y: auto; scrollbar-width: thin; }
 .erp-flyout-link { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; transition: background-color 0.12s ease, padding 0.12s ease; }
 .erp-flyout-link svg { color: var(--muted); }
-.erp-flyout-link:hover { background: color-mix(in srgb, var(--acc) 13%, transparent); padding-left: 14px; }
+.erp-flyout-link:hover { background: rgba(var(--acc-rgb), 0.13); padding-left: 14px; }
 .erp-flyout-link:hover svg { color: var(--acc); }
 .erp-flyout-link[aria-current="page"] { background: var(--acc); color: #fff; }
 .erp-flyout-link[aria-current="page"] svg { color: #fff; }
@@ -1455,21 +1474,21 @@ aside.erp-sidebar a[data-module][aria-current="page"] * { color: #fff !important
 /* ---------- sidebar accordion ---------- */
 aside.erp-sidebar a[data-module] { min-height: 42px; border-radius: 13px; border: 1px solid transparent; transition: background-color 0.16s ease, border-color 0.16s ease; }
 aside.erp-sidebar:not(.is-collapsed) a[data-module] > div { gap: 10px; min-width: 0; }
-aside.erp-sidebar:not(.is-collapsed) a[data-module] > div > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; color: var(--acc) !important; background: color-mix(in srgb, var(--acc) 12%, transparent); transition: background-color 0.16s ease, color 0.16s ease; }
+aside.erp-sidebar:not(.is-collapsed) a[data-module] > div > svg { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; color: var(--acc) !important; background: rgba(var(--acc-rgb), 0.12); transition: background-color 0.16s ease, color 0.16s ease; }
 /* open group */
-aside.erp-sidebar a[data-module]:has(+ div):not([aria-current="page"]) { background: color-mix(in srgb, var(--acc) 12%, transparent) !important; border-color: color-mix(in srgb, var(--acc) 24%, transparent); }
+aside.erp-sidebar a[data-module]:has(+ div):not([aria-current="page"]) { background: rgba(var(--acc-rgb), 0.12) !important; border-color: rgba(var(--acc-rgb), 0.24); }
 aside.erp-sidebar:not(.is-collapsed) a[data-module]:has(+ div):not([aria-current="page"]) > div > svg { background: var(--acc); color: #fff !important; }
-aside.erp-sidebar:not(.is-collapsed) a[data-module][aria-current="page"] { box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--acc) 75%, transparent); }
+aside.erp-sidebar:not(.is-collapsed) a[data-module][aria-current="page"] { box-shadow: 0 10px 20px -10px rgba(var(--acc-rgb), 0.75); }
 aside.erp-sidebar:not(.is-collapsed) a[data-module][aria-current="page"] > div > svg { background: rgba(255, 255, 255, 0.22); color: #fff !important; }
 aside.erp-sidebar a[data-module] [data-chevron] { display: flex; border-radius: 8px; }
 /* pages inside the group: accent guide line with a dot on the hovered / current page */
-aside.erp-sidebar a[data-module] + div { margin: 4px 0 6px 21px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--acc) 22%, transparent); animation: erp-unfold 0.2s ease-out; }
+aside.erp-sidebar a[data-module] + div { margin: 4px 0 6px 21px; padding-left: 12px; border-left: 2px solid rgba(var(--acc-rgb), 0.22); animation: erp-unfold 0.2s ease-out; }
 @keyframes erp-unfold { from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 -8px -24px); } }
 aside.erp-sidebar a[data-module] + div > a { border-radius: 10px; min-height: 34px; transition: background-color 0.14s ease, transform 0.14s ease; }
 aside.erp-sidebar a[data-module] + div > a::before { content: ""; position: absolute; left: -17px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--acc); transform: scale(0); transition: transform 0.14s ease; }
-aside.erp-sidebar a[data-module] + div > a:hover { background-color: color-mix(in srgb, var(--acc) 10%, transparent); transform: translateX(2px); }
+aside.erp-sidebar a[data-module] + div > a:hover { background-color: rgba(var(--acc-rgb), 0.1); transform: translateX(2px); }
 aside.erp-sidebar a[data-module] + div > a:hover::before { transform: scale(0.75); }
-aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"] { box-shadow: 0 9px 18px -11px color-mix(in srgb, var(--acc) 85%, transparent); transform: none; }
+aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"] { box-shadow: 0 9px 18px -11px rgba(var(--acc-rgb), 0.85); transform: none; }
 aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { transform: scale(1); left: -17px; }
 @media (prefers-reduced-motion: reduce) { aside.erp-sidebar a[data-module] + div, .erp-tip.is-open, .erp-flyout.is-open { animation-duration: 0.01ms; } }
 
@@ -1495,7 +1514,7 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
   :is(main form, body .fixed.inset-0) table :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: 32px; }
   :is(main form, body .fixed.inset-0) :is(input, select, textarea):not([class*="bg-transparent"], [class*="border-0"]):focus {
     border-color: var(--acc) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent) !important;
+    box-shadow: 0 0 0 3px rgba(var(--acc-rgb), 0.18) !important;
     outline: none;
   }
   :is(main form, body .fixed.inset-0) :is(input, select, textarea):disabled { background-color: var(--hover); cursor: not-allowed; }
@@ -1514,7 +1533,7 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
     border: 1px solid var(--line);
     border-top: 4px solid var(--acc);
     border-radius: 14px !important;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 9%, var(--form-surface)) 0, var(--form-surface) 96px) !important;
+    background: linear-gradient(180deg, var(--acc-tint-9) 0, var(--form-surface) 96px) !important;
   }
 
   /* save buttons */
@@ -1531,7 +1550,7 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
   :is(main form, body .fixed.inset-0) button[type="submit"]:not([class*="bg-rose"], [class*="bg-red"]) * { color: #fff !important; }
 
   /* tables */
-  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) { --head: color-mix(in srgb, var(--acc) 86%, #0b1220); --head-ink: #ffffff; }
+  :is(main, body .fixed.inset-0) table:not([id^="printable"] *) { --head: var(--acc-head); --head-ink: #ffffff; }
   :is(main, body .fixed.inset-0) table:not([id^="printable"] *) > thead > tr > th {
     background: var(--head) !important;
     color: var(--head-ink) !important;
@@ -1548,7 +1567,7 @@ aside.erp-sidebar a[data-module] + div > a[class*="bg-crm-brand-700"]::before { 
 /* Page-level entry forms: themed frame and tinted heading area instead of a plain white sheet */
 main .erp-form-card {
   border-top: 4px solid var(--acc) !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 10%, var(--form-surface, #fff)) 0, var(--form-surface, #fff) 150px) !important;
+  background: linear-gradient(180deg, var(--acc-tint-10) 0, var(--form-surface, #fff) 150px) !important;
 }
 
 /* ==========================================================================
@@ -1611,7 +1630,7 @@ main[data-no-delete] :is(button, a):is([title^="Delete" i], [aria-label^="Delete
 .erp-dd { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.28), 0 2px 8px rgba(15, 23, 42, 0.06); overflow: hidden; }
 .erp-dd-head { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; }
 .erp-dd-search { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; padding: 0 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 9px; color: #94a3b8; }
-.erp-dd-search:focus-within { border-color: var(--crm-brand-700); box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-brand-700) 18%, transparent); }
+.erp-dd-search:focus-within { border-color: var(--crm-brand-700); box-shadow: 0 0 0 3px rgba(var(--crm-brand-700-rgb), 0.18); }
 .erp-dd-search input { flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; outline: none !important; background: transparent !important; padding: 7px 0 !important; font-size: 13px; color: #1e293b; }
 /* stronger than the form / modal field rules, so the search box shows one border, not two */
 .erp-dd.erp-dd .erp-dd-search.erp-dd-search input:is(input, :focus) { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important; min-height: 0; background: transparent !important; }

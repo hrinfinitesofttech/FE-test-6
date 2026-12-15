@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
@@ -67,6 +68,7 @@ function PurchaseOrdersHubContent() {
     rfqs,
     currentUser,
   } = useERP();
+  const projectNo = useProjectNo();
 
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<'orders' | 'approvals' | 'followup'>(
@@ -830,6 +832,14 @@ function PurchaseOrdersHubContent() {
       {activeTab === 'orders' && (() => {
         const poColumns: ERPColumn<PurchaseOrder>[] = [
           {
+            key: 'project',
+            header: 'UTF no.',
+            cell: (po) => {
+              const no = projectNo(...projectRefs(po));
+              return no ? <UtfNo value={no} /> : <span className="text-[11px] text-slate-400">Direct</span>;
+            },
+          },
+          {
             key: 'poNumber',
             accessorKey: 'poNumber',
             header: 'PO NUMBER',
@@ -867,15 +877,6 @@ function PurchaseOrdersHubContent() {
                 <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                 <span>{po.supplierName}</span>
               </div>
-            ),
-          },
-          {
-            key: 'project',
-            header: 'PROJECT',
-            cell: (po) => (
-              <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-mono font-bold">
-                {po.projectId || po.jobNumber || po.jobId || 'Direct'}
-              </span>
             ),
           },
           {

@@ -75,7 +75,8 @@ export const PAGE_REGISTRY: ModuleDef[] = [
     id: 'nesting',
     name: 'Nesting & Plate Cutting',
     pages: [
-      { key: 'nesting.jobs', label: 'Nesting Work', href: '/nesting' },
+      // covers Dashboard and Cutting Work (the old Nesting Work page now opens Cutting Work)
+      { key: 'nesting.jobs', label: 'Cutting Work', href: '/nesting' },
       { key: 'nesting.cutting-store', label: 'Nesting Sheet Store', href: '/nesting/store' },
     ],
   },

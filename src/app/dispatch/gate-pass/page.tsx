@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -43,6 +44,7 @@ interface GatePassRecord {
 
 export default function GatePassListPage() {
   const { customers, projectJobs } = useERP();
+  const projectNo = useProjectNo();
   const [gatePasses, setGatePasses] = useState<GatePassRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedPass, setSelectedPass] = useState<GatePassRecord | null>(null);
@@ -108,6 +110,11 @@ export default function GatePassListPage() {
   const columns: ERPColumn<GatePassRecord>[] = useMemo(
     () => [
       {
+        key: 'jobNumber',
+        header: 'UTF no.',
+        cell: (item) => <UtfNo value={projectNo(...projectRefs(item)) || item.jobNumber} />,
+      },
+      {
         key: 'gatePassNo',
         header: 'Gate Pass No',
         isCodeLink: true,
@@ -142,15 +149,6 @@ export default function GatePassListPage() {
             </div>
             <div className="text-[11px] text-slate-500">{item.destinationCity}</div>
           </div>
-        ),
-      },
-      {
-        key: 'jobNumber',
-        header: 'Job Ref',
-        cell: (item) => (
-          <span className="font-mono text-xs font-bold text-[color:var(--crm-brand-700)] bg-[color:var(--crm-brand-50)] px-2 py-0.5 rounded border border-[color:var(--crm-border-default)]">
-            {item.jobNumber}
-          </span>
         ),
       },
       {
@@ -206,7 +204,7 @@ export default function GatePassListPage() {
         },
       },
     ],
-    []
+    [projectNo]
   );
 
   return (

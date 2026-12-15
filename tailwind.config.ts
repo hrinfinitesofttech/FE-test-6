@@ -1,7 +1,8 @@
 import type { Config } from "tailwindcss";
 
 // Every brand utility (bg-crm-brand-700, text-teal-700, bg-blue-600/20 ...) follows the chosen accent.
-const shade = (n: number | string) => `color-mix(in srgb, var(--crm-brand-${n}) calc(<alpha-value> * 100%), transparent)`;
+// Plain rgba() (not color-mix) so the colours also show in older browsers such as Chrome 109 on Windows 7.
+const shade = (n: number | string) => `rgba(var(--crm-brand-${n}-rgb), <alpha-value>)`;
 const BRAND = {
   50: shade(50), 100: shade(100), 200: shade(200), 300: shade(300), 400: shade(400),
   500: shade(500), 600: shade(600), 700: shade(700), 800: shade(800), 900: shade(900), 950: shade(900),

@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
@@ -61,6 +62,7 @@ function PackagingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentUser, projectJobs, productionCompletions, customers } = useERP();
+  const projectNo = useProjectNo();
 
   const [packagingSlips, setPackagingSlips] = useState<PackagingSlipDoc[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -801,8 +803,8 @@ function PackagingPageContent() {
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr className="bg-[color:var(--crm-bg-app)] border-b border-[color:var(--crm-border-default)] text-[#556486] font-semibold text-[11px] uppercase tracking-wider">
+                <th className="py-3 px-4">UTF no.</th>
                 <th className="py-3 px-4">Packing Slip #</th>
-                <th className="py-3 px-4">Project & Job</th>
                 <th className="py-3 px-4">Customer</th>
                 <th className="py-3 px-4">Equipment & Packed Items</th>
                 <th className="py-3 px-4">Packages / Gross Wt</th>
@@ -832,14 +834,13 @@ function PackagingPageContent() {
                   const extraItemsCount = slip.items ? slip.items.filter((i) => i.category !== 'Main Equipment').length : 0;
                   return (
                     <tr key={slip.id} className="hover:bg-[#F4F6FA]/60 transition-colors">
+                      <td className="py-3 px-4">
+                        {projectNo(...projectRefs(slip)) ? <UtfNo value={projectNo(...projectRefs(slip))} /> : <span className="font-semibold text-[color:var(--crm-text-primary)]">Standard Job</span>}
+                        <div className="text-[11px] text-[#556486] font-mono">{slip.jobNumber || '-'}</div>
+                      </td>
                       <td className="py-3 px-4 font-mono font-bold text-[color:var(--crm-text-primary)]">
                         <div>{slip.packingSlipNo}</div>
                         <div className="text-[11px] font-normal text-[color:var(--crm-text-tertiary)]">{formatDate(slip.date)}</div>
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-[color:var(--crm-text-primary)]">{slip.projectNumber || 'Standard Job'}</div>
-                        <div className="text-[11px] text-[#556486] font-mono">{slip.jobNumber || '-'}</div>
                       </td>
 
                       <td className="py-3 px-4">

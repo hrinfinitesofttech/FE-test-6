@@ -1,5 +1,6 @@
 'use client';
 
+import { projectRefs, useProjectNo, UtfNo } from '@/components/list/utfColumn';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -62,6 +63,7 @@ export default function ProductionDashboardPage() {
     openJobModal,
     isInitialLoading,
   } = useERP();
+  const projectNo = useProjectNo();
 
   const [dateFilter, setDateFilter] = useState('All');
   const [jobFilter, setJobFilter] = useState('All');
@@ -640,8 +642,8 @@ export default function ProductionDashboardPage() {
           <table className="w-full text-left text-xs text-[color:var(--crm-text-secondary)]">
             <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-semibold uppercase text-[10px] tracking-wider border-b border-[color:var(--crm-border-default)]">
               <tr>
+                <th className="p-3">UTF no.</th>
                 <th className="p-3">Work Order #</th>
-                <th className="p-3">Job Number</th>
                 <th className="p-3">Product Name</th>
                 <th className="p-3">Design / BOM Rev</th>
                 <th className="p-3">Planned Completion</th>
@@ -664,8 +666,8 @@ export default function ProductionDashboardPage() {
               ) : (
                 workOrders.map((wo) => (
                   <tr key={wo.id} className="hover:bg-white/40 transition">
+                    <td className="p-3"><UtfNo value={projectNo(...projectRefs(wo)) || wo.jobNumber} /></td>
                     <td className="p-3 font-mono font-bold text-orange-600">{wo.workOrderNumber}</td>
-                    <td className="p-3 font-mono text-sky-700">{wo.jobNumber}</td>
                     <td className="p-3 font-medium text-[color:var(--crm-text-primary)] max-w-xs truncate">{wo.productName}</td>
                     <td className="p-3 text-[color:var(--crm-text-secondary)]">
                       {wo.designRevision} / {wo.bomRevision}
