@@ -35,3 +35,35 @@ export async function nestPost(path: string, body: any = {}, done?: string): Pro
     return false;
   }
 }
+
+const party = (s = '') => s.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+const kindOfSheet = (s: any) => `${String(s.material || '').toLowerCase().replace(/\s+/g, '')}|${Number(f(s, 'thickness_mm'))}`;
+
+/** Whose material a store sheet is: blank for company stock. */
+export const sheetCustomer = (s: any): string => f(s, 'customer_name') || '';
+
+/**
+ * The store sheets a work for this customer may take (the same rule the server checks): the customer's own
+ * material first, other customers' material never, and company stock of a material / thickness only when the
+ * customer has none of their own of it left. `held` counts company sheets kept back for that reason.
+ */
+export function sheetChoices(sheets: any[], customer: string) {
+  const inStore = sheets.filter((s) => s.quantity > 0);
+  const mine = (s: any) => !!sheetCustomer(s) && party(sheetCustomer(s)) === party(customer);
+  const ownKinds = new Set(inStore.filter(mine).map(kindOfSheet));
+  const usable = inStore
+    .filter((s) => (sheetCustomer(s) ? mine(s) : !ownKinds.has(kindOfSheet(s))))
+    .sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(!!f(b, 'is_offcut')) - Number(!!f(a, 'is_offcut')));
+  const held = inStore.filter((s) => !sheetCustomer(s) && ownKinds.has(kindOfSheet(s))).length;
+  return { usable, held, own: inStore.filter(mine).length };
+}
+
+export const sheetLabel = (s: any) =>
+  `${sheetCustomer(s) ? `Customer material (${sheetCustomer(s)}) · ` : ''}${f(s, 'is_offcut') ? '♻ Reusable · ' : ''}${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store`;
+
+/** A line under the sheet picker telling why some sheets are not listed. */
+export function sheetRuleNote(customer: string, own: number, held: number) {
+  if (own && held) return `${customer}'s own material is listed first. ${held} company sheet(s) of the same material and thickness are kept back until it is used up.`;
+  if (own) return `${customer}'s own material is listed first.`;
+  return '';
+}

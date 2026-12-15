@@ -22,6 +22,7 @@ export function groupByProject(parts: any[]) {
     if (!map.has(id)) {
       map.set(id, {
         id, project: p.projectNumber || p.project_number || p.designJobNumber || p.design_job_number || '',
+        projectId: p.projectId || p.project_id || '',
         designJobNumber: p.designJobNumber || p.design_job_number || '', product: p.productName || p.product_name || '',
         customer: p.customerName || p.customer_name || '', parts: [] as any[],
       });

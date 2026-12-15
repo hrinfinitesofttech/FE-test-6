@@ -8,7 +8,7 @@ import SearchableSelect from '../common/SearchableSelect';
 import { NumInput } from '@/components/ui/NumInput';
 import { Field, FormModal } from './listKit';
 import { inputCls, labelCls } from './ui';
-import { f, NEST, nestGet, sheetSize } from './nesting';
+import { f, NEST, nestGet, sheetChoices, sheetLabel, sheetRuleNote, sheetSize } from './nesting';
 
 /** A new cutting work. For our own projects only those whose design is uploaded can be picked. */
 export function NewCuttingWork({ designId = '', part, onClose }: { designId?: string; part?: any; onClose: () => void }) {
@@ -40,27 +40,36 @@ function PartCuttingWork({ part, onClose }: { part: any; onClose: () => void }) 
 function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: () => void }) {
   const { customers } = useERP();
   const [designs, setDesigns] = useState<any[] | null>(null);
-  const [v, setV] = useState({ projectType: 'internal', designJobId: designId, customerName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });
+  const [v, setV] = useState({ projectType: 'internal', designJobId: designId, customerName: '', projectName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });
   const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
   useEffect(() => { nestGet('designs/').then((d) => setDesigns(d?.items || [])).catch(() => setDesigns([])); }, []);
   const [sheets, setSheets] = useState<any[] | null>(null);
   const [sheetId, setSheetId] = useState('');
+  const [sheetCount, setSheetCount] = useState('1');
   useEffect(() => { nestGet('sheets/').then((d) => setSheets(d?.items || [])).catch(() => setSheets([])); }, []);
-  const sheetOptions = (sheets || []).filter((s) => s.quantity > 0).map((s) => ({ value: String(s.id), label: `${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store` }));
+
+  // whose work it is decides which store sheets may be used (customer's own material first)
+  const design = (designs || []).find((d) => String(d.id) === String(v.designJobId));
+  const customer = v.projectType === 'internal' ? f(design, 'customer_name') || '' : v.customerName.trim();
+  const choice = sheetChoices(sheets || [], customer);
+  const sheetOptions = choice.usable.map((s) => ({ value: String(s.id), label: sheetLabel(s) }));
+  useEffect(() => { if (sheetId && !sheetOptions.some((o) => o.value === sheetId)) setSheetId(''); }, [customer]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickSheet = (id: string) => {
     const s = (sheets || []).find((x) => String(x.id) === id);
     setSheetId(id);
     setV((p) => ({
       ...p,
-      taskName: s ? `${f(s, 'sheet_no')} · ${sheetSize(s)}` : '',
-      materialNote: s ? `${s.material}${s.grade ? ` ${s.grade}` : ''}, ${f(s, 'thickness_mm')} mm` : '',
+      taskName: p.taskName || (s ? `${f(s, 'sheet_no')} · ${sheetSize(s)}` : ''),
+      materialNote: s ? `${s.material}${s.grade ? ` ${s.grade}` : ''}, ${f(s, 'thickness_mm')} mm` : p.materialNote,
     }));
   };
   const options = (designs || []).map((d) => ({ value: String(d.id), label: d.label }));
+  const note = sheetRuleNote(customer, choice.own, choice.held);
   return (
-    <FormModal title="New cutting work" onClose={onClose} onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 0 })}>
+    <FormModal title="New cutting work" onClose={onClose}
+      onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 0, ...(sheetId ? { sheetId, sheets: sheetCount || 1 } : {}) })}>
       <Field label="Project type *">
-        <select className={inputCls} value={v.projectType} onChange={(e) => setV((p) => ({ ...p, projectType: e.target.value, designJobId: '', customerName: '' }))}>
+        <select className={inputCls} value={v.projectType} onChange={(e) => { setSheetId(''); setV((p) => ({ ...p, projectType: e.target.value, designJobId: '', customerName: '', projectName: '' })); }}>
           <option value="internal">Internal project</option>
           <option value="external">External project (outside customer)</option>
         </select>
@@ -75,18 +84,62 @@ function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: 
           )}
         </div>
       ) : (
-        <Field label="Customer name *">
-          <input className={inputCls} list="nest-customers" value={v.customerName} onChange={(e) => set('customerName', e.target.value)} placeholder="Type the customer name" />
-          <datalist id="nest-customers">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
-        </Field>
+        <>
+          <Field label="Customer name *">
+            <input className={inputCls} list="nest-customers" value={v.customerName} onChange={(e) => set('customerName', e.target.value)} placeholder="Type the customer name" />
+            <datalist id="nest-customers">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
+          </Field>
+          <Field label="Job / reference"><input className={inputCls} value={v.projectName} onChange={(e) => set('projectName', e.target.value)} placeholder="e.g. customer PO or job" /></Field>
+        </>
       )}
-      <div>
-        <span className={labelCls}>Select sheet (from Sheet Store) *</span>
-        <SearchableSelect placeholder="Type sheet no., material or thickness" value={sheetId} options={sheetOptions} onChange={pickSheet} />
-        {sheets && !sheetOptions.length && <p className="text-[11px] text-amber-700 mt-1">No sheet in the store. Add sheets in the Sheet Store first.</p>}
-      </div>
+      <Field label="What to cut *"><input className={inputCls} value={v.taskName} onChange={(e) => set('taskName', e.target.value)} placeholder="e.g. Flange 300 dia" /></Field>
       <Field label="Quantity *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
+      <div className="sm:col-span-2">
+        <span className={labelCls}>Sheet from Sheet Store</span>
+        <SearchableSelect placeholder="Type sheet no., material or thickness" value={sheetId} options={sheetOptions} onChange={pickSheet} />
+        {note && <p className="text-[11px] text-emerald-700 mt-1">{note}</p>}
+        <p className="text-[11px] text-slate-500 mt-1">
+          {sheetId ? 'The sheet is taken out of the store now and the work goes for approval.' : 'You can also take the plate later from the work.'}
+        </p>
+        {sheets && !sheetOptions.length && <p className="text-[11px] text-amber-700 mt-1">No usable sheet in the store. Add sheets in the Sheet Store first.</p>}
+      </div>
+      {sheetId && <Field label="Number of sheets *"><NumInput className={inputCls} type="number" min={1} value={sheetCount} onChange={(e) => setSheetCount(e.target.value)} /></Field>}
       <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} placeholder="e.g. SS 304, 3 mm" /></Field>
+      <Field label="Needed by"><DateInput className={inputCls} value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
+      <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
+    </FormModal>
+  );
+}
+
+/** Change a cutting work: what to cut, quantity, dates, and (external) the customer. */
+export function EditCuttingWork({ work, onClose }: { work: any; onClose: () => void }) {
+  const { customers } = useERP();
+  const external = f(work, 'project_type') === 'external';
+  const fromPart = !!f(work, 'design_part_id');
+  const [v, setV] = useState({
+    taskName: String(f(work, 'task_name') || ''), quantity: String(work.quantity ?? ''), materialNote: String(f(work, 'material_note') || ''),
+    requiredDate: String(f(work, 'required_date') || ''), remarks: String(work.remarks || ''),
+    customerName: String(f(work, 'customer_name') || ''), projectName: String(f(work, 'project_name') || ''),
+  });
+  const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
+  const body = { quantity: v.quantity, materialNote: v.materialNote, requiredDate: v.requiredDate || null, remarks: v.remarks,
+    ...(fromPart ? {} : { taskName: v.taskName }), ...(external ? { customerName: v.customerName, projectName: v.projectName } : {}) };
+  return (
+    <FormModal title={`Edit — ${work.number}`} onClose={onClose} onSave={() => api.patch(`${NEST}/works/${work.id}/`, body)}>
+      {external ? (
+        <>
+          <Field label="Customer name *">
+            <input className={inputCls} list="nest-customers-edit" value={v.customerName} onChange={(e) => set('customerName', e.target.value)} />
+            <datalist id="nest-customers-edit">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
+          </Field>
+          <Field label="Job / reference"><input className={inputCls} value={v.projectName} onChange={(e) => set('projectName', e.target.value)} /></Field>
+        </>
+      ) : (
+        <div className="text-xs self-end text-slate-600"><b>Internal:</b> {f(work, 'project_name')}</div>
+      )}
+      <Field label="What to cut *"><input className={inputCls} value={v.taskName} disabled={fromPart} onChange={(e) => set('taskName', e.target.value)} /></Field>
+      <Field label={`Quantity *${Number(f(work, 'done_qty') || 0) ? ` (${f(work, 'done_qty')} already cut)` : ''}`}><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
+      <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} /></Field>
       <Field label="Needed by"><DateInput className={inputCls} value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
       <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
     </FormModal>

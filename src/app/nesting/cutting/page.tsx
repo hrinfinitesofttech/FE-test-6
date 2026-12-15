@@ -13,7 +13,9 @@ import { ERPModal } from '../../../components/ui/ERPModal';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import { NumInput } from '@/components/ui/NumInput';
 import { btnGhost, btnPrimary, errText, inputCls, labelCls, ProgressBar } from '../../../components/shared/ui';
-import { f, NEST, nestGet, nestPost, sheetSize } from '../../../components/shared/nesting';
+import { f, NEST, nestGet, nestPost, sheetChoices, sheetLabel, sheetRuleNote } from '../../../components/shared/nesting';
+import { CuttingWorks } from '../../../components/nesting/CuttingWorks';
+import { useProjectNo, UtfNo } from '../../../components/list/utfColumn';
 import { groupByProject, partStatus } from '../../../components/shared/partStatus';
 import { usePoll } from '../../../lib/usePoll';
 
@@ -37,17 +39,25 @@ export default function CuttingWorkPage() {
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<any>(null);
   const [finishing, setFinishing] = useState<any>(null);
+  const [section, setSection] = useState<'projects' | 'works'>('projects');
+  const [works, setWorks] = useState<any[] | null>(null);
+  const [canApprove, setCanApprove] = useState(false);
   const perms = usePagePerms();
+  const projectNo = useProjectNo();
 
   const load = useCallback(async () => {
     try {
-      const [p, d, s]: any[] = await Promise.all([nestGet('parts/'), nestGet('designs/'), nestGet('sheets/')]);
+      const [p, d, s, w]: any[] = await Promise.all([nestGet('parts/'), nestGet('designs/'), nestGet('sheets/'), nestGet('works/')]);
       setParts(p?.items || []);
       setJobs(d?.items || []);
       setSheets(s?.items || []);
+      // works made with "Create new cutting" (not one uploaded part): managed in the Cutting works tab
+      setWorks((w?.items || []).filter((x: any) => !f(x, 'design_part_id')));
+      setCanApprove(!!f(w, 'can_approve'));
       setProblem('');
     } catch (e: any) {
       setParts([]);
+      setWorks([]);
       setProblem(errText(e, 'Could not load the cutting work'));
     }
   }, []);
@@ -56,6 +66,7 @@ export default function CuttingWorkPage() {
     const design = q.get('design');
     if (design) setOpenId(design);
     if (q.get('new') === '1') setCreating(true);
+    if (q.get('tab') === 'works') setSection('works');
   }, []);
   usePoll(load, 30000); // new designs and approvals keep coming (not while the tab is hidden)
 
@@ -67,7 +78,7 @@ export default function CuttingWorkPage() {
       const works: any[] = j.works || [];
       const done = works.length > 0 && works.every((w) => ['done', 'rejected'].includes(w.status)) && works.some((w) => w.status === 'done');
       return {
-        id: String(j.id), project: f(j, 'project_number') || f(j, 'job_number') || f(j, 'design_job_number'),
+        id: String(j.id), project: f(j, 'project_number') || f(j, 'job_number') || f(j, 'design_job_number'), projectId: f(j, 'project_id') || '',
         designJobNumber: f(j, 'design_job_number'), product: f(j, 'product_name'), customer: f(j, 'customer_name'), parts: [],
         total: 1, done: done ? 1 : 0, waiting: 0, cutting: works.length && !done ? 1 : 0, rejected: 0, notStarted: works.length ? 0 : 1,
         percent: done ? 100 : 0, lastUpload: '', wholeJob: j,
@@ -76,12 +87,23 @@ export default function CuttingWorkPage() {
     return [...groups, ...whole];
   }, [parts, jobs]);
 
+  const utfOf = (g: any) => projectNo(g.projectId, g.project) || g.project;
+  const openWorks = (works || []).filter((w) => !['done', 'cancelled'].includes(w.status)).length;
+  const sectionTabs = (
+    <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+      {([['projects', `Projects (${projects.length})`], ['works', `Cutting works (${openWorks})`]] as const).map(([key, label]) => (
+        <button key={key} type="button" onClick={() => setSection(key)}
+          className={`h-8 px-3 rounded-lg cursor-pointer whitespace-nowrap ${section === key ? 'bg-crm-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{label}</button>
+      ))}
+    </div>
+  );
+
   const inView = (g: any, v: string) => (v === 'all' ? true : v === 'done' ? g.done === g.total : g.done < g.total);
   const shown = projects.filter((g) => inView(g, view));
   const current = projects.find((g) => g.id === openId);
 
   const columns: ListColumn<any>[] = [
-    { key: 'project', header: 'UTF no.', render: (g) => <button className="font-semibold text-crm-brand-700 hover:underline cursor-pointer" onClick={() => setOpenId(g.id)}>{g.project}</button> },
+    { key: 'project', header: 'UTF no.', exportValue: (g) => utfOf(g), render: (g) => <button className="hover:underline cursor-pointer" onClick={() => setOpenId(g.id)}><UtfNo value={utfOf(g)} /></button> },
     { key: 'product', header: 'Product', render: (g) => g.product },
     { key: 'customer', header: 'Customer', render: (g) => g.customer },
     { key: 'total', header: 'Designs', render: (g) => g.total },
@@ -97,11 +119,16 @@ export default function CuttingWorkPage() {
   return (
     <>
       <Problem text={problem} />
-      <ListFrame title="Cutting Work" columns={columns} data={shown} getKey={(g) => g.id} onRowClick={(g) => setOpenId(g.id)}
-        searchPlaceholder="Search project, product, customer…" isLoading={parts === null}
-        addLabel="Create new cutting" onAdd={() => setCreating(true)}
-        extra={<ListTools value={view} onChange={setView} onRefresh={load}
-          options={VIEWS.map(([key, label]) => [key, `${label} (${projects.filter((g) => inView(g, key)).length})`])} />} />
+      {section === 'works' ? (
+        <CuttingWorks works={works} sheets={sheets} canApprove={canApprove} perms={perms} reload={load} header={sectionTabs}
+          onCreate={() => setCreating(true)} />
+      ) : (
+        <ListFrame key="projects" title="Cutting Work" columns={columns} data={shown} getKey={(g) => g.id} onRowClick={(g) => setOpenId(g.id)}
+          searchPlaceholder="Search project, product, customer…" isLoading={parts === null}
+          addLabel="Create new cutting" onAdd={() => setCreating(true)}
+          extra={<>{sectionTabs}<ListTools value={view} onChange={setView} onRefresh={load}
+            options={VIEWS.map(([key, label]) => [key, `${label} (${projects.filter((g) => inView(g, key)).length})`])} /></>} />
+      )}
 
       {current && (
         <ProjectDesigns group={current} perms={perms} onClose={() => setOpenId('')} reload={load}
@@ -117,9 +144,9 @@ export default function CuttingWorkPage() {
         </ERPModal>
       )}
 
-      {starting && <StartCutting part={starting} sheets={sheets} onClose={() => { setStarting(null); load(); }} />}
-      {startingJob && <NewCuttingWork designId={startingJob} onClose={() => { setStartingJob(''); load(); }} />}
-      {creating && <NewCuttingWork onClose={() => { setCreating(false); load(); }} />}
+      {starting && <StartCutting part={starting} sheets={sheets} customer={current?.customer || f(starting, 'customer_name') || ''} onClose={() => { setStarting(null); load(); }} />}
+      {startingJob && <NewCuttingWork designId={startingJob} onClose={() => { setStartingJob(''); setOpenId(''); setSection('works'); load(); }} />}
+      {creating && <NewCuttingWork onClose={() => { setCreating(false); setSection('works'); load(); }} />}
       {rejecting && <RejectWork work={rejecting} onClose={() => { setRejecting(null); load(); }} />}
       {finishing && <DoneCutting part={finishing} onClose={() => { setFinishing(null); load(); }} />}
     </>
@@ -222,7 +249,7 @@ function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStar
 }
 
 /** Start = pick the sheet from the Nesting Sheet Store; it goes to the senior / admin for approval. */
-function StartCutting({ part, sheets, onClose }: { part: any; sheets: any[]; onClose: () => void }) {
+function StartCutting({ part, sheets, customer, onClose }: { part: any; sheets: any[]; customer: string; onClose: () => void }) {
   const kindOf = (m?: string) => (/^\s*SS/i.test(m || '') ? 'SS' : /^\s*M\.?S/i.test(m || '') ? 'MS' : '');
   const [kind, setKind] = useState(kindOf(part.material));
   const [thk, setThk] = useState(f(part, 'thickness_mm') != null ? String(f(part, 'thickness_mm')) : '');
@@ -232,14 +259,15 @@ function StartCutting({ part, sheets, onClose }: { part: any; sheets: any[]; onC
   const [quantity, setQuantity] = useState(String(left));
   const [remarks, setRemarks] = useState('');
 
-  const inStore = sheets.filter((s) => s.quantity > 0);
+  const choice = sheetChoices(sheets, customer);     // the customer's own material first, never another customer's
+  const inStore = choice.usable;
+  const note = sheetRuleNote(customer, choice.own, choice.held);
   const thicknesses = Array.from(new Set(inStore.filter((s) => !kind || kindOf(s.material) === kind).map((s) => String(f(s, 'thickness_mm'))))).sort((a, b) => Number(a) - Number(b));
   // reusable left-over pieces are listed first, so they are used up before a new full sheet is cut
   const options = inStore
     .filter((s) => (!kind || kindOf(s.material) === kind) && (!thk || String(f(s, 'thickness_mm')) === thk))
-    .sort((a, b) => Number(!!f(b, 'is_offcut')) - Number(!!f(a, 'is_offcut')))
-    .map((s) => ({ value: String(s.id), label: `${f(s, 'is_offcut') ? '♻ Reusable · ' : ''}${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store` }));
-  const reusable = options.filter((o) => o.label.startsWith('♻')).length;
+    .map((s) => ({ value: String(s.id), label: sheetLabel(s), reusable: !!f(s, 'is_offcut') }));
+  const reusable = options.filter((o) => o.reusable).length;
   const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${on ? 'bg-crm-brand-700 text-white border-transparent' : 'bg-white border-slate-200'}`;
 
   return (
@@ -266,6 +294,7 @@ function StartCutting({ part, sheets, onClose }: { part: any; sheets: any[]; onC
       <div>
         <span className={labelCls}>Sheet from store *</span>
         <SearchableSelect placeholder="Type sheet no., size…" value={sheetId} onChange={setSheetId} options={options} />
+        {note && <p className="text-[11px] text-violet-700 mt-1">{note}</p>}
         {reusable > 0 && <p className="text-[11px] text-emerald-700 mt-1">{reusable} reusable left-over piece(s) fit: use them first if the part fits.</p>}
         {!options.length && <p className="text-[11px] text-amber-700 mt-1">No such sheet in the store. Change the type / thickness, or add sheets in the Sheet Store.</p>}
       </div>

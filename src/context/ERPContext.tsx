@@ -1218,6 +1218,37 @@ if (typeof window !== 'undefined') {
   } catch (_) {}
 }
 
+/**
+ * Shop-floor data (projects, design, nesting, purchase, store, production) that this browser keeps its own copy of.
+ * When the office clears that data on the server (/api/data-reset/ gives a new time), every browser drops these
+ * copies so the old records neither show again nor get sent back to the server.
+ */
+const SHOP_FLOOR_KEYS = [
+  'projectJobs', 'projectPlanningRecords', 'projectPlanningStages', 'projectTasks', 'projectActivities', 'projectDelays',
+  'projectDocuments', 'projectIssues', 'changeRequests', 'departmentAssignments',
+  'designJobs', 'designTasks', 'drawings2D', 'designs3D', 'assemblyDrawings', 'boms', 'customerRequirements', 'technicalDocuments',
+  'purchaseOrders', 'purchaseRequisitions', 'rfqs', 'supplierQuotations', 'quotationComparisons', 'materialRequirements',
+  'goodsReceipts', 'qcInspections', 'materialIssues', 'materialReturns', 'stockAdjustments', 'stockTransfers', 'stockBalances',
+  'manufacturingJobs', 'productionOrders', 'productionPlans', 'productionSchedules', 'productionEntries', 'productionHolds',
+  'productionScraps', 'productionCompletions', 'reworkOrders', 'workOrders', 'wipRecords', 'finishedGoods', 'dispatchOrders',
+];
+const DATA_RESET_KEY = 'UMA_ERP_dataResetAt';
+
+/** Drops this browser's shop-floor copies when the server was reset since the last look. True when it dropped any. */
+function applyDataReset(resetAt: string): boolean {
+  if (!resetAt || localStorage.getItem(DATA_RESET_KEY) === resetAt) return false;
+  let dropped = false;
+  for (const name of SHOP_FLOOR_KEYS) {
+    if (localStorage.getItem(`UMA_ERP_${name}`) !== null) { localStorage.removeItem(`UMA_ERP_${name}`); dropped = true; }
+  }
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('UMA_CACHE_')) { localStorage.removeItem(k); dropped = true; }
+  }
+  localStorage.setItem(DATA_RESET_KEY, resetAt);
+  return dropped;
+}
+
 const ERPContext = createContext<ERPContextType | undefined>(undefined);
 
 
@@ -1242,6 +1273,21 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const loadedModulesRef = useRef<Set<string>>(new Set());
   const [routeModuleLoading, setRouteModuleLoading] = useState(false);
   const [bootstrapSynced, setBootstrapSynced] = useState(false);
+
+  // Server-side data reset: look now and every minute; reload with clean copies if this browser still has old ones
+  useEffect(() => {
+    let stopped = false;
+    const look = async () => {
+      if (stopped || !localStorage.getItem('access_token')) return;
+      try {
+        const res = await request<{ resetAt?: string }>('/data-reset/', {}, true);
+        if (!stopped && applyDataReset(res?.resetAt || '')) window.location.reload();
+      } catch (_) { /* offline or older server: nothing to do */ }
+    };
+    look();
+    const timer = setInterval(look, 60000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, []);
   const [loadedModuleKeys, setLoadedModuleKeys] = useState<string[]>([]);
   const [dataPreload, setDataPreload] = useState<{ ready: boolean; done: string[]; total: number; failed: boolean }>({ ready: false, done: [], total: 11, failed: false });
   const [preloadAttempt, setPreloadAttempt] = useState(0);
@@ -1785,7 +1831,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         ? `${(custId || customer).toLowerCase().trim()}__${prodName.toLowerCase().trim()}`
         : '';
 
-      const targetKey = (semanticKey && semanticMap.has(semanticKey)) ? semanticMap.get(semanticKey)! : key;
+      // A project with its own number is never merged into another one: a customer orders the same product
+      // many times (each is its own UTF no.). Only copies without a number are matched by customer + product.
+      const targetKey = (semanticKey && !prjNo && semanticMap.has(semanticKey)) ? semanticMap.get(semanticKey)! : key;
 
       if (map.has(targetKey)) {
         const existing = map.get(targetKey)!;
@@ -5307,6 +5355,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     else if (p.startsWith('/production') || p.startsWith('/manufacturing')) keys.push('production', 'projects', 'store', 'designer');
     else if (p.startsWith('/maintenance') || p.startsWith('/service')) keys.push('maintenance', 'crm', 'projects');
     else if (p.startsWith('/dispatch')) keys.push('projects', 'crm'); // gate passes show the UTF no. and customer
+    else if (p.startsWith('/nesting')) keys.push('projects', 'crm'); // UTF no. and customer names; nesting loads its own data
     else if (p.startsWith('/accounting') || p.startsWith('/accounts') || p.startsWith('/finance')) keys.push('accounting', 'crm', 'purchase');
     else if (p.startsWith('/integration') || p.startsWith('/admin')) keys.push('integration');
     if (keys.length === 0) {
@@ -5333,7 +5382,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       Promise.resolve(runners[k](false)).catch(() => {}).then(() => markLoaded(k))
     );
     const isHome = p === '/' || p === '/dashboard';
-    const blocking = isHome ? [] : keys.slice(0, 1).filter((k) => !loadedModulesRef.current.has(k));
+    // nesting pages read their own data from the server: the project list only fills in the UTF numbers
+    const blocking = isHome || p.startsWith('/nesting') ? [] : keys.slice(0, 1).filter((k) => !loadedModulesRef.current.has(k));
     if (blocking.length === 0) {
       setRouteModuleLoading(false);
       return;

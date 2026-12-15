@@ -7,7 +7,8 @@ import { Field, FormModal } from '../../../components/shared/listKit';
 import { ListFrame, type ListColumn } from '../../../components/list/ListFrame';
 import { ListTools, Problem } from '../../../components/shared/nestingList';
 import { btnGhost, errText, inputCls } from '../../../components/shared/ui';
-import { f, NEST, nestGet, when } from '../../../components/shared/nesting';
+import { f, NEST, nestGet, sheetCustomer, when } from '../../../components/shared/nesting';
+import { useERP } from '../../../context/ERPContext';
 import { NumInput } from '@/components/ui/NumInput';
 
 const KIND: Record<string, string> = { add: 'Added', take: 'Taken for cutting', return: 'Put back', offcut: 'Reusable piece added', adjust: 'Correction', edit: 'Details changed' };
@@ -19,6 +20,7 @@ const COLS: ImportColumn[] = [
   { key: 'widthMm', header: 'Width mm', type: 'number', example: '1250' },
   { key: 'quantity', header: 'Quantity', required: true, type: 'number', example: '5' },
   { key: 'location', header: 'Location', example: 'Rack A' },
+  { key: 'customerName', header: 'Customer (if customer material)', example: '' },
 ];
 
 export default function NestingStorePage() {
@@ -45,12 +47,15 @@ export default function NestingStorePage() {
   const all = sheets || [];
   const offcut = (s: any) => !!f(s, 'is_offcut');
   const total = (list: any[]) => list.reduce((n, s) => n + s.quantity, 0);
-  const shown = view === 'full' ? all.filter((s) => !offcut(s)) : view === 'offcut' ? all.filter(offcut) : all;
+  const ofCustomer = (s: any) => !!sheetCustomer(s);
+  const shown = view === 'full' ? all.filter((s) => !offcut(s) && !ofCustomer(s)) : view === 'offcut' ? all.filter(offcut)
+    : view === 'customer' ? all.filter(ofCustomer) : all;
 
   const tools = (
     <ListTools value={view} onChange={setView} onRefresh={load} options={[
       ['all', `All sheets (${total(all)})`],
-      ['full', `Full sheets (${total(all.filter((s) => !offcut(s)))})`],
+      ['full', `Company full sheets (${total(all.filter((s) => !offcut(s) && !ofCustomer(s)))})`],
+      ['customer', `Customer material (${total(all.filter(ofCustomer))})`],
       ['offcut', `♻ Reusable pieces (${total(all.filter(offcut))})`],
       ['history', `Store history (${history.length})`],
     ]} />
@@ -59,6 +64,9 @@ export default function NestingStorePage() {
   const sheetColumns: ListColumn<any>[] = [
     { key: 'sheetNo', header: 'Sheet no.', exportValue: (s) => f(s, 'sheet_no'), render: (s) => (
       <div><b>{f(s, 'sheet_no')}</b>{offcut(s) && <div className="text-[11px] text-emerald-700">♻ Reusable{f(s, 'parent_no') ? ` · left over from ${f(s, 'parent_no')}` : ''}</div>}</div>) },
+    { key: 'owner', header: 'Whose material', exportValue: (s) => sheetCustomer(s) || 'Company', render: (s) => (sheetCustomer(s)
+      ? <span className="px-2 py-0.5 rounded-lg border border-violet-200 bg-violet-50 text-violet-800 text-[11px] font-bold" title="Brought by the customer: used only for this customer's work, before company stock">Customer · {sheetCustomer(s)}</span>
+      : <span className="text-[11px] font-semibold text-slate-500">Company</span>) },
     { key: 'material', header: 'Material', render: (s) => `${s.material} ${s.grade || ''}` },
     { key: 'thickness', header: 'Thickness', exportValue: (s) => Number(f(s, 'thickness_mm')), render: (s) => `${f(s, 'thickness_mm')} mm` },
     { key: 'size', header: 'Size (mm)', exportValue: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}`, render: (s) => `${f(s, 'length_mm')} × ${f(s, 'width_mm')}` },
@@ -95,14 +103,41 @@ export default function NestingStorePage() {
   );
 }
 
+/** Whose material: company stock, or material the customer brought for their own job. */
+function OwnerFields({ owner, customer, onOwner, onCustomer }: { owner: string; customer: string; onOwner: (v: string) => void; onCustomer: (v: string) => void }) {
+  const { customers } = useERP();
+  return (
+    <>
+      <Field label="Whose material? *">
+        <select className={inputCls} value={owner} onChange={(e) => onOwner(e.target.value)}>
+          <option value="company">Company stock</option>
+          <option value="customer">Customer&apos;s own material (brought by the customer)</option>
+        </select>
+      </Field>
+      {owner === 'customer' && (
+        <Field label="Customer *">
+          <input className={inputCls} list="sheet-customers" value={customer} onChange={(e) => onCustomer(e.target.value)} placeholder="Type the customer name" />
+          <datalist id="sheet-customers">{(customers || []).map((c: any) => <option key={c.id} value={c.companyName} />)}</datalist>
+        </Field>
+      )}
+      {owner === 'customer' && (
+        <p className="sm:col-span-2 lg:col-span-3 text-[11px] p-2.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-900">
+          This material is kept apart as the customer&apos;s: it is used only for this customer&apos;s cutting work, and before company stock of the same material and thickness.
+        </p>
+      )}
+    </>
+  );
+}
+
 function AddSheets({ piece, onClose }: { piece?: boolean; onClose: () => void }) {
-  const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', grnNo: '', remarks: '' });
+  const [v, setV] = useState({ material: 'MS', grade: '', thicknessMm: '', lengthMm: '', widthMm: '', quantity: '', location: '', grnNo: '', remarks: '', owner: 'company', customerName: '' });
   const input = (k: keyof typeof v, label: string, type = 'text') => (
     <Field label={label}><NumInput className={inputCls} type={type} min={0} step="any" value={v[k]} onChange={(e) => setV((p) => ({ ...p, [k]: e.target.value }))} /></Field>
   );
   return (
     <FormModal title={piece ? 'Add a reusable piece to the store' : 'Add sheets to the store'} onClose={onClose}
-      onSave={() => api.post(`${NEST}/sheets/`, { ...v, isOffcut: !!piece, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
+      onSave={() => api.post(`${NEST}/sheets/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '', isOffcut: !!piece, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
+      <OwnerFields owner={v.owner} customer={v.customerName} onOwner={(x) => setV((p) => ({ ...p, owner: x }))} onCustomer={(x) => setV((p) => ({ ...p, customerName: x }))} />
       {piece && (
         <p className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200">
           A left-over piece that can be cut again (e.g. kept from an old job). It is listed first when a work is started, and goes out of stock when it is used.
@@ -127,6 +162,7 @@ function EditSheet({ sheet, onClose }: { sheet: any; onClose: () => void }) {
     sheetNo: String(f(sheet, 'sheet_no') || ''), material: String(sheet.material || ''), grade: String(sheet.grade || ''),
     thicknessMm: String(f(sheet, 'thickness_mm') ?? ''), lengthMm: String(f(sheet, 'length_mm') ?? ''), widthMm: String(f(sheet, 'width_mm') ?? ''),
     quantity: String(sheet.quantity ?? 0), location: String(sheet.location || ''), remarks: String(sheet.remarks || ''), reason: '',
+    owner: sheetCustomer(sheet) ? 'customer' : 'company', customerName: sheetCustomer(sheet),
   });
   const reducing = Number(v.quantity) < Number(sheet.quantity);
   const input = (k: keyof typeof v, label: string, type = 'text') => (
@@ -134,7 +170,8 @@ function EditSheet({ sheet, onClose }: { sheet: any; onClose: () => void }) {
   );
   return (
     <FormModal title={`Edit sheet — ${f(sheet, 'sheet_no')}`} onClose={onClose}
-      onSave={() => api.patch(`${NEST}/sheets/${sheet.id}/`, v)}>
+      onSave={() => api.patch(`${NEST}/sheets/${sheet.id}/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '' })}>
+      <OwnerFields owner={v.owner} customer={v.customerName} onOwner={(x) => setV((p) => ({ ...p, owner: x }))} onCustomer={(x) => setV((p) => ({ ...p, customerName: x }))} />
       {input('sheetNo', 'Sheet no. *')}
       {input('material', 'Material (MS, SS 304, Aluminium…) *')}
       {input('grade', 'Grade')}
