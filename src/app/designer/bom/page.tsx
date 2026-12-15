@@ -66,7 +66,7 @@ const renderPBadge = (code?: string) => <ProcessBadges code={code} />;
 
 export default function MasterBOMPage() {
   const [mounted, setMounted] = useState(false);
-  const { boms, addBOM, updateBOM, designJobs, projectJobs, itemMasters, currentUser, projectPlanningRecords } = useERP();
+  const { boms, addBOM, updateBOM, designJobs, projectJobs, itemMasters, currentUser, projectPlanningRecords, updateProjectPlanningTaskStatus } = useERP();
 
   // View state: 'projects' = Main Projects BOM List; 'detail' = Single Project BOM Detail
   const [viewMode, setViewMode] = useState<'projects' | 'detail'>('projects');
@@ -493,6 +493,12 @@ export default function MasterBOMPage() {
     };
 
     addBOM(newBOMHeader);
+    // the planning task "make the BOM" of this project is done now
+    const madeFor = [createSelectedProjectId, createJobNumber].filter(Boolean);
+    const closed = pendingBomTasks.filter(({ plan, projectKey }) =>
+      madeFor.some((k) => k === projectKey || k === plan.projectId || k === plan.projectNumber));
+    closed.forEach(({ plan, task }) => updateProjectPlanningTaskStatus(plan.id, task.id, 'completed'));
+    if (closed.length) toast.success(`Planning task "${closed[0].task.taskName}" of ${closed[0].plan.projectNumber} marked done.`);
 
     setIsCreateBOMModalOpen(false);
     setSelectedJobNumber(bomNo);
@@ -990,22 +996,38 @@ export default function MasterBOMPage() {
       {/* ======================================================================= */}
       {viewMode === 'projects' && (
         <div className="space-y-4">
+          {/* Planning tasks "make the BOM": one slim line; each card goes away once its BOM is created */}
           {pendingBomTasks.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
-              <h2 className="text-xs font-bold text-amber-900">BOM to be made — from Project Planning ({pendingBomTasks.length})</h2>
-              <ul className="divide-y divide-amber-200 max-h-64 overflow-y-auto">
-                {pendingBomTasks.map(({ plan, task, projectKey }) => (
-                  <li key={`${plan.id}-${task.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-900">{plan.projectNumber} · {plan.customerName} <span className="font-normal text-slate-600">{plan.productName}</span></div>
-                      <div className="text-slate-600">{task.taskName} · {task.assignedPersons?.join(', ') || 'Not assigned'}{task.endDate && ` · due ${new Date(task.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`}</div>
+            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5">
+              <span className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold text-amber-900"
+                title="Tasks from Project Planning. Press Create BOM; the task closes once its BOM is created.">
+                <Clock className="w-3.5 h-3.5" /> Task: Create BOM
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-amber-600 text-white text-[10px] flex items-center justify-center">{pendingBomTasks.length}</span>
+              </span>
+              <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto [scrollbar-width:thin]">
+                {pendingBomTasks.map(({ plan, task, projectKey }) => {
+                  const due = task.endDate ? new Date(task.endDate) : null;
+                  const late = !!due && due.getTime() < new Date().setHours(0, 0, 0, 0);
+                  const people = task.assignedPersons?.join(', ') || 'Not assigned';
+                  return (
+                    <div key={`${plan.id}-${task.id}`}
+                      title={`${plan.projectNumber} · ${plan.customerName} · ${plan.productName || ''}\n${task.taskName} · ${people}${due ? ` · due ${due.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}`}
+                      className={`shrink-0 flex items-center gap-2 rounded-lg border bg-white pl-2 pr-1 py-1 text-[11px] ${late ? 'border-rose-300' : 'border-amber-200'}`}>
+                      <span className="font-mono font-bold text-crm-brand-700">{plan.projectNumber}</span>
+                      <span className="font-semibold text-slate-800 max-w-[140px] truncate">{plan.customerName}</span>
+                      {due && (
+                        <span className={late ? 'font-semibold text-rose-600' : 'text-slate-500'}>
+                          {late ? 'late · ' : 'due '}{due.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                        </span>
+                      )}
+                      <button type="button" onClick={() => handleOpenCreateModal(projectKey)}
+                        className="h-6 flex items-center gap-1 px-2 rounded-md bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-semibold cursor-pointer">
+                        <Plus className="w-3 h-3" /> Create BOM
+                      </button>
                     </div>
-                    <button type="button" onClick={() => handleOpenCreateModal(projectKey)} className="h-8 flex items-center gap-1.5 px-3 rounded-lg bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-semibold cursor-pointer">
-                      <Plus className="w-3.5 h-3.5" /> Create BOM
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                  );
+                })}
+              </div>
             </div>
           )}
 
