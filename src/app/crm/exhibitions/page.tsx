@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -567,8 +568,7 @@ function ExhibitionsContent() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">Start Date</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={editStartDate}
                       onChange={(e) => setEditStartDate(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
@@ -576,8 +576,7 @@ function ExhibitionsContent() {
                   </div>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">End Date</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={editEndDate}
                       onChange={(e) => setEditEndDate(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"

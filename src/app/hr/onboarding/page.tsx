@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -684,8 +685,7 @@ export default function EmployeeOnboardingPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Joining Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={formData.joiningDate}
                     onChange={(e) => {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { forwardRef, useState } from 'react';
+import { DateInput } from './DateInput';
 
 const isZero = (v: unknown) => v !== '' && v !== null && v !== undefined && Number(v) === 0;
 
@@ -11,6 +12,11 @@ const isZero = (v: unknown) => v !== '' && v !== null && v !== undefined && Numb
 export const NumInput = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function NumInput({ type = 'number', value, defaultValue, placeholder, required, onChange, onFocus, onBlur, ...rest }, ref) {
     const [typed, setTyped] = useState<string | null>(null); // what is being typed while focused
+
+    if (type === 'date') {
+      // every date in the ERP opens the same ERP calendar
+      return <DateInput ref={ref} {...{ value: value as string, defaultValue: defaultValue as string, placeholder, required, onChange, onBlur }} {...rest} />;
+    }
 
     if (type !== 'number') {
       return <input ref={ref} type={type} {...{ value, defaultValue, placeholder, required, onChange, onFocus, onBlur }} {...rest} />;

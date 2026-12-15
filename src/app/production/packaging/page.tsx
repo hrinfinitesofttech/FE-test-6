@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -998,8 +999,7 @@ function PackagingPageContent() {
 
                   <div>
                     <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Date</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={formDate}
                       onChange={(e) => setFormDate(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg border border-[color:var(--crm-border-default)] bg-white"

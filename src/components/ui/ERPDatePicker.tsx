@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -39,7 +40,16 @@ export interface ERPDatePickerProps {
   required?: boolean;
   align?: 'left' | 'right';
   size?: 'sm' | 'md' | 'lg';
+  /** Gets the clickable box, e.g. to focus it when the form has an error. */
+  triggerRef?: (el: HTMLDivElement | null) => void;
+  /** Called when the calendar closes (like a blur). */
+  onClose?: () => void;
+  ariaLabel?: string;
+  title?: string;
 }
+
+const POPOVER_WIDTH = 320;
+const POPOVER_HEIGHT = 390;
 
 const MONTH_NAMES = [
   'January',
@@ -111,10 +121,19 @@ export function ERPDatePicker({
   required = false,
   align = 'left',
   size = 'md',
+  triggerRef,
+  onClose,
+  ariaLabel,
+  title,
 }: ERPDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  // The calendar is drawn on top of the page (not inside the field's box), so a table,
+  // a modal or a scrolling panel never cuts it off. It opens below the field, or above it
+  // when there is no room below.
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
 
   // Parse current active value
   const selectedDate = useMemo(() => parseDateString(value), [value]);
@@ -137,9 +156,11 @@ export function ERPDatePicker({
   // Click outside to close
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        !containerRef.current.contains(target) &&
+        !popoverRef.current?.contains(target)
       ) {
         setIsOpen(false);
         setSelectorMode('days');
@@ -152,6 +173,41 @@ export function ERPDatePicker({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
+
+  // Where the calendar goes on screen; kept next to the field while the page scrolls
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setPos(null);
+      return;
+    }
+    const place = () => {
+      const box = boxRef.current;
+      if (!box) return;
+      const r = box.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(POPOVER_WIDTH, vw - 16);
+      let left = align === 'right' ? r.right - width : r.left;
+      left = Math.max(8, Math.min(left, vw - width - 8));
+      const below = vh - r.bottom;
+      if (below < POPOVER_HEIGHT && r.top > below) setPos({ left, bottom: vh - r.top + 6 });
+      else setPos({ left, top: r.bottom + 6 });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [isOpen, align]);
+
+  // Tell the form the field was left once the calendar closes
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) onClose?.();
+    wasOpen.current = isOpen;
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Close on Escape
   useEffect(() => {
@@ -279,15 +335,23 @@ export function ERPDatePicker({
     return cells;
   }, [viewDate, value, todayStr, minDate, maxDate, isDateDisabled, events]);
 
-  // Year choices for year selector: +/- 10 years
+  // Year choices: far enough back for a date of birth, and some years ahead
+  const viewYear = viewDate.getFullYear();
   const yearOptions = useMemo(() => {
-    const curYear = viewDate.getFullYear();
-    const years: number[] = [];
-    for (let y = curYear - 7; y <= curYear + 7; y++) {
-      years.push(y);
-    }
-    return years;
-  }, [viewDate]);
+    const now = new Date().getFullYear();
+    const from = Math.min(now - 80, viewYear - 10);
+    const to = Math.max(now + 15, viewYear + 10);
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  }, [viewYear]);
+
+  // The year list opens scrolled to the year being shown
+  const yearListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectorMode !== 'years') return;
+    const list = yearListRef.current;
+    const cell = list?.querySelector<HTMLElement>('[data-current-year]');
+    if (list && cell) list.scrollTop = cell.offsetTop - list.clientHeight / 2 + cell.clientHeight / 2;
+  }, [selectorMode]);
 
   // Size styling classes
   const sizeClasses = {
@@ -310,7 +374,15 @@ export function ERPDatePicker({
 
       {/* Trigger Button Input */}
       <div
+        ref={(el) => {
+          boxRef.current = el;
+          triggerRef?.(el);
+        }}
         role="button"
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        title={title}
         tabIndex={disabled ? -1 : 0}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={(e) => {
@@ -369,12 +441,17 @@ export function ERPDatePicker({
       <input type="hidden" name={name} id={id} value={value || ''} />
 
       {/* Modern Floating Calendar Popover */}
-      {isOpen && (
+      {isOpen && pos && createPortal(
         <div
           ref={popoverRef}
+          role="dialog"
+          aria-label={ariaLabel || label || 'Calendar'}
+          style={{ position: 'fixed', left: pos.left, top: pos.top, bottom: pos.bottom }}
+          // a click in the calendar must not reach a clickable row or card around the field
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
           className={cn(
-            'absolute z-50 mt-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-2xl shadow-2xl p-4 w-[320px] max-w-[92vw] text-xs font-sans animate-in fade-in zoom-in-95 duration-150',
-            align === 'right' ? 'right-0' : 'left-0',
+            'z-[10000] bg-white border border-[color:var(--crm-border-default)] rounded-2xl shadow-2xl p-4 w-[320px] max-w-[calc(100vw-16px)] text-xs font-sans text-left font-normal normal-case tracking-normal animate-in fade-in zoom-in-95 duration-150',
             popoverClassName
           )}
         >
@@ -455,12 +532,13 @@ export function ERPDatePicker({
 
           {/* Year Quick Grid Selector Mode */}
           {selectorMode === 'years' && (
-            <div className="grid grid-cols-3 gap-2 py-2 max-h-[190px] overflow-y-auto">
+            <div ref={yearListRef} className="relative grid grid-cols-3 gap-2 py-2 max-h-[230px] overflow-y-auto">
               {yearOptions.map((yr) => {
                 const isSelected = viewDate.getFullYear() === yr;
                 return (
                   <button
                     key={yr}
+                    data-current-year={isSelected ? '' : undefined}
                     type="button"
                     onClick={() => {
                       setViewDate(new Date(yr, viewDate.getMonth(), 1));
@@ -588,7 +666,8 @@ export function ERPDatePicker({
               )}
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

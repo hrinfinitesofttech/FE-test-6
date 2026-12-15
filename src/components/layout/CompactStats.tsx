@@ -75,7 +75,7 @@ function tidyFilters(root: Element) {
     if (st.display !== 'flex' || st.flexDirection !== 'row') return;
     row.setAttribute('data-chiprow', '');
   });
-  root.querySelectorAll('[data-chiprow], select, input[type="text"], input[type="search"], input[type="date"], [data-custom-select]').forEach((el) => {
+  root.querySelectorAll('[data-chiprow], select, input[type="text"], input[type="search"], input[type="date"], [data-date-input], [data-custom-select]').forEach((el) => {
     if (el.closest(SKIP)) return;
     const card = el.closest<HTMLElement>('[class*="rounded"][class*="border"]:not(input):not(select):not(button):not([data-custom-select])');
     if (!card || card === root || !root.contains(card) || card.hasAttribute('data-filterbar') || card.classList.contains('glass')) return;

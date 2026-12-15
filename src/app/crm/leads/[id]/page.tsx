@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -724,8 +725,7 @@ export default function LeadDetailPage() {
                 </div>
                 <div>
                   <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     min={todayStr}
                     value={flwDate}
                     onChange={(e) => setFlwDate(e.target.value)}
@@ -982,8 +982,7 @@ export default function LeadDetailPage() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Expected Delivery</label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={editFormData.expectedDelivery || ''}
                         onChange={(e) => handleEditChange('expectedDelivery', e.target.value)}
                         className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"

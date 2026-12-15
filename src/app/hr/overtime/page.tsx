@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -648,8 +649,7 @@ export default function OvertimeManagementPage() {
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">
                     Date <span className="text-red-600">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.date}
                     onChange={(e) => {
                       setFormData({ ...formData, date: e.target.value });
@@ -848,8 +848,7 @@ export default function OvertimeManagementPage() {
                   <label className="block font-bold text-[color:var(--crm-text-primary)] mb-1">
                     Date <span className="text-red-600">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editFormData.date}
                     onChange={(e) => setEditFormData({ ...editFormData, date: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs text-[color:var(--crm-text-primary)]"

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -575,8 +576,7 @@ export default function EmployeeAttendanceDetailPage() {
           {/* Start Date */}
           <div>
             <label className="block text-[11px] font-bold text-slate-500 mb-1">Start Date</label>
-            <input
-              type="date"
+            <DateInput
               value={startDate}
               onChange={e => {
                 setStartDate(e.target.value);
@@ -589,8 +589,7 @@ export default function EmployeeAttendanceDetailPage() {
           {/* End Date */}
           <div>
             <label className="block text-[11px] font-bold text-slate-500 mb-1">End Date</label>
-            <input
-              type="date"
+            <DateInput
               value={endDate}
               onChange={e => {
                 setEndDate(e.target.value);

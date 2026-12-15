@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Printer, Trash2 } from 'lucide-react';
 import { api, request } from '../../../lib/apiClient';
@@ -66,7 +67,7 @@ export function AdvanceModal({ rows, month, settings, onClose }: { rows: any[]; 
           <option value="addition">Other addition (plus)</option>
         </select>
       </Field>
-      <Field label="Date given"><input aria-label="Date given" type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <Field label="Date given"><DateInput aria-label="Date given" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       <Field label="Note" wide><input aria-label="Note" className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       <input aria-label="Search employee" className={inputCls} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
       <p className="text-xs font-bold self-center">{entered.length} employees · {rupees(entered.reduce((s, [, a]) => s + Number(a), 0))}</p>
@@ -165,7 +166,7 @@ export function EmployeeModal({ employeeId, month, onClose, onChanged }: { emplo
           </div>
           {!row.paid && (
             <div className="flex gap-2 items-end flex-wrap">
-              <Field label="Add a day the machine missed"><input aria-label="Missed date" type="date" min={`${month}-01`} max={month === today().slice(0, 7) ? today() : `${month}-31`} className={inputCls} value={newDate} onChange={(e) => setNewDate(e.target.value)} /></Field>
+              <Field label="Add a day the machine missed"><DateInput aria-label="Missed date" min={`${month}-01`} max={month === today().slice(0, 7) ? today() : `${month}-31`} className={inputCls} value={newDate} onChange={(e) => setNewDate(e.target.value)} /></Field>
               <Field label="IN"><input aria-label="Missed IN" type="time" className={inputCls} value={newIn} onChange={(e) => setNewIn(e.target.value)} /></Field>
               <Field label="OUT"><input aria-label="Missed OUT" type="time" className={inputCls} value={newOut} onChange={(e) => setNewOut(e.target.value)} /></Field>
               <button className={btnGhost} disabled={!newDate || !newIn || !newOut || row.days.some((d: any) => d.date === newDate)}

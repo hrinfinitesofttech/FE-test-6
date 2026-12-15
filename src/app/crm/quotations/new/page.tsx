@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import NumberInput from '../../../../components/common/NumberInput';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -734,8 +735,7 @@ function QuotationFormContent() {
 
             <div>
               <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Quotation Date</label>
-              <input
-                type="date"
+              <DateInput
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg font-mono font-medium text-[color:var(--crm-text-primary)]"
@@ -744,8 +744,7 @@ function QuotationFormContent() {
 
             <div>
               <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Valid Until</label>
-              <input
-                type="date"
+              <DateInput
                 value={validUntil}
                 onChange={(e) => setValidUntil(e.target.value)}
                 className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg font-mono font-medium text-[color:var(--crm-text-primary)]"

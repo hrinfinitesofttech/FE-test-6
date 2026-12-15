@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import { withPeriod } from '../../../../lib/poPeriod';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -245,8 +246,7 @@ function CustomerPOFormContent() {
               <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">
                 PO Date *
               </label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={poDate}
                 onChange={(e) => setPoDate(e.target.value)}
@@ -256,12 +256,12 @@ function CustomerPOFormContent() {
 
             <div>
               <label htmlFor="po-start-date" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Start Date</label>
-              <input id="po-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              <DateInput id="po-start-date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
             </div>
 
             <div>
               <label htmlFor="po-end-date" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">End Date</label>
-              <input id="po-end-date" type="date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              <DateInput id="po-end-date" min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
             </div>
 
             <div>

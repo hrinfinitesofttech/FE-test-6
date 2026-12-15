@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -1413,8 +1414,7 @@ function PurchaseOrdersHubContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="font-bold text-[color:var(--crm-text-secondary)] block mb-1">Delivery Due Date</label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={newDeliveryDate}
                         onChange={(e) => setNewDeliveryDate(e.target.value)}
                         className="w-full p-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold focus:outline-none"
@@ -1713,8 +1713,7 @@ function PurchaseOrdersHubContent() {
                         </div>
                         <div>
                           <label className="text-[color:var(--crm-text-tertiary)] block mb-1">Delivery Due Date</label>
-                          <input
-                            type="date"
+                          <DateInput
                             value={newDeliveryDate}
                             onChange={(e) => setNewDeliveryDate(e.target.value)}
                             className="w-full p-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold"
@@ -2196,8 +2195,7 @@ function PurchaseOrdersHubContent() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-bold text-[color:var(--crm-text-secondary)] block mb-1">Commitment Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={newCommitmentDate}
                     onChange={(e) => setNewCommitmentDate(e.target.value)}
                     className="w-full p-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium focus:outline-none"

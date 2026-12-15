@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -685,8 +686,7 @@ export default function EmployeeDocumentsPage() {
                 <div>
                   <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Expiry Date</label>
                   {['Medical Fitness', 'Driving License', 'Passport', 'Visa / Work Permit', 'Insurance Policy', 'Contract / Agreement'].includes(formData.documentType) ? (
-                    <input
-                      type="date"
+                    <DateInput
                       value={formData.expiryDate}
                       onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                       className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600"

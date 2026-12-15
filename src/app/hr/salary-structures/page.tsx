@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo, useRef, useState } from 'react';
 import { Search, Save, Upload, Download, Wand2, AlertTriangle, Settings2 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
@@ -233,7 +234,7 @@ export default function SalaryStructuresPage() {
       {cur && (
         <Modal title={`Statutory details — ${cur.employeeName}`} onClose={() => setDetail(null)}>
           <div className="space-y-3">
-            <Field label="Effective from"><input type="date" className={`${inputCls} w-full`} value={cur.effectiveFrom} onChange={(e) => patch(cur.employeeId, { effectiveFrom: e.target.value })} /></Field>
+            <Field label="Effective from"><DateInput className={`${inputCls} w-full`} value={cur.effectiveFrom} onChange={(e) => patch(cur.employeeId, { effectiveFrom: e.target.value })} /></Field>
             <p className="text-[11px] text-slate-500">Changing the date of an existing structure creates a new revision (the old one is kept for history). Leave it unchanged to correct the current one.</p>
             <Field label="UAN (PF)"><input className={`${inputCls} w-full`} value={cur.uanNumber} onChange={(e) => patch(cur.employeeId, { uanNumber: e.target.value })} /></Field>
             <Field label="ESI number"><input className={`${inputCls} w-full`} value={cur.esiNumber} onChange={(e) => patch(cur.employeeId, { esiNumber: e.target.value })} /></Field>

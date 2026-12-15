@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import { isCompanyAdmin } from '@/lib/companyAdmin';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -1339,8 +1340,7 @@ function EmployeeMasterContent() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">Date of Birth (Min 18 Yrs) *</label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       max={maxDob}
                       value={addForm.dob}
@@ -1504,8 +1504,7 @@ function EmployeeMasterContent() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[color:var(--crm-text-secondary)] mb-1">Joining Date *</label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={addForm.joiningDate}
                       onChange={(e) => {
@@ -1968,8 +1967,7 @@ function EmployeeMasterContent() {
                 </div>
                 <div>
                   <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Joining Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editingEmployee.joiningDate || editingEmployee.joinedDate || ''}
                     onChange={(e) => setEditingEmployee({ ...editingEmployee, joiningDate: e.target.value, joinedDate: e.target.value })}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-3 py-2 text-[color:var(--crm-text-primary)]"

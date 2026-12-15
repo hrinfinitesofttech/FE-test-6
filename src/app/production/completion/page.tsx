@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -496,8 +497,7 @@ function ProductionCompletionContent() {
                     <label className="block font-bold text-slate-800 mb-1.5">
                       Inspection Date: <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={formDate}
                       onChange={(e) => setFormDate(e.target.value)}

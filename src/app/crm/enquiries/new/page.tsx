@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -537,8 +538,7 @@ function EnquiryFormContent() {
                   <Calendar className="w-3.5 h-3.5 text-purple-700" />
                   <span>Target Delivery Date</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={expectedDelivery}
                   onChange={(e) => setExpectedDelivery(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:border-purple-600"

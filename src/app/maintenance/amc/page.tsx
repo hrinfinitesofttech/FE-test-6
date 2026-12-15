@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo, useState } from 'react';
 import { CalendarCheck, Cpu, FilePlus2, Search, X } from 'lucide-react';
 import { useERP } from '../../../context/ERPContext';
@@ -138,14 +139,14 @@ export default function AmcPage() {
                 <label className="col-span-2">Machine name<input className={`${inputCls} w-full mt-1`} value={m.machineName} onChange={(e) => setM({ ...m, machineName: e.target.value })} /></label>
                 <label>Model<input className={`${inputCls} w-full mt-1`} value={m.machineModel} onChange={(e) => setM({ ...m, machineModel: e.target.value })} /></label>
                 <label>Serial no.<input className={`${inputCls} w-full mt-1`} value={m.serialNumber} onChange={(e) => setM({ ...m, serialNumber: e.target.value })} /></label>
-                <label>Installation date<input type="date" className={`${inputCls} w-full mt-1`} value={m.installationDate} onChange={(e) => setM({ ...m, installationDate: e.target.value })} /></label>
+                <label>Installation date<DateInput className={`${inputCls} w-full mt-1`} value={m.installationDate} onChange={(e) => setM({ ...m, installationDate: e.target.value })} /></label>
                 <label>Location<input className={`${inputCls} w-full mt-1`} value={m.machineLocation} onChange={(e) => setM({ ...m, machineLocation: e.target.value })} /></label>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
                 <label className="col-span-2">Machine<select className={`${inputCls} w-full mt-1`} value={a.customerMachineId} onChange={(e) => setA({ ...a, customerMachineId: e.target.value })}><option value="">Select…</option>{customerMachines.map((x: any) => <option key={x.id} value={x.id}>{x.customerName} - {x.machineName} ({x.serialNumber})</option>)}</select></label>
-                <label>From<input type="date" className={`${inputCls} w-full mt-1`} value={a.contractStart} onChange={(e) => setA({ ...a, contractStart: e.target.value, contractEnd: addYear(e.target.value) })} /></label>
-                <label>To<input type="date" className={`${inputCls} w-full mt-1`} value={a.contractEnd} onChange={(e) => setA({ ...a, contractEnd: e.target.value })} /></label>
+                <label>From<DateInput className={`${inputCls} w-full mt-1`} value={a.contractStart} onChange={(e) => setA({ ...a, contractStart: e.target.value, contractEnd: addYear(e.target.value) })} /></label>
+                <label>To<DateInput className={`${inputCls} w-full mt-1`} value={a.contractEnd} onChange={(e) => setA({ ...a, contractEnd: e.target.value })} /></label>
                 <label>Contract value (₹)<NumInput type="number" className={`${inputCls} w-full mt-1`} value={a.contractValue} onChange={(e) => setA({ ...a, contractValue: e.target.value })} /></label>
                 <label>Visits included<NumInput type="number" className={`${inputCls} w-full mt-1`} value={a.totalVisitsIncluded} onChange={(e) => setA({ ...a, totalVisitsIncluded: e.target.value })} /></label>
                 <label>Billing<select className={`${inputCls} w-full mt-1`} value={a.billingFrequency} onChange={(e) => setA({ ...a, billingFrequency: e.target.value })}>{['Yearly', 'Half-Yearly', 'Quarterly', 'Monthly', 'One-Time'].map((x) => <option key={x}>{x}</option>)}</select></label>

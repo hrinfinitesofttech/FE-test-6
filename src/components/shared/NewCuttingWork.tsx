@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useEffect, useState } from 'react';
 import { api } from '../../lib/apiClient';
 import { useERP } from '../../context/ERPContext';
@@ -30,7 +31,7 @@ function PartCuttingWork({ part, onClose }: { part: any; onClose: () => void }) 
       </div>
       <Field label="Quantity to cut *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
       <Field label="Material / thickness"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} /></Field>
-      <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
+      <Field label="Needed by"><DateInput className={inputCls} value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
       <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
     </FormModal>
   );
@@ -86,7 +87,7 @@ function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: 
       </div>
       <Field label="Quantity *"><NumInput className={inputCls} type="number" min={1} value={v.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
       <Field label="Material / thickness needed"><input className={inputCls} value={v.materialNote} onChange={(e) => set('materialNote', e.target.value)} placeholder="e.g. SS 304, 3 mm" /></Field>
-      <Field label="Needed by"><input className={inputCls} type="date" value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
+      <Field label="Needed by"><DateInput className={inputCls} value={v.requiredDate} onChange={(e) => set('requiredDate', e.target.value)} /></Field>
       <Field label="Remarks" wide><textarea className={inputCls} rows={2} value={v.remarks} onChange={(e) => set('remarks', e.target.value)} /></Field>
     </FormModal>
   );

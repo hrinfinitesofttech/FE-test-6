@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -494,8 +495,7 @@ export default function GeneralLedgerPage() {
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
                 <span className="text-slate-400 font-semibold">From:</span>
-                <input
-                  type="date"
+                <DateInput
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
                   className="bg-transparent font-mono font-bold text-slate-900 focus:outline-none"
@@ -504,8 +504,7 @@ export default function GeneralLedgerPage() {
 
               <div className="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs">
                 <span className="text-slate-400 font-semibold">To:</span>
-                <input
-                  type="date"
+                <DateInput
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
                   className="bg-transparent font-mono font-bold text-slate-900 focus:outline-none"

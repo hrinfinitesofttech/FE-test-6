@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -443,8 +444,7 @@ export default function MissedPunchPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.date}
                     onChange={(e) => {
                       setFormData({ ...formData, date: e.target.value });
@@ -575,8 +575,7 @@ export default function MissedPunchPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editFormData.date || ''}
                     onChange={(e) => setEditFormData({ ...editFormData, date: e.target.value })}
                     className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-[color:var(--crm-text-primary)] font-mono focus:outline-none"

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useEffect, useState } from 'react';
 import { ScrollText } from 'lucide-react';
 import { accountsApi, inr, errMsg, downloadCSV } from '../../../lib/accountsApi';
@@ -47,8 +48,8 @@ export default function DayBookPage() {
         <div className="flex rounded-xl overflow-hidden border border-[color:var(--crm-border-default)]">
           {(['daybook', 'ledger'] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3 py-2 text-xs font-semibold cursor-pointer ${mode === m ? 'bg-blue-600 text-white' : 'bg-white'}`}>{m === 'daybook' ? 'Day Book' : 'Ledger Statement'}</button>)}
         </div>
-        <label className="text-xs">From<input type="date" className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-xs">To<input type="date" className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="text-xs">From<DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-xs">To<DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {mode === 'ledger' ? (
           <label className="text-xs min-w-[260px]">Ledger
             <select className={inputCls} value={ledgerId} onChange={(e) => setLedgerId(e.target.value)}>

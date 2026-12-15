@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { Calculator, Download, Landmark } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
@@ -85,7 +86,7 @@ function Calc() {
         <label className="text-xs font-semibold"><span>Section</span><select className={`${inputCls} mt-1`} value={v.section} onChange={(e) => setV({ ...v, section: e.target.value })}>{SECTIONS.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="text-xs font-semibold"><span>Payment amount (₹)</span><NumInput type="number" className={`${inputCls} mt-1`} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></label>
         <label className="text-xs font-semibold"><span>Party PAN</span><input className={`${inputCls} mt-1`} value={v.partyPan} onChange={(e) => setV({ ...v, partyPan: e.target.value.toUpperCase() })} placeholder="Leave empty if not available" /></label>
-        <label className="text-xs font-semibold"><span>Payment date</span><input type="date" className={`${inputCls} mt-1`} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
+        <label className="text-xs font-semibold"><span>Payment date</span><DateInput className={`${inputCls} mt-1`} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} /></label>
       </div>
       <button className={btnPrimary} onClick={run}>Calculate</button>
       {r && <div className="grid grid-cols-3 gap-3"><Stat label="Rate applied" value={`${r.rate}%`} /><Stat label="TDS to deduct" value={`₹ ${inr(r.tds)}`} tone={r.applicable ? 'bad' : 'good'} /><Stat label="Net payable to party" value={`₹ ${inr(Number(v.amount) - r.tds)}`} />

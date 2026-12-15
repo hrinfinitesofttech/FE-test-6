@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import { isPlaceholderCode, newItemCode } from '@/components/designer/storeItems';
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -593,7 +594,7 @@ function BOMMaterialVerificationContent() {
                     <option value="Urgent">Urgent (production critical)</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
                   </select></label>
                 <label className="block"><span className="font-semibold block mb-1">Required by *</span>
-                  <input type="date" required value={prRequiredDate} onChange={(e) => setPrRequiredDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-[color:var(--crm-border-default)] font-mono" /></label>
+                  <DateInput required value={prRequiredDate} onChange={(e) => setPrRequiredDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-[color:var(--crm-border-default)] font-mono" /></label>
               </div>
               <div className="border border-[color:var(--crm-border-default)] rounded-xl overflow-hidden">
                 <div className="max-h-56 overflow-auto">

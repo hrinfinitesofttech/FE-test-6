@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { HandCoins, Plus } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
@@ -102,7 +103,7 @@ export default function PaymentRequestsPage() {
               </div>
               {payForm.tds_section && <p className="text-[11px] text-slate-600">Cash paid from the bank = ₹{inr((Number(payForm.amount) || 0) - (Number(payForm.tds_amount) || 0), false)}; the request is settled by the full amount above.</p>}
             </div>
-            <Field label="Payment date"><input type="date" className={inputCls} value={payForm.payment_date} onChange={(e) => setPayForm({ ...payForm, payment_date: e.target.value })} /></Field>
+            <Field label="Payment date"><DateInput className={inputCls} value={payForm.payment_date} onChange={(e) => setPayForm({ ...payForm, payment_date: e.target.value })} /></Field>
             <Field label="Mode"><select className={inputCls} value={payForm.payment_mode} onChange={(e) => setPayForm({ ...payForm, payment_mode: e.target.value })}>{['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}</select></Field>
             {payForm.payment_mode !== 'Cash' && <Field label="Bank account (ledger name, optional)"><input className={inputCls} value={payForm.bank_name} onChange={(e) => setPayForm({ ...payForm, bank_name: e.target.value })} placeholder="Bank Account (Main)" /></Field>}
             <Field label="Reference / UTR / Cheque no."><input className={inputCls} value={payForm.reference_number} onChange={(e) => setPayForm({ ...payForm, reference_number: e.target.value })} /></Field>
@@ -116,7 +117,7 @@ export default function PaymentRequestsPage() {
             <Field label="Supplier / payee"><input className={inputCls} value={neu.supplier_name} onChange={(e) => setNeu({ ...neu, supplier_name: e.target.value })} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Amount (₹)"><NumInput type="number" min={0} step="0.01" className={inputCls} value={neu.amount} onChange={(e) => setNeu({ ...neu, amount: e.target.value })} /></Field>
-              <Field label="Due date"><input type="date" className={inputCls} value={neu.due_date} onChange={(e) => setNeu({ ...neu, due_date: e.target.value })} /></Field>
+              <Field label="Due date"><DateInput className={inputCls} value={neu.due_date} onChange={(e) => setNeu({ ...neu, due_date: e.target.value })} /></Field>
               <Field label="PO number (optional)"><input className={inputCls} value={neu.po_number} onChange={(e) => setNeu({ ...neu, po_number: e.target.value })} /></Field>
               <Field label="Priority"><select className={inputCls} value={neu.priority} onChange={(e) => setNeu({ ...neu, priority: e.target.value })}>{['Low', 'Normal', 'High', 'Urgent'].map((p) => <option key={p}>{p}</option>)}</select></Field>
             </div>

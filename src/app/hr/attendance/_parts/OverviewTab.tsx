@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo } from 'react';
 import { Users, CheckCircle2, UserX, Clock, AlertTriangle, CalendarDays, AlertCircle, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { DailyData, DailyEmployeeRow, card, btn, inputCls, fmtDate, shiftDay, localISO, Loading, StatusBadge } from './shared';
@@ -93,7 +94,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
       <div className={`${card} p-3 flex flex-wrap items-center justify-between gap-3`}>
         <div className="flex items-center gap-2">
           <button className={btn} onClick={() => setDate(shiftDay(date, -1))} aria-label="Previous day"><ChevronLeft className="w-3.5 h-3.5" /></button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inputCls} aria-label="Date" />
+          <DateInput value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inputCls} aria-label="Date" />
           <button className={btn} onClick={() => setDate(shiftDay(date, 1))} disabled={date >= today} aria-label="Next day"><ChevronRight className="w-3.5 h-3.5" /></button>
           {date !== today && <button className={btn} onClick={() => setDate(today)}>Today</button>}
           <span className="text-xs font-bold text-slate-700 ml-1">{fmtDate(date)}</span>

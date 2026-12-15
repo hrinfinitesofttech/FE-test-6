@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -976,9 +977,8 @@ export default function LeaveManagementPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     From Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <DateInput
                     ref={fromDateInputRef}
-                    type="date"
                     value={formData.fromDate}
                     onBlur={() => handleBlur('fromDate')}
                     onChange={(e) => handleChange('fromDate', e.target.value)}
@@ -1000,9 +1000,8 @@ export default function LeaveManagementPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     To Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <DateInput
                     ref={toDateInputRef}
-                    type="date"
                     value={formData.toDate}
                     onBlur={() => handleBlur('toDate')}
                     onChange={(e) => handleChange('toDate', e.target.value)}

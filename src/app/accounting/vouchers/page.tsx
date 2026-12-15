@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo, useState } from 'react';
 import { FilePlus2, Plus, Trash2 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
@@ -80,7 +81,7 @@ export default function VoucherEntryPage() {
               {TYPES.map((t) => <button key={t} onClick={() => onType(t)} className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer border ${type === t ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-[color:var(--crm-border-default)]'}`}>{t}</button>)}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <Field label="Date"><input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+              <Field label="Date"><DateInput className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
               <Field label="Reference / Cheque / UTR"><input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
               {simple && <Field label={type === 'Payment' ? 'Paid from (Cash / Bank)' : 'Received in (Cash / Bank)'}><LedgerSelect value={account} onChange={setAccount} list={cashBank} /></Field>}
             </div>

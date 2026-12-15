@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import { withPeriod } from '../../../../lib/poPeriod';
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -834,8 +835,7 @@ export default function QuotationDetailPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">PO Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={poDate}
                     onChange={(e) => setPoDate(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg"
@@ -843,8 +843,7 @@ export default function QuotationDetailPage() {
                 </div>
                 <div>
                   <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Target Delivery Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={deliveryDate}
                     onChange={(e) => setDeliveryDate(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg"
@@ -855,11 +854,11 @@ export default function QuotationDetailPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">Start Date</label>
-                  <input type="date" aria-label="Start date" value={poStart} onChange={(e) => setPoStart(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
+                  <DateInput aria-label="Start date" value={poStart} onChange={(e) => setPoStart(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
                 </div>
                 <div>
                   <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-semibold mb-1">End Date</label>
-                  <input type="date" aria-label="End date" min={poStart || undefined} value={poEnd} onChange={(e) => setPoEnd(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
+                  <DateInput aria-label="End date" min={poStart || undefined} value={poEnd} onChange={(e) => setPoEnd(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg" />
                 </div>
               </div>
 
@@ -968,8 +967,7 @@ export default function QuotationDetailPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Follow-up Due Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={flwDate}
                     onChange={(e) => setFlwDate(e.target.value)}

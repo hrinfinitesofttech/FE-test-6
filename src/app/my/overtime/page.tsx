@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
@@ -116,7 +117,7 @@ export default function MyOvertimePage() {
           <form onSubmit={submit} className="p-5 space-y-3.5">
             {success && <Notice kind="success">{success}</Notice>}
             <Field label="Date">
-              <input type="date" max={today()} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+              <DateInput max={today()} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label="Overtime hours" hint="Hours worked beyond your regular shift">
               <NumInput type="number" step="0.25" min="0.25" max="12" className={inputCls} value={hours} onChange={(e) => setHours(e.target.value)} />

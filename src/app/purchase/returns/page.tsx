@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -219,8 +220,7 @@ export default function PurchaseReturnsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] mb-1">Return Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={newReturnDate}
                     onChange={(e) => setNewReturnDate(e.target.value)}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] p-2 rounded-xl text-[color:var(--crm-text-primary)] font-mono"

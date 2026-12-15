@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -774,8 +775,7 @@ export default function EmployeeTransfersPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Transfer Effective Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.effectiveDate}
                     min={new Date().toISOString().split('T')[0]}
                     onChange={(e) => {

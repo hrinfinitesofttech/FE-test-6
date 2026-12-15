@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
@@ -124,7 +125,7 @@ export default function MyMissedPunchPage() {
           )}
 
           <Field label="Date">
-            <input type="date" max={today()} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput max={today()} className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Missed punch">

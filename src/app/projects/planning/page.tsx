@@ -11,7 +11,7 @@ import { CustomSelect } from '../../../components/ui/CustomSelect';
 import { StatusBadge } from '../../../components/workflow/StatusBadge';
 import { ProjectPlanningRecord, PlannedTaskItem, ProjectJobMaster, MasterTask } from '../../../types/crm';
 import { formatDate } from '../../../lib/utils';
-import { DateSelect } from '../../../components/ui/DateSelect';
+import { DateInput } from '../../../components/ui/DateInput';
 import {
   Workflow,
   Plus,
@@ -907,10 +907,10 @@ export default function ProjectPlanningPage() {
 
                       {/* Start Date */}
                       <td className="py-2 px-3">
-                        <DateSelect
+                        <DateInput
                           aria-label="Start date"
                           value={task.startDate}
-                          onChange={(val) => handleUpdateTaskField(task.id, 'startDate', val)}
+                          onChange={(e) => handleUpdateTaskField(task.id, 'startDate', e.target.value)}
                           className="w-full min-w-[150px] px-2 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold"
                         />
                       </td>

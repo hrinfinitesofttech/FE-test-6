@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { Download } from 'lucide-react';
 import { DataTable, ErrorBox, Loading, PageHeader, Stat, Tabs, api, btn, card, downloadCsv, fmtDate, inputCls, inr, today, useLoad } from '../../../components/accounting/FinKit';
@@ -13,7 +14,7 @@ export default function AgingPage() {
   return (
     <div className="p-4 md:p-6 space-y-4 text-[color:var(--crm-text-primary)]">
       <PageHeader title="Outstanding Aging" subtitle="Who owes us and whom we owe, by how long it is overdue. Bills not yet due are shown as “Not due”.">
-        <input type="date" className={`${inputCls} !w-auto`} value={asOn} onChange={(e) => e.target.value && setAsOn(e.target.value)} aria-label="As on" />
+        <DateInput className={`${inputCls} !w-auto`} value={asOn} onChange={(e) => e.target.value && setAsOn(e.target.value)} aria-label="As on" />
         {data && <button className={btn} onClick={() => downloadCsv(`${kind}-aging-${asOn}.csv`, [['Invoice', 'Party', 'Invoice date', 'Due date', 'Amount', 'Outstanding', 'Days overdue', 'Bucket'], ...data.rows.map((r: any) => [r.invoiceNo, r.party, r.invoiceDate, r.dueDate, r.amount, r.outstanding, r.daysOverdue, r.bucket])])}><Download className="w-3.5 h-3.5" /> CSV</button>}
       </PageHeader>
       <Tabs value={kind} onChange={(k) => setKind(k as any)} tabs={[{ key: 'customer', label: 'Receivable (customers)' }, { key: 'supplier', label: 'Payable (suppliers)' }]} />

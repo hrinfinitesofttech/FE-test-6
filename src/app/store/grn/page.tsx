@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -1072,8 +1073,7 @@ function GoodsReceiptContent() {
                     <label className="font-semibold text-slate-700 block mb-1">
                       GRN DATE <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={grnDate}
                       onChange={(e) => setGrnDate(e.target.value)}
@@ -1096,8 +1096,7 @@ function GoodsReceiptContent() {
                   {/* Gate Entry Date */}
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">G.E. DATE</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={gateEntryDate}
                       onChange={(e) => setGateEntryDate(e.target.value)}
                       className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-900 focus:outline-none focus:border-purple-600"
@@ -1159,8 +1158,7 @@ function GoodsReceiptContent() {
                   {/* Bill Date */}
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">BILL DATE</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={billDate}
                       onChange={(e) => setBillDate(e.target.value)}
                       className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-900 focus:outline-none focus:border-purple-600"
@@ -1182,8 +1180,7 @@ function GoodsReceiptContent() {
                   {/* Challan Date */}
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">CHALLAN DATE</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={challanDate}
                       onChange={(e) => setChallanDate(e.target.value)}
                       className="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-slate-900 focus:outline-none focus:border-purple-600"

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useEffect, useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { toast } from '../../../context/ToastContext';
@@ -75,8 +76,7 @@ export default function AccountingSettingsPage() {
 
             <div>
               <label className="block text-[color:var(--crm-text-secondary)] mb-1">Accounting Lock Date</label>
-              <input
-                type="date"
+              <DateInput
                 value={lockDate}
                 onChange={(e) => setLockDate(e.target.value)}
                 className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"

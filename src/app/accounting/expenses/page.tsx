@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo } from 'react';
 import { request } from '../../../lib/apiClient';
 import { useERP } from '../../../context/ERPContext';
@@ -411,8 +412,7 @@ export default function ExpensesPage() {
 
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Expense Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}

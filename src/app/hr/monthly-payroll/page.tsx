@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -313,7 +314,7 @@ function PayModal({ target, period, count, onClose, onDone }: { target: any; per
   return (
     <Modal title={all ? `Pay all approved salaries (${count})` : `Pay ${target.employeeName} — ₹ ${money(target.netSalary, false)}`} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="Payment date"><input type="date" max={localISO()} className={`${inputCls} w-full`} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Payment date"><DateInput max={localISO()} className={`${inputCls} w-full`} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Mode"><select className={`${inputCls} w-full`} value={mode} onChange={(e) => setMode(e.target.value)}>{['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}</select></Field>
         {mode !== 'Cash' && <Field label="Bank account used (ledger name, optional)"><input className={`${inputCls} w-full`} value={bank} onChange={(e) => setBank(e.target.value)} placeholder="Bank Account (Main)" /></Field>}
         <Field label="Batch / UTR / cheque reference"><input className={`${inputCls} w-full`} value={ref} onChange={(e) => setRef(e.target.value)} /></Field>

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo, useState } from 'react';
 import { Search, Eye, ChevronLeft, ChevronRight, Printer, Pencil } from 'lucide-react';
 import { api } from '../../../../lib/apiClient';
@@ -69,7 +70,7 @@ export default function DailyTab({ daily, loading, date, setDate, statusFilter, 
     <div className="space-y-4">
       <div className={`${card} p-3 flex flex-wrap items-center gap-2 print:hidden`}>
         <button className={btn} onClick={() => setDate(shiftDay(date, -1))} aria-label="Previous day"><ChevronLeft className="w-3.5 h-3.5" /></button>
-        <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inputCls} aria-label="Date" />
+        <DateInput value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className={inputCls} aria-label="Date" />
         <button className={btn} onClick={() => setDate(shiftDay(date, 1))} disabled={date >= today} aria-label="Next day"><ChevronRight className="w-3.5 h-3.5" /></button>
         {date !== today && <button className={btn} onClick={() => setDate(today)}>Today</button>}
         <div className="relative">

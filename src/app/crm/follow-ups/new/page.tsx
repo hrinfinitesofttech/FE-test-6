@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import SearchableSelect from '../../../../components/common/SearchableSelect';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -601,8 +602,7 @@ function FollowUpFormContent() {
                       <Calendar className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Scheduled Date <span className="text-rose-500">*</span></span>
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       min={todayStr}
                       value={scheduledDate}
@@ -827,8 +827,7 @@ function FollowUpFormContent() {
                             </button>
                           </div>
                         </div>
-                        <input
-                          type="date"
+                        <DateInput
                           required={hasScheduleNext}
                           value={nextFollowUpDate}
                           onChange={(e) => setNextFollowUpDate(e.target.value)}
@@ -911,8 +910,7 @@ function FollowUpFormContent() {
                         <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">
                           Planned Visit Date <span className="text-rose-500">*</span>
                         </label>
-                        <input
-                          type="date"
+                        <DateInput
                           required={hasScheduleVisit}
                           min={todayStr}
                           value={visitDate}

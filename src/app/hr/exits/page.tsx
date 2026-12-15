@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -656,8 +657,7 @@ export default function ResignationExitPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Resignation Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.resignationDate}
                     onChange={(e) => handleDateChange('resignation', e.target.value)}
                     className={`w-full px-3.5 py-2.5 bg-white border rounded-lg text-xs text-[color:var(--crm-text-primary)] focus:outline-none transition ${
@@ -678,8 +678,7 @@ export default function ResignationExitPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Last Working Day <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.lastWorkingDate}
                     min={formData.resignationDate}
                     onChange={(e) => handleDateChange('lwd', e.target.value)}

@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { Calculator, CheckCircle2, Printer } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
@@ -172,8 +173,8 @@ function Statement({ partners }: { partners: any[] }) {
     <div className="space-y-3">
       <div className={`${card} p-4 flex flex-wrap items-end gap-2 print:hidden`}>
         <label className="text-xs font-semibold">Partner<select className={`${inputCls} mt-1 !w-52`} value={pid} onChange={(e) => setPid(e.target.value)}><option value="">Select…</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label className="text-xs font-semibold">From<input type="date" className={`${inputCls} mt-1 !w-auto`} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-xs font-semibold">To<input type="date" className={`${inputCls} mt-1 !w-auto`} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="text-xs font-semibold">From<DateInput className={`${inputCls} mt-1 !w-auto`} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-xs font-semibold">To<DateInput className={`${inputCls} mt-1 !w-auto`} value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <button className={btnPrimary} onClick={load} disabled={!pid}>Show</button>
         {st && <button className={btn} onClick={() => window.print()}><Printer className="w-3.5 h-3.5" /> Print</button>}
       </div>

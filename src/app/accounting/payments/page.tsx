@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -610,8 +611,7 @@ function SupplierPaymentsContent() {
 
                 <div>
                   <label className="block font-bold text-slate-800 mb-1">Payment Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={paymentDate}
                     onChange={(e) => setPaymentDate(e.target.value)}

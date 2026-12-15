@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -446,8 +447,7 @@ export default function FixedAssetsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Purchase Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={purchaseDate}
                     onChange={(e) => setPurchaseDate(e.target.value)}

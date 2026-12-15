@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, FilePlus2, Search, Trash2, X } from 'lucide-react';
 import { request } from '../../../lib/apiClient';
@@ -157,11 +158,11 @@ export default function LettersPage() {
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-xs font-semibold">{exp ? 'Worked from' : 'Joining date'}
-                <input type="date" value={form.effectiveDate} onChange={(e) => setForm({ ...form, effectiveDate: e.target.value })} className={`${inputCls} w-full mt-1`} />
+                <DateInput value={form.effectiveDate} onChange={(e) => setForm({ ...form, effectiveDate: e.target.value })} className={`${inputCls} w-full mt-1`} />
               </label>
               {exp ? (
                 <label className="block text-xs font-semibold">Worked until
-                  <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={`${inputCls} w-full mt-1`} />
+                  <DateInput value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={`${inputCls} w-full mt-1`} />
                 </label>
               ) : genderSelect}
             </div>

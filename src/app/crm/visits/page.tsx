@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -293,7 +294,7 @@ export default function VisitsPage() {
             <div className="grid grid-cols-2 gap-3">
               <label className="font-bold text-[#475569]">
                 Date *
-                <input type="date" required min={today} value={followDate} onChange={(e) => setFollowDate(e.target.value)}
+                <DateInput required min={today} value={followDate} onChange={(e) => setFollowDate(e.target.value)}
                   className="mt-1 w-full border border-[#E2E8F0] rounded-lg p-2 font-normal" />
               </label>
               <label className="font-bold text-[#475569]">

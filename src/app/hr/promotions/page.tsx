@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -723,8 +724,7 @@ export default function PromotionsPage() {
                 <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                   Effective Date <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={formData.effectiveDate}
                   onChange={(e) => {
                     setFormData({ ...formData, effectiveDate: e.target.value });

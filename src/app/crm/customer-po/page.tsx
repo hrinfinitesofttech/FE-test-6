@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import { readPeriod, withPeriod } from '../../../lib/poPeriod';
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -712,8 +713,7 @@ export default function CustomerPOPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">PO Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editPoDate}
                     onChange={(e) => setEditPoDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono"
@@ -722,18 +722,17 @@ export default function CustomerPOPage() {
 
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">Start Date</label>
-                  <input type="date" aria-label="Start date" value={editStartDate} onChange={(e) => setEditStartDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
+                  <DateInput aria-label="Start date" value={editStartDate} onChange={(e) => setEditStartDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">End Date</label>
-                  <input type="date" aria-label="End date" min={editStartDate || undefined} value={editEndDate} onChange={(e) => setEditEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
+                  <DateInput aria-label="End date" min={editStartDate || undefined} value={editEndDate} onChange={(e) => setEditEndDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono" />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">Target Delivery Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editDeliveryDate}
                     onChange={(e) => setEditDeliveryDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-300 focus:outline-none focus:border-amber-600 font-mono"

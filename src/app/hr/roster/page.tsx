@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -438,8 +439,7 @@ export default function ShiftRosterPage() {
         </div>
 
         <div>
-          <input
-            type="date"
+          <DateInput
             value={selectedDateFilter}
             onChange={(e) => setSelectedDateFilter(e.target.value)}
             className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-indigo-600"
@@ -615,8 +615,7 @@ export default function ShiftRosterPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     Shift Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.startDate}
                     onBlur={() => handleBlur('startDate')}
                     onChange={(e) => handleChange('startDate', e.target.value)}
@@ -638,8 +637,7 @@ export default function ShiftRosterPage() {
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
                     End Date (For Range)
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.endDate}
                     onBlur={() => handleBlur('endDate')}
                     onChange={(e) => handleChange('endDate', e.target.value)}

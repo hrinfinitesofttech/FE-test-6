@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -617,8 +618,7 @@ function VisitFormContent() {
                       <Calendar className="w-3.5 h-3.5 text-crm-brand-700" />
                       <span>Planned Visit Date <span className="text-rose-500">*</span></span>
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       required
                       value={visitDate}
                       onChange={(e) => setVisitDate(e.target.value)}
@@ -900,8 +900,7 @@ function VisitFormContent() {
                             </button>
                           </div>
                         </div>
-                        <input
-                          type="date"
+                        <DateInput
                           required={hasScheduleNext}
                           value={nextFollowUpDate}
                           onChange={(e) => setNextFollowUpDate(e.target.value)}

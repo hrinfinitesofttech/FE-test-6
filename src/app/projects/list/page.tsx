@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -605,8 +606,7 @@ export default function ProjectListPage() {
               {/* Delivery Date */}
               <div>
                 <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Committed Delivery Target</label>
-                <input
-                  type="date"
+                <DateInput
                   value={editFormData.deliveryDate ? editFormData.deliveryDate.split('T')[0] : ''}
                   onChange={(e) => setEditFormData({ ...editFormData, deliveryDate: e.target.value })}
                   className="w-full px-3 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-[color:var(--crm-text-primary)]"

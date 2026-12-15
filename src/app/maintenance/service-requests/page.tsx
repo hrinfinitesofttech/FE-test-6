@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { formatDate } from '../../../lib/utils';
@@ -699,8 +700,7 @@ export default function ServiceRequestsPage() {
                     <label className="block font-bold text-slate-800">
                       Request Submission Date:
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={formData.requestSubmissionDate}
                       onChange={(e) => setFormData({ ...formData, requestSubmissionDate: e.target.value })}
                       className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -734,8 +734,7 @@ export default function ServiceRequestsPage() {
                     <label className="block font-bold text-slate-800">
                       Date:
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={formData.completedDate}
                       onChange={(e) => setFormData({ ...formData, completedDate: e.target.value })}
                       className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -760,8 +759,7 @@ export default function ServiceRequestsPage() {
                     <label className="block font-bold text-slate-800">
                       Date:
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={formData.approvedDate}
                       onChange={(e) => setFormData({ ...formData, approvedDate: e.target.value })}
                       className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
@@ -1070,8 +1068,7 @@ export default function ServiceRequestsPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="block font-bold text-slate-800">Completed Date:</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editingForm.completedDate || ''}
                     onChange={(e) => setEditingForm({ ...editingForm, completedDate: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
@@ -1090,8 +1087,7 @@ export default function ServiceRequestsPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="block font-bold text-slate-800">Approved Date:</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editingForm.approvedDate || ''}
                     onChange={(e) => setEditingForm({ ...editingForm, approvedDate: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"

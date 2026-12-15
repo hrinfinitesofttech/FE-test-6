@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -902,8 +903,7 @@ function DispatchPageContent() {
                   <label className="block font-bold text-slate-800 mb-1">
                     Date: <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}

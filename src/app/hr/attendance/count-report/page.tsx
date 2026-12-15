@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../../lib/apiClient';
@@ -51,8 +52,8 @@ export default function EmployeeCountReportPage() {
       </div>
 
       <div className={`${card} p-3 flex flex-wrap items-end gap-3`}>
-        <label className="text-[11px] font-bold text-slate-500">Start Date<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} block mt-1`} /></label>
-        <label className="text-[11px] font-bold text-slate-500">End Date<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} block mt-1`} /></label>
+        <label className="text-[11px] font-bold text-slate-500">Start Date<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} block mt-1`} /></label>
+        <label className="text-[11px] font-bold text-slate-500">End Date<DateInput value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} block mt-1`} /></label>
         <button className={btnPrimary} onClick={() => load(from, to)} disabled={loading}>🔍 Apply Filter</button>
         <button className={btn} onClick={() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); const f = iso(d), tt = localISO(); setFrom(f); setTo(tt); load(f, tt); }}>Clear</button>
         <button className={`${btn} ml-auto`} onClick={download} disabled={!rows.length}>⬇ Download Excel</button>

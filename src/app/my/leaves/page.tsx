@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import api from '@/lib/apiClient';
@@ -129,10 +130,10 @@ export default function MyLeavesPage() {
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="From">
-                <input type="date" className={inputCls} value={fromDate} onChange={(e) => { setFromDate(e.target.value); if (toDate < e.target.value) setToDate(e.target.value); }} />
+                <DateInput className={inputCls} value={fromDate} onChange={(e) => { setFromDate(e.target.value); if (toDate < e.target.value) setToDate(e.target.value); }} />
               </Field>
               <Field label="To">
-                <input type="date" className={inputCls} value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} />
+                <DateInput className={inputCls} value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} />
               </Field>
             </div>
             <Field label="Duration">

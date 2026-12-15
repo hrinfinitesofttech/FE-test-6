@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import NumberInput from '../../../../../components/common/NumberInput';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -250,11 +251,11 @@ function EditQuotationContent() {
             </div>
             <div>
               <label className={labelCls}>Quotation Date</label>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls + ' font-mono'} />
+              <DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls + ' font-mono'} />
             </div>
             <div>
               <label className={labelCls}>Valid Until</label>
-              <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={inputCls + ' font-mono'} />
+              <DateInput value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={inputCls + ' font-mono'} />
             </div>
           </div>
 

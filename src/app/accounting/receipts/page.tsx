@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
@@ -512,8 +513,7 @@ function CustomerReceiptsContent() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-bold mb-1">Receipt Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={receiptDate}
                     onChange={(e) => setReceiptDate(e.target.value)}

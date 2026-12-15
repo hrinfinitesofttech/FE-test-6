@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Edit2, IndianRupee, Plus, Trash2 } from 'lucide-react';
 import { request } from '../../lib/apiClient';
@@ -120,7 +121,7 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
 
       {!problem && (
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-2 sm:grid-cols-6 gap-2" onKeyDown={onEnter}>
-          <div className="sm:col-span-2"><label className={label}>Date *</label><input aria-label="Expense date" type="date" className={field} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+          <div className="sm:col-span-2"><label className={label}>Date *</label><DateInput aria-label="Expense date" className={field} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
           <div className="sm:col-span-2"><label className={label}>Expense Type *</label>
             <select aria-label="Expense type" className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}

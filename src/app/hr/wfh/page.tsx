@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import {
@@ -371,8 +372,7 @@ export default function WFHRemoteWorkPage() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">From Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editFormData.fromDate}
                     onChange={(e) => setEditFormData({ ...editFormData, fromDate: e.target.value })}
                     className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-[color:var(--crm-text-primary)] focus:outline-none focus:border-violet-500 font-mono"
@@ -381,8 +381,7 @@ export default function WFHRemoteWorkPage() {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">To Date</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editFormData.toDate}
                     onChange={(e) => setEditFormData({ ...editFormData, toDate: e.target.value })}
                     className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-[color:var(--crm-text-primary)] focus:outline-none focus:border-violet-500 font-mono"

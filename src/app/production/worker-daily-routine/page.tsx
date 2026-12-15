@@ -1,5 +1,6 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
@@ -794,8 +795,7 @@ export default function WorkerDailyRoutinePage() {
             {/* Formatted Date with integrated Date Picker */}
             <div className="relative px-3 py-1 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-slate-900 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer flex items-center gap-1.5">
               <span>{formattedFriendlyDate}</span>
-              <input
-                type="date"
+              <DateInput
                 value={selectedDate}
                 onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
