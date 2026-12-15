@@ -401,7 +401,7 @@ export default function ProjectListPage() {
                 <Calendar className="w-3 h-3 text-emerald-600" />
                 <span>Plan: {planRecord?.totalTasks} Tasks</span>
               </Link>
-            ) : (
+            ) : p.status === 'completed' ? null : (
               <Link
                 href={`/projects/planning?projectId=${p.id}&projectNumber=${p.projectNumber}&mode=create`}
                 title="Create Project Planning"
