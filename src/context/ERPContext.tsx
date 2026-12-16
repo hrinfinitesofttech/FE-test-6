@@ -11400,7 +11400,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         return updated;
       });
       const d = err?.data;
-      const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
+      const detail = d?.error ? String(d.error)
+        : d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
       toast.error(`Item "${data.itemName}" was NOT saved. ${detail}`);
       return null;
     });
@@ -11419,7 +11420,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return api.store.items.update(id, updates).then(() => true).catch((err: any) => {
       console.warn('Failed to update item on backend:', err);
       const d = err?.data;
-      const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
+      const detail = d?.error ? String(d.error)
+        : d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
       toast.error(`Item ${id}: changes were NOT saved on the server. ${detail}`);
       return false;
     });

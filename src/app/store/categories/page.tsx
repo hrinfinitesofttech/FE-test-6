@@ -11,10 +11,31 @@ import { CatMain, CatSub, useCategoryTree } from '@/components/store/catalog';
 
 type Edit = { kind: 'main' | 'sub'; id?: string; parent?: CatMain; name: string; code: string; options: string; sortOrder: number };
 
-const codeFrom = (prefix: string, name: string) => {
-  const word = name.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
-    .filter((w) => !['MS', 'SS', 'AND'].includes(w)).map((w) => w.slice(0, 3)).join('').slice(0, 3) || 'NEW';
-  return prefix ? `${prefix}-${word}` : word;
+const norm = (v: string) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const GRADE_WORDS = new Set(['ms', 'ss', 'gi', 'ci', 'al', 'ss304', 'ss304l', 'ss316', 'ss316l', 'ss310', 'ss202']);
+const SKIP_WORDS = new Set(['and', 'of', 'the', 'for', 'with']);
+const abbr = (word: string) => {
+  const w = word.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (w.length <= 3) return w;
+  const short = (w[0] + w.slice(1).replace(/[AEIOU]/g, '')).slice(0, 3);
+  return short.length === 3 ? short : w.slice(0, 3);
+};
+const short = (words: string[]) => (words.length === 1 ? abbr(words[0]) : words.map((w) => w[0]).join('').toUpperCase().slice(0, 4));
+
+/** The code the server will make (same rule as catalog.code_base + the next free number). Shown only: never typed. */
+const codeFrom = (parentCode: string, name: string, taken: Set<string>) => {
+  const words = String(name || '').split(/[^A-Za-z0-9]+/).filter((w) => w && !SKIP_WORDS.has(w.toLowerCase()));
+  if (!words.length) return '';
+  let base: string;
+  if (!parentCode) base = short(words);
+  else {
+    const grade = words.find((w) => GRADE_WORDS.has(w.toLowerCase()))?.toUpperCase() || '';
+    const rest = words.filter((w) => !GRADE_WORDS.has(w.toLowerCase()));
+    base = `${grade || parentCode}-${rest.length ? short(rest) : 'GEN'}`;
+  }
+  let code = base, n = 1;
+  while (taken.has(code.toLowerCase()) || taken.has(`cat-${code.toLowerCase()}`)) code = `${base}${++n}`;
+  return code;
 };
 
 /** Store category master: main category -> sub category -> types / sizes. */
@@ -45,19 +66,32 @@ export default function ItemCategoriesPage() {
       : m.subs.filter((x) => x.name.toLowerCase().includes(q) || x.options.some((o) => o.toLowerCase().includes(q)) || x.code.toLowerCase().includes(q)),
   })).filter((m) => !q || m.name.toLowerCase().includes(q) || m.subs.length);
   const totalSubs = tree.reduce((t, m) => t + m.subs.length, 0);
+  const takenCodes = useMemo(() => {
+    const t = new Set<string>();
+    tree.forEach((m) => { t.add(m.code.toLowerCase()); t.add(m.id.toLowerCase()); m.subs.forEach((x) => { t.add(x.code.toLowerCase()); t.add(x.id.toLowerCase()); }); });
+    return t;
+  }, [tree]);
+  const codePreview = edit ? (edit.id ? edit.code : codeFrom(edit.kind === 'sub' ? (edit.parent?.code || '') : '', edit.name, takenCodes)) : '';
+  const twin = edit && edit.name.trim()
+    ? (edit.kind === 'sub' ? (edit.parent?.subs || []) : tree).find((c) => c.id !== edit.id && norm(c.name) === norm(edit.name))
+    : undefined;
 
   const save = async () => {
     if (!edit) return;
-    const name = edit.name.trim(), code = edit.code.trim().toUpperCase();
-    if (!name || !code) { toast.error('Write the name and the code.'); return; }
-    const body: any = { name, code, options: edit.options.split(/\r?\n|,/).map((x) => x.trim()).filter(Boolean).join('\n'),
-      sortOrder: Number(edit.sortOrder) || 0, parentId: edit.kind === 'sub' ? edit.parent?.id : '',
+    const name = edit.name.trim();
+    if (!name) { toast.error('Write the category name.'); return; }
+    if (twin) { toast.error(`"${twin.name}" already exists (code ${twin.code}).`); return; }
+    // the code is made by the server (unique), so it is not sent
+    const body: any = { name, options: edit.options.split(/\r?\n|,/).map((x) => x.trim()).filter(Boolean).join('\n'),
+      sortOrder: Number(edit.sortOrder) || 0,
       description: edit.kind === 'sub' ? `${edit.parent?.name} / ${name}` : 'Main category' };
+    if (!edit.id) body.parentId = edit.kind === 'sub' ? edit.parent?.id : '';
     setSaving(true);
     try {
-      if (edit.id) await request(`/item-categories/${encodeURIComponent(edit.id)}/`, { method: 'PATCH', body: JSON.stringify(body) });
-      else await request('/item-categories/', { method: 'POST', body: JSON.stringify({ ...body, id: edit.kind === 'main' ? `CAT-${code}` : `CAT-${code}` }) });
-      toast.success(`${name} saved.`);
+      const res: any = edit.id
+        ? await request(`/item-categories/${encodeURIComponent(edit.id)}/`, { method: 'PATCH', body: JSON.stringify(body) })
+        : await request('/item-categories/', { method: 'POST', body: JSON.stringify(body) });
+      toast.success(`${name} saved${res?.code ? ` · code ${res.code}` : ''}.`);
       setEdit(null);
       await reload();
     } catch (e: any) {
@@ -191,12 +225,14 @@ export default function ItemCategoriesPage() {
             <div>
               <label className={labelCls}>Name *</label>
               <input className={inputCls} autoFocus value={edit.name} placeholder={edit.kind === 'main' ? 'e.g. Pipe Fittings' : 'e.g. MS Chequered Plate'}
-                onChange={(e) => setEdit({ ...edit, name: e.target.value, code: edit.id ? edit.code : codeFrom(edit.kind === 'sub' ? (edit.parent?.code || '') : '', e.target.value) })} />
+                onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+              {twin && <p className="mt-1 text-[11px] font-semibold text-rose-600">"{twin.name}" already exists (code {twin.code}). Use another name.</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Code * {edit.id && <span className="font-normal text-slate-400">(fixed)</span>}</label>
-                <input className={inputCls} value={edit.code} disabled={!!edit.id} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} />
+                <label className={labelCls}>Code <span className="font-normal text-slate-400">{edit.id ? '(fixed)' : '(made by the system)'}</span></label>
+                <input className={`${inputCls} bg-slate-50 font-mono font-bold text-slate-700 cursor-not-allowed`} readOnly tabIndex={-1}
+                  value={codePreview} placeholder="Comes from the name" title="The code is made by the system and is always unique." />
               </div>
               <div>
                 <label className={labelCls}>Order</label>

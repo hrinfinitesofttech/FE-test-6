@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   CheckCircle2,
   AlertCircle,
@@ -71,6 +71,14 @@ export const toast = {
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmModalOptions | null>(null);
+  // Toasts sit just under the app bar, over the page / form, never on the app bar itself.
+  const [stackTop, setStackTop] = useState(16);
+  useLayoutEffect(() => {
+    if (!toasts.length) return;
+    const bar = document.querySelector('.erp-appbar');
+    const bottom = bar ? bar.getBoundingClientRect().bottom : 0;
+    setStackTop(bottom > 0 ? Math.round(bottom) + 12 : 16);
+  }, [toasts.length]);
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -161,7 +169,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         role="region"
         aria-label="Notifications"
-        className="fixed top-4 right-4 z-[99999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none select-none"
+        style={{ top: stackTop }}
+        className="fixed right-4 sm:right-8 z-[99999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none select-none"
       >
         {toasts.map((item) => {
           const isSuccess = item.type === 'success';
