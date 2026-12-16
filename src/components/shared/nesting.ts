@@ -8,14 +8,33 @@ export const NEST = '/nesting';
 export const nestGet = (path: string) => request<any>(`${NEST}/${path}`, { method: 'GET' }, true);
 
 export const WORK_STATUS: Record<string, { label: string; cls: string }> = {
-  planning: { label: 'Nesting (plate setting)', cls: 'bg-violet-100 text-violet-800 border-violet-200' },
+  planning: { label: 'Plate being set', cls: 'bg-violet-100 text-violet-800 border-violet-200' },
   requested: { label: 'Waiting for approval', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
-  accepted: { label: 'Approved — cut now', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
-  cutting: { label: 'Cutting in progress', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+  accepted: { label: 'Approved — start cutting', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+  cutting: { label: 'Cutting started', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
   done: { label: 'Done', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   rejected: { label: 'Rejected', cls: 'bg-rose-100 text-rose-800 border-rose-200' },
   cancelled: { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
 };
+
+/** A work's status, with "Cutting now" while its plate is on the machine (timer running). */
+export const workStatus = (w: any) => (f(w, 'running_since')
+  ? { label: 'Cutting now', cls: 'bg-indigo-600 text-white border-indigo-600' }
+  : WORK_STATUS[w?.status] || { label: w?.status || '', cls: '' });
+
+/** 1:05:09 / 42:10 from seconds. */
+export function duration(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
+/** "1 h 5 min" from seconds, for totals. */
+export function durationWords(seconds: number) {
+  const m = Math.round(Math.max(0, seconds || 0) / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
 
 /** The API client may hand back camelCase or snake_case keys; read either. */
 export const f = (row: any, snake: string) => row?.[snake] ?? row?.[snake.replace(/_([a-z])/g, (_, c) => c.toUpperCase())];

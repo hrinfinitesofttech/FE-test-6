@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Download, Eye, Play, Plus, Recycle, RotateCcw, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Download, Eye, Play, Send, Sparkles, X } from 'lucide-react';
 import { usePagePerms } from '@/lib/usePagePerms';
 import { api } from '../../../lib/apiClient';
 import { DxfViewer } from '../../../components/designer/DxfViewer';
@@ -12,36 +12,52 @@ import { Field, FormModal } from '../../../components/shared/listKit';
 import { ERPModal } from '../../../components/ui/ERPModal';
 import SearchableSelect from '../../../components/common/SearchableSelect';
 import { NumInput } from '@/components/ui/NumInput';
+import { DateInput } from '@/components/ui/DateInput';
 import { btnGhost, btnPrimary, errText, inputCls, labelCls, ProgressBar } from '../../../components/shared/ui';
-import { f, NEST, nestGet, nestPost, sheetChoices, sheetLabel, sheetRuleNote } from '../../../components/shared/nesting';
+import { f, NEST, nestGet, sheetChoices, sheetLabel, sheetRuleNote, workStatus } from '../../../components/shared/nesting';
 import { CuttingWorks } from '../../../components/nesting/CuttingWorks';
+import { EndCutting, FlowGuide, RejectWork, RunTimer, StepKey, WorkStepButtons } from '../../../components/nesting/WorkSteps';
 import { useProjectNo, UtfNo } from '../../../components/list/utfColumn';
-import { groupByProject, partStatus } from '../../../components/shared/partStatus';
+import { groupByProject, isNewPart, partStatus, SELECTABLE } from '../../../components/shared/partStatus';
 import { usePoll } from '../../../lib/usePoll';
 
 const viewable = (name: string, url = '') => /\.(dxf|png|jpe?g|webp)$/i.test(name) || url.startsWith('data:image');
 const VIEWS: [string, string][] = [['open', 'Work to do'], ['done', 'Fully cut'], ['all', 'All projects']];
+const OPEN_WORK = ['planning', 'requested', 'accepted', 'cutting'];
+
+/** Which step a part is at (for the step cards and their filter). */
+const stepOf = (status: string): StepKey | '' => (
+  SELECTABLE.includes(status as any) || status === 'nesting' ? 'toCut'
+    : status === 'waiting' ? 'waiting' : status === 'approved' ? 'approved' : status === 'cutting' ? 'cutting' : status === 'cut' ? 'done' : '');
+
+const stepCounts = (parts: any[]) => {
+  const c: Record<StepKey, number> = { toCut: 0, waiting: 0, approved: 0, cutting: 0, done: 0 };
+  parts.forEach((p) => { const k = stepOf(p.status); if (k) c[k] += 1; });
+  return c;
+};
 
 /**
- * Cutting Work: every project whose design (part drawings) is uploaded. Open a project to see its designs:
- * look at the drawing, Start (pick the store sheet → goes for approval), then Done ✓ once it is cut.
+ * Cutting Work. Design uploads part drawings → they show here under their project → Nesting ticks the parts that go on
+ * one plate, picks the plate and sends them for approval → after approval: ▶ Start cutting (timer) → ■ End cutting.
  */
 export default function CuttingWorkPage() {
   const [parts, setParts] = useState<any[] | null>(null);
   const [jobs, setJobs] = useState<any[]>([]);
   const [sheets, setSheets] = useState<any[]>([]);
-  const [problem, setProblem] = useState('');
-  const [view, setView] = useState('open');
-  const [openId, setOpenId] = useState('');
-  const [preview, setPreview] = useState<{ name: string; url: string; title: string } | null>(null);
-  const [starting, setStarting] = useState<any>(null);
-  const [startingJob, setStartingJob] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [rejecting, setRejecting] = useState<any>(null);
-  const [finishing, setFinishing] = useState<any>(null);
-  const [section, setSection] = useState<'projects' | 'works'>('projects');
   const [works, setWorks] = useState<any[] | null>(null);
   const [canApprove, setCanApprove] = useState(false);
+  const [approver, setApprover] = useState('');
+  const [problem, setProblem] = useState('');
+  const [view, setView] = useState('open');
+  const [step, setStep] = useState<StepKey | ''>('');
+  const [openId, setOpenId] = useState('');
+  const [preview, setPreview] = useState<{ name: string; url: string; title: string } | null>(null);
+  const [sending, setSending] = useState<any[] | null>(null);
+  const [ending, setEnding] = useState<any>(null);
+  const [rejecting, setRejecting] = useState<any>(null);
+  const [startingJob, setStartingJob] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [section, setSection] = useState<'projects' | 'works'>('projects');
   const perms = usePagePerms();
   const projectNo = useProjectNo();
 
@@ -52,9 +68,9 @@ export default function CuttingWorkPage() {
       setJobs(d?.items || []);
       // nesting store lots, then store items whose Location is the Nesting store (id "item:<code>")
       setSheets([...(s?.items || []), ...(s?.store_items || s?.storeItems || [])]);
-      // works made with "Create new cutting" (not one uploaded part): managed in the Cutting works tab
-      setWorks((w?.items || []).filter((x: any) => !f(x, 'design_part_id')));
+      setWorks(w?.items || []);
       setCanApprove(!!f(w, 'can_approve'));
+      setApprover(f(w, 'my_approver') || '');
       setProblem('');
     } catch (e: any) {
       setParts([]);
@@ -69,30 +85,32 @@ export default function CuttingWorkPage() {
     if (q.get('new') === '1') setCreating(true);
     if (q.get('tab') === 'works') setSection('works');
   }, []);
-  usePoll(load, 30000); // new designs and approvals keep coming (not while the tab is hidden)
+  usePoll(load, 30000); // new designs, approvals and the other machine's work keep coming (not while the tab is hidden)
 
   // projects: the ones with part drawings, plus older jobs whose drawing was uploaded on the whole job
   const projects = useMemo(() => {
     const groups = groupByProject(parts || []);
     const known = new Set(groups.map((g) => g.id));
     const whole = jobs.filter((j) => !known.has(String(j.id)) && j.files?.length).map((j) => {
-      const works: any[] = j.works || [];
-      const done = works.length > 0 && works.every((w) => ['done', 'rejected'].includes(w.status)) && works.some((w) => w.status === 'done');
+      const jw: any[] = j.works || [];
+      const done = jw.length > 0 && jw.every((w) => ['done', 'rejected'].includes(w.status)) && jw.some((w) => w.status === 'done');
       return {
         id: String(j.id), project: f(j, 'project_number') || f(j, 'job_number') || f(j, 'design_job_number'), projectId: f(j, 'project_id') || '',
         designJobNumber: f(j, 'design_job_number'), product: f(j, 'product_name'), customer: f(j, 'customer_name'), parts: [],
-        total: 1, done: done ? 1 : 0, waiting: 0, cutting: works.length && !done ? 1 : 0, rejected: 0, notStarted: works.length ? 0 : 1,
-        percent: done ? 100 : 0, lastUpload: '', wholeJob: j,
+        total: 1, done: done ? 1 : 0, waiting: 0, approved: 0, cuttingNow: 0, cutting: jw.length && !done ? 1 : 0, rejected: 0,
+        toCut: jw.length ? 0 : 1, notStarted: jw.length ? 0 : 1, newParts: 0, percent: done ? 100 : 0, lastUpload: '', wholeJob: j,
       };
     });
     return [...groups, ...whole];
   }, [parts, jobs]);
 
+  const approverName = approver || 'Admin';
+  const counts = useMemo(() => stepCounts(parts || []), [parts]);
   const utfOf = (g: any) => projectNo(g.projectId, g.project) || g.project;
-  const openWorks = (works || []).filter((w) => !['done', 'cancelled'].includes(w.status)).length;
+  const openWorks = (works || []).filter((w) => OPEN_WORK.includes(w.status)).length;
   const sectionTabs = (
     <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold">
-      {([['projects', `Projects (${projects.length})`], ['works', `Cutting works (${openWorks})`]] as const).map(([key, label]) => (
+      {([['projects', `Projects (${projects.length})`], ['works', `Plate works (${openWorks})`]] as const).map(([key, label]) => (
         <button key={key} type="button" onClick={() => setSection(key)}
           className={`h-8 px-3 rounded-lg cursor-pointer whitespace-nowrap ${section === key ? 'bg-crm-brand-700 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{label}</button>
       ))}
@@ -100,41 +118,52 @@ export default function CuttingWorkPage() {
   );
 
   const inView = (g: any, v: string) => (v === 'all' ? true : v === 'done' ? g.done === g.total : g.done < g.total);
-  const shown = projects.filter((g) => inView(g, view));
+  const atStep = (g: any) => !step || g.parts.some((p: any) => stepOf(p.status) === step);
+  const shown = projects.filter((g) => inView(g, step ? 'all' : view) && atStep(g));
   const current = projects.find((g) => g.id === openId);
 
+  const num = (n: number, cls: string) => (n ? <b className={cls}>{n}</b> : <span className="text-slate-300">0</span>);
   const columns: ListColumn<any>[] = [
     { key: 'project', header: 'UTF no.', exportValue: (g) => utfOf(g), render: (g) => <button className="hover:underline cursor-pointer" onClick={() => setOpenId(g.id)}><UtfNo value={utfOf(g)} /></button> },
-    { key: 'product', header: 'Product', render: (g) => g.product },
+    { key: 'product', header: 'Product', render: (g) => (
+      <div className="min-w-0">
+        <div className="truncate max-w-[260px]" title={g.product}>{g.product}</div>
+        {g.newParts > 0 && <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 text-[10px] font-bold"><Sparkles className="w-3 h-3" /> {g.newParts} new part(s)</span>}
+      </div>) },
     { key: 'customer', header: 'Customer', render: (g) => g.customer },
-    { key: 'total', header: 'Designs', render: (g) => g.total },
-    { key: 'done', header: 'Done', render: (g) => <b className="text-emerald-700">{g.done}</b> },
-    { key: 'waiting', header: 'Waiting approval', render: (g) => (g.waiting ? <b className="text-amber-700">{g.waiting}</b> : 0) },
-    { key: 'cutting', header: 'Cutting', render: (g) => g.cutting },
-    { key: 'notStarted', header: 'Not started', render: (g) => g.notStarted },
+    { key: 'total', header: 'Parts', render: (g) => g.total },
+    { key: 'toCut', header: '1 · To cut', exportValue: (g) => g.toCut, render: (g) => num(g.toCut, 'text-slate-800') },
+    { key: 'waiting', header: '2 · Approval', exportValue: (g) => g.waiting, render: (g) => num(g.waiting, 'text-amber-700') },
+    { key: 'approved', header: '3 · Approved', exportValue: (g) => g.approved, render: (g) => num(g.approved, 'text-sky-700') },
+    { key: 'cuttingNow', header: '4 · Cutting now', exportValue: (g) => g.cuttingNow, render: (g) => num(g.cuttingNow, 'text-indigo-700') },
+    { key: 'done', header: '5 · Done', exportValue: (g) => g.done, render: (g) => num(g.done, 'text-emerald-700') },
     { key: 'percent', header: 'Complete', exportValue: (g) => `${g.percent}%`, render: (g) => (
-      <div className="min-w-[120px]"><b>{g.percent}%</b><ProgressBar value={g.percent} tone={g.percent === 100 ? 'green' : 'brand'} /></div>) },
-    { key: 'actions', header: 'Actions', isActions: true, render: (g) => <button className={btnGhost} onClick={() => setOpenId(g.id)}><Eye className="w-3.5 h-3.5" /> Open</button> },
+      <div className="min-w-[110px]"><b>{g.percent}%</b><ProgressBar value={g.percent} tone={g.percent === 100 ? 'green' : 'brand'} /></div>) },
+    { key: 'actions', header: 'Actions', isActions: true, render: (g) => <button className={btnPrimary} onClick={() => setOpenId(g.id)}><Eye className="w-3.5 h-3.5" /> Open</button> },
   ];
 
   return (
     <>
       <Problem text={problem} />
+      <FlowGuide counts={counts} approver={approverName} active={step}
+        onPick={(k) => { setStep(k); setSection('projects'); }} />
       {section === 'works' ? (
         <CuttingWorks works={works} sheets={sheets} canApprove={canApprove} perms={perms} reload={load} header={sectionTabs}
-          onCreate={() => setCreating(true)} />
+          onCreate={() => setCreating(true)} onEnd={setEnding} onReject={setRejecting} />
       ) : (
         <ListFrame key="projects" title="Cutting Work" columns={columns} data={shown} getKey={(g) => g.id} onRowClick={(g) => setOpenId(g.id)}
           searchPlaceholder="Search project, product, customer…" isLoading={parts === null}
-          addLabel="Create new cutting" onAdd={() => setCreating(true)}
-          extra={<>{sectionTabs}<ListTools value={view} onChange={setView} onRefresh={load}
-            options={VIEWS.map(([key, label]) => [key, `${label} (${projects.filter((g) => inView(g, key)).length})`])} /></>} />
+          addLabel={perms.create === false ? undefined : 'Create new cutting'} onAdd={perms.create === false ? undefined : () => setCreating(true)}
+          extra={<>{sectionTabs}{step
+            ? <button className={btnGhost} onClick={() => setStep('')}><X className="w-3.5 h-3.5" /> Clear step filter</button>
+            : <ListTools value={view} onChange={setView} onRefresh={load}
+              options={VIEWS.map(([key, label]) => [key, `${label} (${projects.filter((g) => inView(g, key)).length})`])} />}</>} />
       )}
 
       {current && (
-        <ProjectDesigns group={current} perms={perms} onClose={() => setOpenId('')} reload={load}
-          onView={(name, url, title) => setPreview({ name, url, title })}
-          onStart={(part) => setStarting(part)} onStartWhole={() => setStartingJob(current.id)} onReject={setRejecting} onDone={setFinishing} />
+        <ProjectPage group={current} works={works || []} perms={perms} canApprove={canApprove} approver={approverName} startStep={step}
+          onClose={() => setOpenId('')} reload={load} onView={(name, url, title) => setPreview({ name, url, title })}
+          onSend={setSending} onEnd={setEnding} onReject={setRejecting} onStartWhole={() => setStartingJob(current.id)} />
       )}
 
       {preview && (
@@ -145,88 +174,81 @@ export default function CuttingWorkPage() {
         </ERPModal>
       )}
 
-      {starting && <StartCutting part={starting} sheets={sheets} customer={current?.customer || f(starting, 'customer_name') || ''} onClose={() => { setStarting(null); load(); }} />}
+      {sending && current && <SendForApproval group={current} parts={sending} sheets={sheets} approver={approverName}
+        onClose={(sent) => { setSending(null); if (sent) load(); }} />}
+      {ending && <EndCutting work={ending} onClose={() => { setEnding(null); load(); }} />}
+      {rejecting && <RejectWork work={rejecting} onClose={() => { setRejecting(null); load(); }} />}
       {startingJob && <NewCuttingWork designId={startingJob} onClose={() => { setStartingJob(''); setOpenId(''); setSection('works'); load(); }} />}
       {creating && <NewCuttingWork onClose={() => { setCreating(false); setSection('works'); load(); }} />}
-      {rejecting && <RejectWork work={rejecting} onClose={() => { setRejecting(null); load(); }} />}
-      {finishing && <DoneCutting part={finishing} onClose={() => { setFinishing(null); load(); }} />}
     </>
   );
 }
 
-/** One project: all its designs (parts) with what to do next on each. */
-function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStartWhole, onReject, onDone }: {
-  group: any; perms: any; onClose: () => void; reload: () => void;
-  onView: (name: string, url: string, title: string) => void; onStart: (part: any) => void; onStartWhole: () => void; onReject: (work: any) => void;
-  onDone: (part: any) => void;
+/** One project: its plate works on top (approve / start / end), then its parts: tick the ones to cut and send them. */
+function ProjectPage({ group, works, perms, canApprove, approver, startStep, onClose, reload, onView, onSend, onEnd, onReject, onStartWhole }: {
+  group: any; works: any[]; perms: any; canApprove: boolean; approver: string; startStep: StepKey | '';
+  onClose: () => void; reload: () => void; onView: (name: string, url: string, title: string) => void;
+  onSend: (parts: any[]) => void; onEnd: (w: any) => void; onReject: (w: any) => void; onStartWhole: () => void;
 }) {
-  const [busy, setBusy] = useState('');
-  const act = async (key: string, path: string, body: any, done: string) => {
-    setBusy(key);
-    if (await nestPost(path, body, done)) reload();
-    setBusy('');
-  };
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [step, setStep] = useState<StepKey | ''>(startStep);
+  const parts: any[] = group.parts || [];
+  const counts = stepCounts(parts);
+  const mine = works.filter((w) => String(f(w, 'design_job_id')) === String(group.id) && OPEN_WORK.includes(w.status));
+  const shownParts = parts.filter((p) => !step || stepOf(p.status) === step);
+  const selectable = (p: any) => SELECTABLE.includes(p.status) && perms.create !== false;
+  const chosen = parts.filter((p) => picked.has(p.id) && selectable(p));
+  const pieces = chosen.reduce((t, p) => t + Number(f(p, 'left_qty') ?? p.quantity), 0);
+  const toggle = (id: number) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const free = shownParts.filter(selectable);
+  const allPicked = free.length > 0 && free.every((p) => picked.has(p.id));
+
+  useEffect(() => { setPicked((s) => new Set(Array.from(s).filter((id) => parts.some((p) => p.id === id && selectable(p))))); },
+    // keep only parts that can still be chosen after a reload
+    [parts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const columns: ListColumn<any>[] = [
+    { key: 'pick', header: '', render: (p) => (selectable(p)
+      ? <input type="checkbox" className="w-4 h-4 accent-crm-brand-700 cursor-pointer" checked={picked.has(p.id)} onChange={() => toggle(p.id)}
+        onClick={(e) => e.stopPropagation()} aria-label={`Select ${f(p, 'part_no')}`} />
+      : <span className="block w-4" />) },
     { key: 'partNo', header: 'Part no.', exportValue: (p) => f(p, 'part_no'), render: (p) => <b>{f(p, 'part_no')}</b> },
-    { key: 'partName', header: 'Design / part', exportValue: (p) => f(p, 'part_name'), render: (p) => f(p, 'part_name') },
+    { key: 'partName', header: 'Design / part', exportValue: (p) => f(p, 'part_name'), render: (p) => (
+      <div className="min-w-0">
+        <span>{f(p, 'part_name')}</span>
+        {isNewPart(p) && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 text-[10px] font-bold">NEW</span>}
+        {p.revision > 0 && <span className="ml-1 text-[10px] font-bold text-amber-700">R{p.revision}</span>}
+      </div>) },
     { key: 'material', header: 'Material', render: (p) => [p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ') || '—' },
-    { key: 'quantity', header: 'Qty', render: (p) => p.quantity },
+    { key: 'quantity', header: 'Cut / qty', exportValue: (p) => `${f(p, 'cut_qty') || 0} / ${p.quantity}`, render: (p) => <span className="tabular-nums">{f(p, 'cut_qty') || 0} / {p.quantity}</span> },
     { key: 'drawing', header: 'Drawing', exportValue: (p) => f(p, 'file_name'), render: (p) => (
       <div className="flex items-center gap-1.5">
         {viewable(f(p, 'file_name') || '', f(p, 'file_url') || '') && (
           <button className={btnGhost} title="See design" aria-label="See design"
-            onClick={() => onView(f(p, 'file_name'), f(p, 'file_url'), `${group.project} · ${f(p, 'part_no')} ${f(p, 'part_name')}`)}>
+            onClick={(e) => { e.stopPropagation(); onView(f(p, 'file_name'), f(p, 'file_url'), `${group.project} · ${f(p, 'part_no')} ${f(p, 'part_name')}`); }}>
             <Eye className="w-3.5 h-3.5" />
           </button>
         )}
-        <a className={btnGhost} href={f(p, 'file_url')} download={f(p, 'file_name')} title="Download" aria-label="Download"><Download className="w-3.5 h-3.5" /></a>
-        <span className="truncate max-w-[160px] text-[11px] text-slate-500" title={f(p, 'file_name')}>{f(p, 'file_name')}</span>
-        {p.revision > 0 && <span className="text-[10px] font-bold text-amber-700">R{p.revision}</span>}
+        <a className={btnGhost} href={f(p, 'file_url')} download={f(p, 'file_name')} title="Download" aria-label="Download" onClick={(e) => e.stopPropagation()}><Download className="w-3.5 h-3.5" /></a>
       </div>) },
-    { key: 'status', header: 'Status', exportValue: (p) => partStatus(p.status).label, render: (p) => {
+    { key: 'status', header: 'Step', exportValue: (p) => partStatus(p.status).label, render: (p) => {
       const w = f(p, 'open_work');
       return (
         <div>
-          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${partStatus(p.status).cls}`}>{partStatus(p.status).label}</span>
-          {w?.sheets?.length > 0 && <div className="text-[10px] text-slate-500 mt-0.5">Sheet {w.sheets.join(', ')}</div>}
-          {p.status === 'waiting' && <div className="text-[10px] text-amber-700 mt-0.5">With {f(w, 'approver_name') || 'senior / admin'}</div>}
-          {p.status === 'rejected' && f(w, 'reject_reason') && <div className="text-[10px] text-rose-700 mt-0.5">{f(w, 'reject_reason')}</div>}
+          <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap ${partStatus(p.status).cls}`}>{partStatus(p.status).label}</span>
+          {w && <div className="text-[10px] text-slate-500 mt-0.5">{w.number}{w.sheets?.length ? ` · ${w.sheets.join(', ')}` : ''}</div>}
+          {p.status === 'waiting' && <div className="text-[10px] text-amber-700 mt-0.5">With {f(w, 'approver_name') || approver}</div>}
+          {p.status === 'cutting' && f(w, 'running_since') && <div className="mt-0.5"><RunTimer since={f(w, 'running_since')} /></div>}
+          {p.status === 'rejected' && <div className="text-[10px] text-rose-700 mt-0.5">{f(p, 'rejected_by')}: {f(p, 'reject_reason')}</div>}
           {p.status === 'cut' && f(p, 'cut_at') && <div className="text-[10px] text-slate-500 mt-0.5">{new Date(f(p, 'cut_at')).toLocaleString('en-IN')}</div>}
-        </div>);
-    } },
-    { key: 'actions', header: 'Actions', isActions: true, render: (p) => {
-      const w = f(p, 'open_work');
-      const left = w ? w.quantity - Number(f(w, 'done_qty') || 0) : 0;
-      return (
-        <div className="flex items-center justify-end gap-1.5">
-          {perms.create && ['ready', 'partly_cut', 'nesting', 'rejected'].includes(p.status) && (
-            <button className={btnPrimary} onClick={() => onStart(p)}>
-              {p.status === 'rejected' ? <><RotateCcw className="w-3.5 h-3.5" /> Start again</> : <><Play className="w-3.5 h-3.5" /> Start</>}
-            </button>
-          )}
-          {p.status === 'waiting' && f(w, 'can_decide') && (
-            <>
-              <button className={btnPrimary} disabled={!!busy} onClick={() => act(`a${p.id}`, `works/${w.id}/accept/`, {}, `${f(p, 'part_no')} approved`)}><Check className="w-3.5 h-3.5" /> Approve</button>
-              <button className={btnGhost} disabled={!!busy} onClick={() => onReject(w)}><X className="w-3.5 h-3.5" /> Reject</button>
-            </>
-          )}
-          {p.status === 'cutting' && perms.edit !== false && (
-            <button className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              disabled={!!busy} title={`Mark ${left} piece(s) cut and put the left-over back in the store`}
-              onClick={() => onDone(p)}>
-              <CheckCircle2 className="w-4 h-4" /> Done
-            </button>
-          )}
-          {p.status === 'cut' && <CheckCircle2 className="w-5 h-5 text-emerald-600" aria-label="Done" />}
         </div>);
     } },
   ];
 
   return (
     <ERPModal isOpen onClose={onClose} size="5xl" title={`${group.project} — ${group.product}`}
-      subtitle={`${group.customer} · ${group.done} of ${group.total} design(s) done (${group.percent}%)`}>
-      <div className="space-y-3">
+      subtitle={`${group.customer} · ${group.done} of ${group.total} part(s) cut (${group.percent}%)`}>
+      <div className="space-y-3 pb-16">
         <ProgressBar value={group.percent} tone={group.percent === 100 ? 'green' : 'brand'} />
         {group.wholeJob ? (
           <div className="space-y-2 text-xs">
@@ -238,48 +260,127 @@ function ProjectDesigns({ group, perms, onClose, reload, onView, onStart, onStar
                 <a className={btnGhost} href={file.url} download={file.name}><Download className="w-3.5 h-3.5" /></a>
               </div>
             ))}
-            {perms.create && <button className={btnPrimary} onClick={onStartWhole}><Play className="w-3.5 h-3.5" /> Start nesting</button>}
+            {perms.create !== false && <button className={btnPrimary} onClick={onStartWhole}><Play className="w-3.5 h-3.5" /> Start nesting</button>}
           </div>
         ) : (
-          <ListFrame title={`${group.project} designs`} columns={columns} data={group.parts} getKey={(p) => p.id}
-            searchPlaceholder="Search part, material, file…" defaultPageSize={100} pageSizeOptions={[50, 100, 300, 500]} />
+          <>
+            <FlowGuide counts={counts} approver={approver} active={step} onPick={setStep} />
+
+            {mine.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white">
+                <div className="px-3 py-2 border-b border-slate-100 text-xs font-bold text-slate-700">Plates of this project ({mine.length})</div>
+                <div className="divide-y divide-slate-100">
+                  {mine.map((w) => {
+                    const st = workStatus(w);
+                    const lines: any[] = w.lines || [];
+                    return (
+                      <div key={w.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-xs">
+                        <div className="min-w-[110px]"><b className="text-crm-brand-700">{w.number}</b>
+                          <div><span className={`inline-block mt-0.5 px-2 py-0.5 rounded-lg border text-[10px] font-bold ${st.cls}`}>{st.label}</span></div></div>
+                        <div className="flex-1 min-w-[220px]">
+                          <div className="font-semibold">{lines.length ? lines.map((l) => `${f(l, 'part_no')} × ${l.quantity}`).join(', ') : f(w, 'task_name')}</div>
+                          <div className="text-[11px] text-slate-500">
+                            Plate {(w.uses || []).filter((u: any) => u.quantity > Number(f(u, 'returned_qty') || 0)).map((u: any) => f(u, 'sheet_no')).join(', ') || '—'}
+                            {' · '}cut {Number(f(w, 'done_qty') || 0)} of {w.quantity}
+                            {w.status === 'requested' && ` · with ${f(w, 'approver_name') || approver}`}
+                          </div>
+                        </div>
+                        <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {free.length > 0 && (
+                <button className={btnGhost} onClick={() => setPicked((s) => {
+                  const n = new Set(s);
+                  free.forEach((p) => (allPicked ? n.delete(p.id) : n.add(p.id)));
+                  return n;
+                })}>{allPicked ? 'Unselect all' : `Select all to cut (${free.length})`}</button>
+              )}
+              <span className="text-slate-500">Tick the parts that go on one plate, then press “Send for approval”.</span>
+            </div>
+            <ListFrame title={`${group.project} parts`} columns={columns} data={shownParts} getKey={(p) => p.id}
+              onRowClick={(p) => selectable(p) && toggle(p.id)}
+              searchPlaceholder="Search part, material, file…" defaultPageSize={100} pageSizeOptions={[50, 100, 300, 500]} />
+          </>
         )}
       </div>
+
+      {chosen.length > 0 && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] w-[min(760px,calc(100vw-2rem))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-crm-brand-300 bg-white px-4 py-3 shadow-2xl">
+          <span className="text-sm font-bold text-crm-brand-800">
+            <CheckCircle2 className="inline w-4 h-4 mr-1" />{chosen.length} part(s) selected · {pieces} piece(s)
+          </span>
+          <div className="flex gap-2">
+            <button className={btnGhost} onClick={() => setPicked(new Set())}>Clear</button>
+            <button className={btnPrimary} onClick={() => onSend(chosen)}><Send className="w-3.5 h-3.5" /> Send for approval to {approver}</button>
+          </div>
+        </div>
+      )}
     </ERPModal>
   );
 }
 
-/** Start = pick the sheet from the Nesting Sheet Store; it goes to the senior / admin for approval. */
-function StartCutting({ part, sheets, customer, onClose }: { part: any; sheets: any[]; customer: string; onClose: () => void }) {
+/** The parts chosen for one plate: pieces of each, the plate from the store → one request to the approver. */
+function SendForApproval({ group, parts, sheets, approver, onClose }: {
+  group: any; parts: any[]; sheets: any[]; approver: string; onClose: (sent: boolean) => void;
+}) {
   const kindOf = (m?: string) => (/^\s*SS/i.test(m || '') ? 'SS' : /^\s*M\.?S/i.test(m || '') ? 'MS' : '');
-  const [kind, setKind] = useState(kindOf(part.material));
-  const [thk, setThk] = useState(f(part, 'thickness_mm') != null ? String(f(part, 'thickness_mm')) : '');
+  const thks = Array.from(new Set(parts.map((p) => f(p, 'thickness_mm')).filter((t) => t != null).map(String)));
+  const [kind, setKind] = useState(kindOf(parts[0]?.material));
+  const [thk, setThk] = useState(thks.length === 1 ? thks[0] : '');
+  const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(parts.map((p) => [p.id, String(f(p, 'left_qty') ?? p.quantity)])));
   const [sheetId, setSheetId] = useState('');
   const [count, setCount] = useState('1');
-  const left = Math.max(1, part.quantity - Number(f(part, 'cut_qty') || 0));
-  const [quantity, setQuantity] = useState(String(left));
+  const [requiredDate, setRequiredDate] = useState('');
   const [remarks, setRemarks] = useState('');
 
-  const choice = sheetChoices(sheets, customer);     // the customer's own material first, never another customer's
+  const choice = sheetChoices(sheets, group.customer || '');
   const inStore = choice.usable;
-  const note = sheetRuleNote(customer, choice.own, choice.held);
+  const note = sheetRuleNote(group.customer || '', choice.own, choice.held);
   const thicknesses = Array.from(new Set(inStore.filter((s) => !kind || kindOf(s.material) === kind).map((s) => String(f(s, 'thickness_mm'))))).sort((a, b) => Number(a) - Number(b));
-  // reusable left-over pieces are listed first, so they are used up before a new full sheet is cut
   const options = inStore
     .filter((s) => (!kind || kindOf(s.material) === kind) && (!thk || String(f(s, 'thickness_mm')) === thk))
-    .map((s) => ({ value: String(s.id), label: sheetLabel(s), reusable: !!f(s, 'is_offcut') }));
-  const reusable = options.filter((o) => o.reusable).length;
+    .map((s) => ({ value: String(s.id), label: sheetLabel(s) }));
   const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${on ? 'bg-crm-brand-700 text-white border-transparent' : 'bg-white border-slate-200'}`;
 
+  const save = async () => {
+    if (!sheetId) throw { data: { error: 'Select the plate from the Sheet Store.' } };
+    await api.post(`${NEST}/works/`, {
+      designJobId: group.id, sheetId, sheets: count, requiredDate, remarks,
+      parts: parts.map((p) => ({ partId: p.id, quantity: Number(qty[p.id]) || 0 })),
+    });
+  };
+
   return (
-    <FormModal title={`Start cutting — ${f(part, 'part_no')} ${f(part, 'part_name')}`} onClose={onClose}
-      onSave={() => api.post(`${NEST}/parts/${part.id}/start/`, { sheetId, sheets: count, quantity, remarks })}>
+    <FormModal title={`Send for approval — ${parts.length} part(s) on one plate`} onClose={() => onClose(true)} onSave={save}>
       <div className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-amber-50 border border-amber-200">
-        After saving, this goes to the senior / admin for approval. Cutting can be marked done only after it is approved.
-        The sheet is taken out of the store now (it is put back if you change it).
+        This goes to <b>{approver}</b> for approval. The plate is kept aside from the store now (it goes back if the request is rejected).
+        After approval put the plate on the machine and press <b>▶ Start cutting</b>.
       </div>
+
+      <div className="sm:col-span-2 lg:col-span-3 border border-slate-200 rounded-xl divide-y divide-slate-100">
+        {parts.map((p) => {
+          const left = Number(f(p, 'left_qty') ?? p.quantity);
+          return (
+            <div key={p.id} className="grid grid-cols-[1fr_auto_110px] items-center gap-3 px-3 py-2 text-xs">
+              <div className="min-w-0"><b>{f(p, 'part_no')}</b> {f(p, 'part_name')}
+                <div className="text-[11px] text-slate-500">{[p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ')}</div></div>
+              <span className="text-[11px] text-slate-500">{left} to cut</span>
+              <NumInput className={inputCls} type="number" min={1} max={left} value={qty[p.id] ?? ''} aria-label={`Pieces of ${f(p, 'part_no')}`}
+                onChange={(e) => setQty((q) => ({ ...q, [p.id]: e.target.value }))} />
+            </div>
+          );
+        })}
+      </div>
+      {thks.length > 1 && <p className="sm:col-span-2 lg:col-span-3 text-[11px] font-semibold text-rose-700">The selected parts are of different thicknesses ({thks.join(', ')} mm). Parts on one plate should be of the same thickness.</p>}
+
       <div>
-        <span className={labelCls}>Sheet type</span>
+        <span className={labelCls}>Plate type</span>
         <div className="flex gap-1.5">
           {[['', 'All'], ['MS', 'MS'], ['SS', 'SS']].map(([k, l]) => (
             <button key={k} type="button" className={chip(kind === k)} onClick={() => { setKind(k); setThk(''); setSheetId(''); }}>{l}</button>
@@ -289,77 +390,23 @@ function StartCutting({ part, sheets, customer, onClose }: { part: any; sheets: 
       <Field label="Thickness">
         <select className={inputCls} value={thk} onChange={(e) => { setThk(e.target.value); setSheetId(''); }}>
           <option value="">All thicknesses</option>
-          {/* the part's own thickness stays shown even when no such sheet is in the store (it was hidden behind "All") */}
           {thk && !thicknesses.includes(thk) && <option value={thk}>{thk} mm — none in store</option>}
           {thicknesses.map((t) => <option key={t} value={t}>{t} mm</option>)}
         </select>
         {thk && !thicknesses.includes(thk) && (
-          <p className="text-[11px] text-amber-700 mt-1">
-            No {thk} mm sheet in the store.{' '}
-            <button type="button" className="underline font-semibold cursor-pointer" onClick={() => { setThk(''); setSheetId(''); }}>Show all thicknesses</button>
-          </p>
+          <p className="text-[11px] text-amber-700 mt-1">No {thk} mm plate in the store.{' '}
+            <button type="button" className="underline font-semibold cursor-pointer" onClick={() => { setThk(''); setSheetId(''); }}>Show all thicknesses</button></p>
         )}
       </Field>
       <div>
-        <span className={labelCls}>Sheet from store *</span>
+        <span className={labelCls}>Plate from store *</span>
         <SearchableSelect placeholder="Type sheet no., size…" value={sheetId} onChange={setSheetId} options={options} />
         {note && <p className="text-[11px] text-violet-700 mt-1">{note}</p>}
-        {reusable > 0 && <p className="text-[11px] text-emerald-700 mt-1">{reusable} reusable left-over piece(s) fit: use them first if the part fits.</p>}
-        {!options.length && <p className="text-[11px] text-amber-700 mt-1">No such sheet in the store. Change the type / thickness, or add sheets in the Sheet Store.</p>}
+        {!options.length && <p className="text-[11px] text-amber-700 mt-1">No such plate in the store. Change the type / thickness, or add sheets in the Sheet Store.</p>}
       </div>
-      <Field label="Number of sheets *"><NumInput className={inputCls} type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
-      <Field label={`Pieces to cut (${left} left) *`}><NumInput className={inputCls} type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
+      <Field label="Number of plates *"><NumInput className={inputCls} type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} /></Field>
+      <Field label="Needed by"><DateInput className={inputCls} value={requiredDate} onChange={(e) => setRequiredDate(e.target.value)} /></Field>
       <Field label="Remarks"><input className={inputCls} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
-    </FormModal>
-  );
-}
-
-function RejectWork({ work, onClose }: { work: any; onClose: () => void }) {
-  const [reason, setReason] = useState('');
-  return (
-    <FormModal title={`Reject — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/reject/`, { reason })}>
-      <Field label="Why is it rejected? *" wide><input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-    </FormModal>
-  );
-}
-
-
-/** Done ✓: how many pieces are cut, and what goes back into the store (unused sheets, reusable left-over pieces). */
-function DoneCutting({ part, onClose }: { part: any; onClose: () => void }) {
-  const w = f(part, 'open_work');
-  const left = w.quantity - Number(f(w, 'done_qty') || 0);
-  const [quantity, setQuantity] = useState(String(left));
-  const [returned, setReturned] = useState('');
-  const blank = { lengthMm: '', widthMm: '', quantity: '' };
-  const [pieces, setPieces] = useState([blank]);
-  const set = (i: number, k: keyof typeof blank, v: string) => setPieces((rows) => rows.map((r, n) => (n === i ? { ...r, [k]: v } : r)));
-
-  return (
-    <FormModal title={`Done — ${f(part, 'part_no')} ${f(part, 'part_name')}`} onClose={onClose}
-      onSave={() => api.post(`${NEST}/works/${w.id}/done/`, { quantity, returned, offcuts: pieces })}>
-      <Field label={`Pieces cut (${left} left) *`}><NumInput className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
-      <Field label="Unused full sheets to put back"><NumInput className={inputCls} type="number" min={0} value={returned} onChange={(e) => setReturned(e.target.value)} placeholder="0" /></Field>
-      <div className="text-[11px] text-slate-500 self-end">Sheet on the machine: {w.sheets?.join(', ') || '—'}</div>
-
-      <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-          <Recycle className="w-4 h-4" /> Reusable left-over pieces
-        </div>
-        <p className="text-[11px] text-slate-600">
-          Pieces left after cutting that can be used again. Each one goes into the Sheet Store as reusable stock
-          (same material and thickness) and can be picked for the next work. Leave it empty if nothing is left.
-        </p>
-        {pieces.map((r, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
-            <Field label="Length (mm)"><NumInput className={inputCls} type="number" min={0} step="any" value={r.lengthMm} onChange={(e) => set(i, 'lengthMm', e.target.value)} /></Field>
-            <Field label="Width (mm)"><NumInput className={inputCls} type="number" min={0} step="any" value={r.widthMm} onChange={(e) => set(i, 'widthMm', e.target.value)} /></Field>
-            <Field label="Pieces"><NumInput className={inputCls} type="number" min={0} value={r.quantity} onChange={(e) => set(i, 'quantity', e.target.value)} /></Field>
-            <button type="button" className={btnGhost} aria-label="Remove row" title="Remove row" disabled={pieces.length === 1}
-              onClick={() => setPieces((rows) => rows.filter((_, n) => n !== i))}><Trash2 className="w-3.5 h-3.5" /></button>
-          </div>
-        ))}
-        <button type="button" className={btnGhost} onClick={() => setPieces((rows) => [...rows, blank])}><Plus className="w-3.5 h-3.5" /> Another size</button>
-      </div>
     </FormModal>
   );
 }

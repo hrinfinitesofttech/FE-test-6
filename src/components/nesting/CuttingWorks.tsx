@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Check, Eye, Package, Pencil, Scissors, Send, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Eye, Package, Pencil, Send, Timer, Trash2, Undo2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import { toast } from '../../context/ToastContext';
 import { EditCuttingWork } from '../shared/NewCuttingWork';
@@ -12,26 +12,31 @@ import { ListFrame, type ListColumn } from '../list/ListFrame';
 import { ListTools } from '../shared/nestingList';
 import { ERPModal } from '../ui/ERPModal';
 import { btnGhost, btnPrimary, errText, inputCls, labelCls, ProgressBar } from '../shared/ui';
-import { f, NEST, nestPost, sheetChoices, sheetLabel, sheetRuleNote, sheetSize, WORK_STATUS, when } from '../shared/nesting';
+import { duration, durationWords, f, NEST, nestPost, sheetChoices, sheetLabel, sheetRuleNote, sheetSize, when, workStatus } from '../shared/nesting';
+import { RunTimer, WorkStepButtons } from './WorkSteps';
 import { NumInput } from '@/components/ui/NumInput';
 import { useProjectNo, UtfNo } from '../list/utfColumn';
 
 const OPEN = ['planning', 'rejected', 'requested', 'accepted', 'cutting'];
-const TABS: [string, string][] = [['open', 'Open'], ['planning', 'Nesting'], ['requested', 'Waiting approval'], ['cutting', 'Cutting'], ['done', 'Done'], ['all', 'All']];
+const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting approval'], ['approved', 'Approved — to start'], ['running', 'Cutting now'], ['planning', 'Plate being set'], ['done', 'Done'], ['all', 'All']];
 
 /**
- * Cutting works made with "Create new cutting" (Internal or External project): the plate, approval, cutting and
- * what goes back to the store. Works of single uploaded parts are handled on the project's designs instead.
+ * Every cutting work, one row per plate request: parts chosen in a project, or made with "Create new cutting"
+ * (Internal or External project). Approve / Reject, ▶ Start cutting (timer), ■ End cutting, and what goes back to the store.
  */
-export function CuttingWorks({ works, sheets, canApprove, perms, reload, header, onCreate }: {
+export function CuttingWorks({ works, sheets, canApprove, perms, reload, header, onCreate, onEnd, onReject }: {
   works: any[] | null; sheets: any[]; canApprove: boolean; perms: any; reload: () => void; header: React.ReactNode; onCreate: () => void;
+  onEnd: (w: any) => void; onReject: (w: any) => void;
 }) {
   const [tab, setTab] = useState('open');
-  const [dialog, setDialog] = useState<{ kind: 'take' | 'done' | 'return' | 'reject' | 'edit'; work?: any; use?: any } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: 'take' | 'return' | 'edit'; work?: any; use?: any } | null>(null);
   const [viewId, setViewId] = useState<any>(null);
   const projectNo = useProjectNo();
 
-  const inTab = (w: any, key: string) => (key === 'all' ? true : key === 'open' ? OPEN.includes(w.status) : w.status === key);
+  const inTab = (w: any, key: string) => (key === 'all' ? true : key === 'open' ? OPEN.includes(w.status)
+    : key === 'running' ? !!f(w, 'running_since')
+      : key === 'approved' ? ['accepted', 'cutting'].includes(w.status) && !f(w, 'running_since')
+        : key === 'planning' ? ['planning', 'rejected'].includes(w.status) : w.status === key);
   const shown = (works || []).filter((w) => inTab(w, tab));
   const act = async (path: string, done: string) => { if (await nestPost(path, {}, done)) reload(); };
   const close = () => { setDialog(null); reload(); };
@@ -48,7 +53,7 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
   };
 
   const facts = (w: any) => {
-    const status = WORK_STATUS[w.status] || { label: w.status, cls: '' };
+    const status = workStatus(w);
     const done = Number(f(w, 'done_qty') || 0);
     const external = f(w, 'project_type') === 'external';
     const uses: any[] = w.uses || [];
@@ -63,15 +68,13 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
 
   /** The one step a work is waiting for, shown in its row. */
   const nextStep = (w: any) => {
-    const { active, setting, decide, platesOut } = facts(w);
-    if (w.status === 'requested' && decide) return <button className={btnPrimary} onClick={() => act(`works/${w.id}/accept/`, 'Work approved')}><Check className="w-3.5 h-3.5" /> Approve</button>;
-    if (setting && perms.edit !== false) {
+    const { setting, platesOut } = facts(w);
+    if (setting && perms.edit !== false && !(w.status === 'rejected' && (w.lines || []).length)) {
       return platesOut
         ? <button className={btnPrimary} onClick={() => act(`works/${w.id}/submit/`, 'Sent for approval')}><Send className="w-3.5 h-3.5" /> Send for approval</button>
         : <button className={btnPrimary} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take plate</button>;
     }
-    if (active && platesOut) return <button className={btnPrimary} onClick={() => setDialog({ kind: 'done', work: w })}><Scissors className="w-3.5 h-3.5" /> Mark cutting done</button>;
-    return null;
+    return <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />;
   };
 
   const utf = (w: any) => projectNo(f(w, 'project_id'), f(w, 'project_name'));
@@ -85,13 +88,20 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
         <div className="font-semibold">{f(w, 'customer_name') || '—'}</div>
         {facts(w).external && f(w, 'project_name') && <div className="text-[11px] text-slate-500">{f(w, 'project_name')}</div>}
       </div>) },
-    { key: 'task', header: 'What to cut', exportValue: (w) => f(w, 'task_name'), render: (w) => f(w, 'task_name') },
+    { key: 'task', header: 'What to cut', exportValue: (w) => f(w, 'task_name'), render: (w) => (
+      <div className="max-w-[260px]">
+        <div className="truncate" title={f(w, 'task_name')}>{f(w, 'task_name')}</div>
+        {(w.lines || []).length > 1 && <div className="text-[10px] text-slate-500 truncate">{(w.lines || []).map((l: any) => `${f(l, 'part_no')}×${l.quantity}`).join(', ')}</div>}
+      </div>) },
     { key: 'cut', header: 'Cut / qty', exportValue: (w) => `${Number(f(w, 'done_qty') || 0)} / ${w.quantity}`, render: (w) => `${Number(f(w, 'done_qty') || 0)} / ${w.quantity}` },
     { key: 'sheet', header: 'Sheet', exportValue: (w) => (w.uses || []).map((u: any) => f(u, 'sheet_no')).join(', '), render: (w) => (
       <div className="text-[11px]">
         {(w.uses || []).length ? (w.uses || []).map((u: any) => f(u, 'sheet_no')).join(', ') : <span className="text-slate-400">Not taken</span>}
         {customerSheets(w) > 0 && <div className="font-semibold text-violet-700">Customer material</div>}
       </div>) },
+    { key: 'time', header: 'Cutting time', exportValue: (w) => durationWords(Number(f(w, 'cut_seconds') || 0)), render: (w) => (
+      f(w, 'running_since') ? <RunTimer since={f(w, 'running_since')} />
+        : Number(f(w, 'cut_seconds') || 0) ? <span className="text-[11px] font-semibold">{durationWords(Number(f(w, 'cut_seconds')))}</span> : <span className="text-slate-300">—</span>) },
     { key: 'requiredDate', header: 'Needed by', exportValue: (w) => f(w, 'required_date') || '', render: (w) => f(w, 'required_date') || '—' },
     { key: 'status', header: 'Status', exportValue: (w) => facts(w).status.label, render: (w) => <span className={`px-2.5 py-1 rounded-lg border text-xs font-bold whitespace-nowrap ${facts(w).status.cls}`}>{facts(w).status.label}</span> },
     { key: 'actions', header: 'Actions', isActions: true, render: (w) => (
@@ -139,6 +149,38 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
             </div>
           )}
 
+          {(w.lines || []).length > 0 && (
+            <div className="border border-slate-200 rounded-xl">
+              <div className="px-3 py-1.5 text-[11px] font-bold text-slate-600 border-b border-slate-100">Parts on this plate</div>
+              <div className="divide-y divide-slate-100">
+                {(w.lines || []).map((l: any) => (
+                  <div key={l.id} className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-1.5 text-xs">
+                    <span><b>{f(l, 'part_no')}</b> {f(l, 'part_name')}{l.material ? ` · ${l.material}` : ''}{f(l, 'thickness_mm') != null ? ` ${f(l, 'thickness_mm')} mm` : ''}</span>
+                    <span className={`tabular-nums font-semibold ${Number(f(l, 'done_qty')) >= l.quantity ? 'text-emerald-700' : ''}`}>{Number(f(l, 'done_qty') || 0)} / {l.quantity} cut</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(w.runs || []).length > 0 && (
+            <div className="border border-indigo-200 bg-indigo-50/40 rounded-xl">
+              <div className="px-3 py-1.5 text-[11px] font-bold text-indigo-800 border-b border-indigo-100 flex items-center gap-1.5">
+                <Timer className="w-3.5 h-3.5" /> Cutting time · total {durationWords(Number(f(w, 'cut_seconds') || 0))}
+              </div>
+              <div className="divide-y divide-indigo-100">
+                {(w.runs || []).map((r: any, i: number) => (
+                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                    <span><b>Plate {i + 1}</b> · {r.plate || '—'} · started {when(f(r, 'started_at'))} by {f(r, 'started_by')}</span>
+                    {f(r, 'ended_at')
+                      ? <span className="font-mono font-bold">{duration(r.seconds)} · {f(r, 'cut_qty')} pcs</span>
+                      : <RunTimer since={f(r, 'started_at')} />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {uses.length > 0 && (
             <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
               {uses.map((u) => {
@@ -161,24 +203,17 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
           )}
 
           <div className="flex flex-wrap gap-2">
-            {w.status === 'requested' && decide && (
-              <>
-                <button className={btnPrimary} onClick={() => act(`works/${w.id}/accept/`, 'Work approved')}><Check className="w-3.5 h-3.5" /> Approve</button>
-                <button className={btnGhost} onClick={() => setDialog({ kind: 'reject', work: w })}><X className="w-3.5 h-3.5" /> Reject</button>
-              </>
-            )}
-            {w.status === 'requested' && !decide && <span className="text-[11px] text-amber-700 font-semibold self-center">Waiting for {f(w, 'approver_name') || 'the senior / admin'} to approve. Cutting starts after that.</span>}
-            {setting && perms.edit !== false && (
+            <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />
+            {w.status === 'requested' && !decide && <span className="text-[11px] text-amber-700 font-semibold self-center">Waiting for {f(w, 'approver_name') || 'the admin'} to approve. Cutting starts after that.</span>}
+            {setting && perms.edit !== false && !(w.status === 'rejected' && (w.lines || []).length) && (
               <>
                 <button className={btnGhost} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take plate</button>
                 <button className={btnPrimary} disabled={!platesOut} title={platesOut ? '' : 'Take the plate first'} onClick={() => act(`works/${w.id}/submit/`, 'Sent for approval')}><Send className="w-3.5 h-3.5" /> Send for approval</button>
               </>
             )}
-            {active && (
-              <>
-                <button className={btnGhost} onClick={() => window.confirm('Changing the plate needs approval again. Continue?') && act(`works/${w.id}/change/`, 'Take the new plate and send for approval again')}><Package className="w-3.5 h-3.5" /> Change plate</button>
-                <button className={btnPrimary} disabled={!platesOut} title={platesOut ? '' : 'Use “Change plate” to take the plate first'} onClick={() => setDialog({ kind: 'done', work: w })}><Scissors className="w-3.5 h-3.5" /> Mark cutting done</button>
-              </>
+            {w.status === 'rejected' && (w.lines || []).length > 0 && <span className="text-[11px] text-rose-700 font-semibold self-center">Rejected: the plate is back in the store. Select the parts again in the project.</span>}
+            {active && !f(w, 'running_since') && (
+              <button className={btnGhost} onClick={() => window.confirm('Changing the plate needs approval again. Continue?') && act(`works/${w.id}/change/`, 'Take the new plate and send for approval again')}><Package className="w-3.5 h-3.5" /> Change plate</button>
             )}
             {editable && <button className={btnGhost} onClick={() => setDialog({ kind: 'edit', work: w })}><Pencil className="w-3.5 h-3.5" /> Edit</button>}
             {(setting || w.status === 'requested' || w.status === 'accepted') && !platesOut && (
@@ -203,9 +238,7 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
 
       {viewed && detail(viewed)}
       {dialog?.kind === 'take' && <TakeSheet work={dialog.work} sheets={sheets} onClose={close} />}
-      {dialog?.kind === 'done' && <MarkDone work={dialog.work} onClose={close} />}
       {dialog?.kind === 'return' && <PutBack use={dialog.use} onClose={close} />}
-      {dialog?.kind === 'reject' && <Reject work={dialog.work} onClose={close} />}
       {dialog?.kind === 'edit' && <EditCuttingWork work={dialog.work} onClose={close} />}
     </>
   );
@@ -231,26 +264,6 @@ function TakeSheet({ work, sheets, onClose }: { work: any; sheets: any[]; onClos
   );
 }
 
-function MarkDone({ work, onClose }: { work: any; onClose: () => void }) {
-  const left = work.quantity - Number(f(work, 'done_qty') || 0);
-  const [quantity, setQuantity] = useState(String(left));
-  const [returned, setReturned] = useState('');
-  const blank = { lengthMm: '', widthMm: '', quantity: '' };
-  const [piece, setPiece] = useState(blank);
-  const set = (k: keyof typeof blank, v: string) => setPiece((p) => ({ ...p, [k]: v }));
-  return (
-    <FormModal title={`Cutting done — ${work.number}`} onClose={onClose}
-      onSave={() => api.post(`${NEST}/works/${work.id}/done/`, { quantity, returned, offcuts: [piece] })}>
-      <Field label={`How many are cut now? (${left} remaining) *`}><NumInput className={inputCls} type="number" min={1} max={left} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
-      <Field label="Unused full sheets to put back"><NumInput className={inputCls} type="number" min={0} value={returned} onChange={(e) => setReturned(e.target.value)} placeholder="0" /></Field>
-      <p className="text-[11px] text-slate-500 self-end">Production is informed of the cut quantity.</p>
-      <Field label="Reusable left-over length (mm)"><NumInput className={inputCls} type="number" min={0} value={piece.lengthMm} onChange={(e) => set('lengthMm', e.target.value)} /></Field>
-      <Field label="Left-over width (mm)"><NumInput className={inputCls} type="number" min={0} value={piece.widthMm} onChange={(e) => set('widthMm', e.target.value)} /></Field>
-      <Field label="Left-over pieces"><NumInput className={inputCls} type="number" min={0} value={piece.quantity} onChange={(e) => set('quantity', e.target.value)} /></Field>
-    </FormModal>
-  );
-}
-
 function PutBack({ use, onClose }: { use: any; onClose: () => void }) {
   const out = use.quantity - Number(f(use, 'returned_qty') || 0);
   const [v, setV] = useState({ quantity: '', offcutLengthMm: '', offcutWidthMm: '', offcutQuantity: '' });
@@ -266,15 +279,6 @@ function PutBack({ use, onClose }: { use: any; onClose: () => void }) {
       {num('offcutLengthMm', 'Left-over length (mm)')}
       {num('offcutWidthMm', 'Left-over width (mm)')}
       {num('offcutQuantity', 'Number of left-over pieces')}
-    </FormModal>
-  );
-}
-
-function Reject({ work, onClose }: { work: any; onClose: () => void }) {
-  const [reason, setReason] = useState('');
-  return (
-    <FormModal title={`Reject — ${work.number}`} onClose={onClose} onSave={() => api.post(`${NEST}/works/${work.id}/reject/`, { reason })}>
-      <Field label="Why is it rejected? *" wide><input className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
     </FormModal>
   );
 }

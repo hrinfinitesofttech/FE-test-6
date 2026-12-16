@@ -35,7 +35,7 @@ export default function NestingDashboardPage() {
     const total = all.length;
     const done = by('cut');
     return {
-      total, done, waiting: by('waiting'), cutting: by('cutting', 'partly_cut'), notStarted: by('ready', 'nesting', 'rejected'),
+      total, done, waiting: by('waiting'), cutting: by('approved', 'cutting', 'partly_cut'), notStarted: by('ready', 'nesting', 'rejected'),
       percent: total ? Math.round((done / total) * 1000) / 10 : 0,
       projects: groupByProject(all),
       recent: all.filter((p) => p.status === 'cut' && f(p, 'cut_at'))
