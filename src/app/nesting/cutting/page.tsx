@@ -50,7 +50,8 @@ export default function CuttingWorkPage() {
       const [p, d, s, w]: any[] = await Promise.all([nestGet('parts/'), nestGet('designs/'), nestGet('sheets/'), nestGet('works/')]);
       setParts(p?.items || []);
       setJobs(d?.items || []);
-      setSheets(s?.items || []);
+      // nesting store lots, then store items whose Location is the Nesting store (id "item:<code>")
+      setSheets([...(s?.items || []), ...(s?.store_items || s?.storeItems || [])]);
       // works made with "Create new cutting" (not one uploaded part): managed in the Cutting works tab
       setWorks((w?.items || []).filter((x: any) => !f(x, 'design_part_id')));
       setCanApprove(!!f(w, 'can_approve'));

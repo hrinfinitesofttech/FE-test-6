@@ -58,8 +58,12 @@ export function sheetChoices(sheets: any[], customer: string) {
   return { usable, held, own: inStore.filter(mine).length };
 }
 
-export const sheetLabel = (s: any) =>
-  `${sheetCustomer(s) ? `Customer material (${sheetCustomer(s)}) · ` : ''}${f(s, 'is_offcut') ? '♻ Reusable · ' : ''}${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store`;
+/** A store item kept at the Nesting store (Location: Nesting), listed in the sheet pickers with the nesting lots. */
+export const isStoreItem = (s: any) => s?.source === 'store';
+
+export const sheetLabel = (s: any) => isStoreItem(s)
+  ? `🏬 Store · ${f(s, 'item_code')} · ${f(s, 'item_name')} · ${s.quantity} sheet(s) in store${Number(f(s, 'per_sheet')) !== 1 ? ` (${Number(f(s, 'stock')).toLocaleString('en-IN', { maximumFractionDigits: 3 })} ${s.uom})` : ''}`
+  : `${sheetCustomer(s) ? `Customer material (${sheetCustomer(s)}) · ` : ''}${f(s, 'is_offcut') ? '♻ Reusable · ' : ''}${f(s, 'sheet_no')} · ${sheetSize(s)} · ${s.quantity} in store`;
 
 /** A line under the sheet picker telling why some sheets are not listed. */
 export function sheetRuleNote(customer: string, own: number, held: number) {
