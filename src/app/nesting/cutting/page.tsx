@@ -20,6 +20,7 @@ import { EndCutting, FlowGuide, RejectWork, RunTimer, StepKey, WorkStepButtons }
 import { useProjectNo, UtfNo } from '../../../components/list/utfColumn';
 import { groupByProject, isNewPart, partStatus, SELECTABLE } from '../../../components/shared/partStatus';
 import { usePoll } from '../../../lib/usePoll';
+import { CheckDrawings, PartFiles, PartFilesCell } from '../../../components/nesting/PartFiles';
 
 const viewable = (name: string, url = '') => /\.(dxf|png|jpe?g|webp)$/i.test(name) || url.startsWith('data:image');
 const VIEWS: [string, string][] = [['open', 'Work to do'], ['done', 'Fully cut'], ['all', 'All projects']];
@@ -58,6 +59,9 @@ export default function CuttingWorkPage() {
   const [startingJob, setStartingJob] = useState('');
   const [creating, setCreating] = useState(false);
   const [section, setSection] = useState<'projects' | 'works'>('projects');
+  const [filesFor, setFilesFor] = useState<{ part: any; mode?: 'paste' } | null>(null);
+  const [checking, setChecking] = useState<any>(null);
+  const [checkId, setCheckId] = useState('');
   const perms = usePagePerms();
   const projectNo = useProjectNo();
 
@@ -84,7 +88,14 @@ export default function CuttingWorkPage() {
     if (design) setOpenId(design);
     if (q.get('new') === '1') setCreating(true);
     if (q.get('tab') === 'works') setSection('works');
+    if (q.get('check')) setCheckId(q.get('check') || '');   // from the approvals box: check the drawings, then approve
   }, []);
+  useEffect(() => {
+    if (!checkId || !works) return;
+    const w = works.find((x) => String(x.id) === checkId);
+    if (w && w.status === 'requested') setChecking(w);
+    setCheckId('');
+  }, [checkId, works]);
   usePoll(load, 30000); // new designs, approvals and the other machine's work keep coming (not while the tab is hidden)
 
   // projects: the ones with part drawings, plus older jobs whose drawing was uploaded on the whole job
@@ -149,7 +160,7 @@ export default function CuttingWorkPage() {
         onPick={(k) => { setStep(k); setSection('projects'); }} />
       {section === 'works' ? (
         <CuttingWorks works={works} sheets={sheets} canApprove={canApprove} perms={perms} reload={load} header={sectionTabs}
-          onCreate={() => setCreating(true)} onEnd={setEnding} onReject={setRejecting} />
+          onCreate={() => setCreating(true)} onEnd={setEnding} onReject={setRejecting} onCheck={setChecking} />
       ) : (
         <ListFrame key="projects" title="Cutting Work" columns={columns} data={shown} getKey={(g) => g.id} onRowClick={(g) => setOpenId(g.id)}
           searchPlaceholder="Search project, product, customer…" isLoading={parts === null}
@@ -163,7 +174,8 @@ export default function CuttingWorkPage() {
       {current && (
         <ProjectPage group={current} works={works || []} perms={perms} canApprove={canApprove} approver={approverName} startStep={step}
           onClose={() => setOpenId('')} reload={load} onView={(name, url, title) => setPreview({ name, url, title })}
-          onSend={setSending} onEnd={setEnding} onReject={setRejecting} onStartWhole={() => setStartingJob(current.id)} />
+          onSend={setSending} onEnd={setEnding} onReject={setRejecting} onStartWhole={() => setStartingJob(current.id)}
+          onFiles={(part, mode) => setFilesFor({ part, mode })} onCheck={setChecking} />
       )}
 
       {preview && (
@@ -173,6 +185,12 @@ export default function CuttingWorkPage() {
             : <img src={preview.url} alt={preview.name} className="max-w-full max-h-[70vh] mx-auto rounded" />}
         </ERPModal>
       )}
+
+      {filesFor && (
+        <PartFiles part={filesFor.part} mode={filesFor.mode} canAdd={perms.create !== false || perms.edit !== false}
+          title={current ? `${utfOf(current)} · ${current.product}` : ''} onClose={() => setFilesFor(null)} onChanged={load} />
+      )}
+      {checking && <CheckDrawings work={checking} onReject={setRejecting} onClose={(done) => { setChecking(null); if (done) load(); }} />}
 
       {sending && current && <SendForApproval group={current} parts={sending} sheets={sheets} approver={approverName}
         onClose={(sent) => { setSending(null); if (sent) load(); }} />}
@@ -185,10 +203,11 @@ export default function CuttingWorkPage() {
 }
 
 /** One project: its plate works on top (approve / start / end), then its parts: tick the ones to cut and send them. */
-function ProjectPage({ group, works, perms, canApprove, approver, startStep, onClose, reload, onView, onSend, onEnd, onReject, onStartWhole }: {
+function ProjectPage({ group, works, perms, canApprove, approver, startStep, onClose, reload, onView, onSend, onEnd, onReject, onStartWhole, onFiles, onCheck }: {
   group: any; works: any[]; perms: any; canApprove: boolean; approver: string; startStep: StepKey | '';
   onClose: () => void; reload: () => void; onView: (name: string, url: string, title: string) => void;
   onSend: (parts: any[]) => void; onEnd: (w: any) => void; onReject: (w: any) => void; onStartWhole: () => void;
+  onFiles: (part: any, mode?: 'paste') => void; onCheck: (w: any) => void;
 }) {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [step, setStep] = useState<StepKey | ''>(startStep);
@@ -221,16 +240,8 @@ function ProjectPage({ group, works, perms, canApprove, approver, startStep, onC
       </div>) },
     { key: 'material', header: 'Material', render: (p) => [p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ') || '—' },
     { key: 'quantity', header: 'Cut / qty', exportValue: (p) => `${f(p, 'cut_qty') || 0} / ${p.quantity}`, render: (p) => <span className="tabular-nums">{f(p, 'cut_qty') || 0} / {p.quantity}</span> },
-    { key: 'drawing', header: 'Drawing', exportValue: (p) => f(p, 'file_name'), render: (p) => (
-      <div className="flex items-center gap-1.5">
-        {viewable(f(p, 'file_name') || '', f(p, 'file_url') || '') && (
-          <button className={btnGhost} title="See design" aria-label="See design"
-            onClick={(e) => { e.stopPropagation(); onView(f(p, 'file_name'), f(p, 'file_url'), `${group.project} · ${f(p, 'part_no')} ${f(p, 'part_name')}`); }}>
-            <Eye className="w-3.5 h-3.5" />
-          </button>
-        )}
-        <a className={btnGhost} href={f(p, 'file_url')} download={f(p, 'file_name')} title="Download" aria-label="Download" onClick={(e) => e.stopPropagation()}><Download className="w-3.5 h-3.5" /></a>
-      </div>) },
+    { key: 'drawing', header: 'Drawing', exportValue: (p) => [f(p, 'file_name'), ...(p.images || []).map((i: any) => f(i, 'file_name'))].filter(Boolean).join(', '),
+      render: (p) => <PartFilesCell part={p} canAdd={perms.create !== false || perms.edit !== false} onOpen={onFiles} onChanged={reload} /> },
     { key: 'status', header: 'Step', exportValue: (p) => partStatus(p.status).label, render: (p) => {
       const w = f(p, 'open_work');
       return (
@@ -285,7 +296,7 @@ function ProjectPage({ group, works, perms, canApprove, approver, startStep, onC
                             {w.status === 'requested' && ` · with ${f(w, 'approver_name') || approver}`}
                           </div>
                         </div>
-                        <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />
+                        <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} onCheck={onCheck} />
                       </div>
                     );
                   })}
@@ -359,7 +370,7 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
   return (
     <FormModal title={`Send for approval — ${parts.length} part(s) on one plate`} onClose={() => onClose(true)} onSave={save}>
       <div className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-amber-50 border border-amber-200">
-        This goes to <b>{approver}</b> for approval. The plate is kept aside from the store now (it goes back if the request is rejected).
+        This goes to <b>{approver}</b> for approval: they check each part’s drawing and images first. The plate is kept aside from the store now (it goes back if the request is rejected).
         After approval put the plate on the machine and press <b>▶ Start cutting</b>.
       </div>
 
@@ -369,7 +380,10 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
           return (
             <div key={p.id} className="grid grid-cols-[1fr_auto_110px] items-center gap-3 px-3 py-2 text-xs">
               <div className="min-w-0"><b>{f(p, 'part_no')}</b> {f(p, 'part_name')}
-                <div className="text-[11px] text-slate-500">{[p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ')}</div></div>
+                <div className="text-[11px] text-slate-500">{[p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ')}
+                  {' · '}{(p.images || []).length
+                    ? <span className="text-violet-700 font-semibold">{(p.images || []).length} image(s) for checking</span>
+                    : <span className="text-amber-700">no image added</span>}</div></div>
               <span className="text-[11px] text-slate-500">{left} to cut</span>
               <NumInput className={inputCls} type="number" min={1} max={left} value={qty[p.id] ?? ''} aria-label={`Pieces of ${f(p, 'part_no')}`}
                 onChange={(e) => setQty((q) => ({ ...q, [p.id]: e.target.value }))} />

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -37,6 +37,10 @@ const SIZE_CLASSES: Record<ERPModalSize, string> = {
   full: 'max-w-[96vw]',
 };
 
+/** The dialogs open now, the last one on top. */
+const openStack: object[] = [];
+let pageOverflow = '';
+
 export function ERPModal({
   isOpen,
   onClose,
@@ -60,28 +64,37 @@ export function ERPModal({
     setMounted(true);
   }, []);
 
-  // Lock body scroll and handle Escape key
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Lock body scroll and handle Escape key: only the dialog on top closes (one opened over another stays below)
   useEffect(() => {
     if (!isOpen) return;
 
-    const originalOverflow = document.body.style.overflow;
+    if (!openStack.length) pageOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     document.body.classList.add('erp-modal-open');
 
+    const token = {};
+    openStack.push(token);
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
+      if (e.key === 'Escape' && openStack[openStack.length - 1] === token) {
+        closeRef.current();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      document.body.style.overflow = originalOverflow;
-      document.body.classList.remove('erp-modal-open');
+      const at = openStack.indexOf(token);
+      if (at >= 0) openStack.splice(at, 1);
+      if (!openStack.length) {
+        document.body.style.overflow = pageOverflow;
+        document.body.classList.remove('erp-modal-open');
+      }
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
 

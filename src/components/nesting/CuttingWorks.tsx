@@ -24,9 +24,9 @@ const TABS: [string, string][] = [['open', 'Open'], ['requested', 'Waiting appro
  * Every cutting work, one row per plate request: parts chosen in a project, or made with "Create new cutting"
  * (Internal or External project). Approve / Reject, ▶ Start cutting (timer), ■ End cutting, and what goes back to the store.
  */
-export function CuttingWorks({ works, sheets, canApprove, perms, reload, header, onCreate, onEnd, onReject }: {
+export function CuttingWorks({ works, sheets, canApprove, perms, reload, header, onCreate, onEnd, onReject, onCheck }: {
   works: any[] | null; sheets: any[]; canApprove: boolean; perms: any; reload: () => void; header: React.ReactNode; onCreate: () => void;
-  onEnd: (w: any) => void; onReject: (w: any) => void;
+  onEnd: (w: any) => void; onReject: (w: any) => void; onCheck?: (w: any) => void;
 }) {
   const [tab, setTab] = useState('open');
   const [dialog, setDialog] = useState<{ kind: 'take' | 'return' | 'edit'; work?: any; use?: any } | null>(null);
@@ -74,7 +74,7 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
         ? <button className={btnPrimary} onClick={() => act(`works/${w.id}/submit/`, 'Sent for approval')}><Send className="w-3.5 h-3.5" /> Send for approval</button>
         : <button className={btnPrimary} onClick={() => setDialog({ kind: 'take', work: w })}><Package className="w-3.5 h-3.5" /> Take plate</button>;
     }
-    return <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />;
+    return <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} onCheck={onCheck} />;
   };
 
   const utf = (w: any) => projectNo(f(w, 'project_id'), f(w, 'project_name'));
@@ -203,7 +203,7 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
           )}
 
           <div className="flex flex-wrap gap-2">
-            <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} />
+            <WorkStepButtons work={w} canApprove={canApprove} perms={perms} reload={reload} onEnd={onEnd} onReject={onReject} onCheck={onCheck} />
             {w.status === 'requested' && !decide && <span className="text-[11px] text-amber-700 font-semibold self-center">Waiting for {f(w, 'approver_name') || 'the admin'} to approve. Cutting starts after that.</span>}
             {setting && perms.edit !== false && !(w.status === 'rejected' && (w.lines || []).length) && (
               <>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Eye, X } from 'lucide-react';
 import { api, request } from '../../lib/apiClient';
 import { toast } from '../../context/ToastContext';
 import { btnGhost, btnPrimary, errText, inputCls } from '../shared/ui';
@@ -70,9 +70,16 @@ export function ApprovalRow({ item }: { item: any }) {
           </div>
         </div>
         <div className="flex gap-1.5 flex-shrink-0">
-          <button type="button" className={btnPrimary} disabled={busy} onClick={() => send(item.approve, {}, `Accepted: ${item.title}`)} aria-label="Accept">
-            <Check className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Accept</span>
-          </button>
+          {item.approve ? (
+            <button type="button" className={btnPrimary} disabled={busy} onClick={() => send(item.approve, {}, `Accepted: ${item.title}`)} aria-label="Accept">
+              <Check className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Accept</span>
+            </button>
+          ) : f(item, 'open_url') ? (
+            // has to be looked at first (e.g. the drawings of a cutting plate): opens its page
+            <a href={f(item, 'open_url')} className={btnPrimary} aria-label="Check and approve">
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Check &amp; approve</span>
+            </a>
+          ) : null}
           {item.reject && (
             <button type="button" className={btnGhost} disabled={busy} onClick={() => setRejecting((r) => !r)} aria-label="Reject">
               <X className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reject</span>

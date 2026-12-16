@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Hourglass, ListChecks, Play, Plus, Recycle, Square, Timer, Trash2, Upload, X } from 'lucide-react';
+import { Check, CheckCircle2, Hourglass, ListChecks, Play, Plus, Recycle, ShieldCheck, Square, Timer, Trash2, Upload, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import { Field, FormModal } from '../shared/listKit';
 import { NumInput } from '@/components/ui/NumInput';
@@ -42,7 +42,7 @@ export function FlowGuide({ counts, approver, active, onPick }: {
 }) {
   const steps: { key: StepKey; n: number; title: string; text: string; icon: any; tone: string }[] = [
     { key: 'toCut', n: 1, title: 'To cut', text: 'Uploaded by Design. Tick the parts and press “Send for approval”.', icon: Upload, tone: 'slate' },
-    { key: 'waiting', n: 2, title: `With ${approver}`, text: 'Waiting for approval. The plate is kept aside.', icon: Hourglass, tone: 'amber' },
+    { key: 'waiting', n: 2, title: `With ${approver}`, text: 'Approver checks the drawings & images, then approves.', icon: Hourglass, tone: 'amber' },
     { key: 'approved', n: 3, title: 'Approved', text: 'Put the plate on the machine and press ▶ Start cutting.', icon: Check, tone: 'sky' },
     { key: 'cutting', n: 4, title: 'Cutting now', text: 'Timer running. When the machine stops press ■ End cutting.', icon: Timer, tone: 'indigo' },
     { key: 'done', n: 5, title: 'Done', text: 'Cut pieces go to Production. Design sees them as cut.', icon: CheckCircle2, tone: 'emerald' },
@@ -95,8 +95,9 @@ export function workFacts(w: any, canApprove: boolean, perms: any) {
 }
 
 /** The buttons for the next step of a work: Approve / Reject, ▶ Start cutting, ■ End cutting (with the timer). */
-export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReject }: {
+export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReject, onCheck }: {
   work: any; canApprove: boolean; perms: any; reload: () => void; onEnd: (w: any) => void; onReject: (w: any) => void;
+  onCheck?: (w: any) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const { decide, canStart, canEnd, running } = workFacts(work, canApprove, perms);
@@ -109,7 +110,10 @@ export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReje
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {decide && (
         <>
-          <button className={btnPrimary} disabled={busy} onClick={() => act('accept', `${work.number} approved`)}><Check className="w-3.5 h-3.5" /> Approve</button>
+          {(work.lines || []).length > 0 && onCheck
+            // design parts: the drawings and images are checked first
+            ? <button className={btnPrimary} disabled={busy} onClick={() => onCheck(work)}><ShieldCheck className="w-3.5 h-3.5" /> Check &amp; approve</button>
+            : <button className={btnPrimary} disabled={busy} onClick={() => act('accept', `${work.number} approved`)}><Check className="w-3.5 h-3.5" /> Approve</button>}
           <button className={btnGhost} disabled={busy} onClick={() => onReject(work)}><X className="w-3.5 h-3.5" /> Reject</button>
         </>
       )}
