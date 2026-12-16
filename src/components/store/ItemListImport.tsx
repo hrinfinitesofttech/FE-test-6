@@ -8,7 +8,8 @@ import { ERPModal } from '../ui/ERPModal';
 import { btnGhost, btnPrimary } from '../shared/ui';
 
 type Row = {
-  row: number; action: 'new' | 'update' | 'error'; code: string; name: string; category: string; size: string;
+  row: number; action: 'new' | 'update' | 'error'; code: string; name: string; category: string; subCategory?: string;
+  variant?: string; fullName?: string; size: string;
   material: string; brand: string; unit: string; qty: number | null; errors: string[]; notes: string[];
 };
 type Summary = { rows: number; new: number; update: number; errors: number; joined: number; withStock: number; categories: number };
@@ -174,16 +175,16 @@ export function ItemListImport({ isOpen, onClose, onSaved, itemCount }: {
             <div className="max-h-[45vh] overflow-auto border border-slate-200 rounded-xl">
               <table className="w-full text-[11px]">
                 <thead className="sticky top-0 bg-slate-100 text-slate-600">
-                  <tr>{['Row', '', 'Category', 'Item', 'Size', 'Material', 'Brand', 'Unit', 'Stock', 'Check'].map((h) => <th key={h} className="px-2 py-1.5 text-left font-bold">{h}</th>)}</tr>
+                  <tr>{['Row', '', 'Category / Sub', 'Item', 'Type / Size', 'Grade', 'Brand', 'Unit', 'Stock', 'Check'].map((h) => <th key={h} className="px-2 py-1.5 text-left font-bold">{h}</th>)}</tr>
                 </thead>
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.row} className="border-t border-slate-100 align-top">
                       <td className="px-2 py-1 font-mono text-slate-500">{r.row}</td>
                       <td className="px-2 py-1"><span className={`px-1.5 py-0.5 rounded border font-bold ${tone(r.action)}`}>{r.action === 'error' ? 'Mistake' : r.action === 'new' ? 'New' : r.code}</span></td>
-                      <td className="px-2 py-1">{r.category}</td>
-                      <td className="px-2 py-1 font-semibold text-slate-800">{r.name}</td>
-                      <td className="px-2 py-1">{r.size}</td>
+                      <td className="px-2 py-1">{r.category}{r.subCategory && <span className="block text-[10.5px] text-slate-500">{r.subCategory}</span>}</td>
+                      <td className="px-2 py-1 font-semibold text-slate-800" title={r.fullName}>{r.name}</td>
+                      <td className="px-2 py-1">{[r.variant, r.size].filter(Boolean).join(' · ')}</td>
                       <td className="px-2 py-1">{r.material}</td>
                       <td className="px-2 py-1">{r.brand}</td>
                       <td className="px-2 py-1">{r.unit}</td>

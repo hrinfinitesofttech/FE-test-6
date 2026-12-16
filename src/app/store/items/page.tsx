@@ -8,6 +8,8 @@ import { ItemMaster } from '../../../types/store';
 import { toast } from '../../../context/ToastContext';
 import { request } from '@/lib/apiClient';
 import { ItemListImport } from '../../../components/store/ItemListImport';
+import { StockInDialog } from '../../../components/store/StockInDialog';
+import { useCategoryTree } from '../../../components/store/catalog';
 import {
   CheckCircle2,
   Eye,
@@ -74,7 +76,7 @@ export default function ItemMasterListPage() {
           itemCode: item.item_code || item.itemCode || item.id || '',
           itemName: item.item_name || item.itemName || 'Item',
           itemType: (item.item_type || item.itemType || 'Raw Material') as any,
-          category: item.category || 'General',
+          category: item.category || '',
           subCategory: item.sub_category || item.subCategory || '',
           description: item.description || '',
           specification: item.specification || '',
@@ -107,8 +109,17 @@ export default function ItemMasterListPage() {
     }
   }, []);
 
+  // a new / changed item: show it from the server at once
+  useEffect(() => {
+    if (createdParam || updatedParam) refreshItemsFromApi();
+  }, [createdParam, updatedParam, refreshItemsFromApi]);
+
   // Filter & Category States
+  const { tree } = useCategoryTree();
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
+  const [subFilter, setSubFilter] = useState('ALL');
+  const [stockInItem, setStockInItem] = useState<ItemMaster | null>(null);
+  const [stockOverride, setStockOverride] = useState<Record<string, number>>({});
   const [stockStatusFilter, setStockStatusFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
 
   // Item list (Excel) window and the extra filters
@@ -141,12 +152,36 @@ export default function ItemMasterListPage() {
 
   const visibleItems = useMemo(() => allItems.filter((it) => showHidden || !isHidden(it)), [allItems, showHidden]);
   const hiddenCount = useMemo(() => allItems.filter(isHidden).length, [allItems]);
-  // Categories (and brands) with how many items each, biggest first
+  // Main categories in the order of the category master, with how many items each; items whose category is not in
+  // the master (or empty) are counted under "Category not set"
+  const NOT_SET = 'Category not set';
+  const mainOf = useCallback((it: ItemMaster) => {
+    const c = (it.category || '').trim();
+    return tree.length === 0 ? (c || NOT_SET) : (tree.some((m) => m.name === c) ? c : NOT_SET);
+  }, [tree]);
   const categoryCounts = useMemo(() => {
     const m = new Map<string, number>();
-    visibleItems.forEach((it) => { const c = (it.category || 'Others').trim(); m.set(c, (m.get(c) || 0) + 1); });
-    return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [visibleItems]);
+    visibleItems.forEach((it) => { const c = mainOf(it); m.set(c, (m.get(c) || 0) + 1); });
+    const order = tree.map((t) => t.name);
+    return Array.from(m.entries()).sort((a, b) => {
+      const ia = order.indexOf(a[0]), ib = order.indexOf(b[0]);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || b[1] - a[1] || a[0].localeCompare(b[0]);
+    });
+  }, [visibleItems, mainOf, tree]);
+  const subCounts = useMemo(() => {
+    if (selectedCategoryFilter === 'ALL' || selectedCategoryFilter === NOT_SET) return [] as [string, number][];
+    const m = new Map<string, number>();
+    visibleItems.forEach((it) => {
+      if (mainOf(it) !== selectedCategoryFilter) return;
+      const sc = (it.subCategory || '').trim() || '(no sub category)';
+      m.set(sc, (m.get(sc) || 0) + 1);
+    });
+    const order = tree.find((t) => t.name === selectedCategoryFilter)?.subs.map((x) => x.name) || [];
+    return Array.from(m.entries()).sort((a, b) => {
+      const ia = order.indexOf(a[0]), ib = order.indexOf(b[0]);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a[0].localeCompare(b[0]);
+    });
+  }, [visibleItems, selectedCategoryFilter, mainOf, tree]);
   const uniqueCategories = useMemo(() => categoryCounts.map(([c]) => c), [categoryCounts]);
   const brands = useMemo(() => Array.from(new Set(visibleItems.map((it) => (it.brandMake || '').trim()).filter(Boolean))).sort(), [visibleItems]);
 
@@ -174,11 +209,12 @@ export default function ItemMasterListPage() {
   // Helper to extract stock/quantity
   const getItemQuantity = useCallback((item: ItemMaster) => {
     const cleanCode = (item.itemCode || item.id || '').trim().toLowerCase();
+    if (cleanCode in stockOverride) return stockOverride[cleanCode];
     const cleanName = (item.itemName || '').split(' (')[0].trim().toLowerCase();
     if (cleanCode && stockTotals.byCode.has(cleanCode)) return stockTotals.byCode.get(cleanCode) as number;
     if (cleanName && stockTotals.byName.has(cleanName)) return stockTotals.byName.get(cleanName) as number;
     return Number(item.currentStock ?? (item as any).quantity ?? 0) || 0;
-  }, [stockTotals]);
+  }, [stockTotals, stockOverride]);
 
   // Helper to extract description
   const getItemDescription = (item: ItemMaster) => {
@@ -222,9 +258,10 @@ export default function ItemMasterListPage() {
   const filteredDisplayItems = useMemo(() => {
     return visibleItems.filter((item) => {
       // Category filter
-      if (selectedCategoryFilter !== 'ALL' && (item.category || 'Others').trim() !== selectedCategoryFilter) {
+      if (selectedCategoryFilter !== 'ALL' && mainOf(item) !== selectedCategoryFilter) {
         return false;
       }
+      if (subFilter !== 'ALL' && ((item.subCategory || '').trim() || '(no sub category)') !== subFilter) return false;
       if (brandFilter !== 'ALL' && (item.brandMake || '').trim() !== brandFilter) return false;
       // Stock Status filter
       if (stockStatusFilter !== 'ALL') {
@@ -236,7 +273,7 @@ export default function ItemMasterListPage() {
       }
       return true;
     });
-  }, [visibleItems, selectedCategoryFilter, brandFilter, stockStatusFilter, getItemQuantity]);
+  }, [visibleItems, selectedCategoryFilter, subFilter, brandFilter, stockStatusFilter, getItemQuantity, mainOf]);
 
   // Open Inward Details Modal
   const handleOpenInwardModal = (item: ItemMaster) => {
@@ -350,7 +387,15 @@ export default function ItemMasterListPage() {
     });
   };
 
-  // ERP Columns: one item = name, size, material and company, in its category
+  const dash = <span className="text-slate-300">—</span>;
+  const g = (n: unknown) => String(Number(Number(n).toFixed(3)));
+  const sizeOf = (item: ItemMaster) => {
+    const t = Number(item.thicknessMm) || 0, l = Number(item.lengthMm) || 0, w = Number(item.widthMm) || 0;
+    const dims = [t ? `${g(t)} thk` : '', l && w ? `${g(l)} x ${g(w)}` : l ? `L ${g(l)}` : ''].filter(Boolean).join(' · ');
+    return [dims, item.size].filter(Boolean).join(' · ');
+  };
+
+  // ERP Columns: one item = name, type / size, grade, size and company, in its category and sub category
   const columns: ERPColumn<ItemMaster>[] = [
     {
       key: 'itemCode',
@@ -373,41 +418,44 @@ export default function ItemMasterListPage() {
         <div className="max-w-[260px]">
           <span className="font-bold text-slate-900 text-xs block truncate" title={item.itemName}>
             {item.baseName || item.itemName}
+            {item.variant && <span className="ml-1 font-semibold text-blue-800">{item.variant}</span>}
           </span>
-          {(item.subCategory || isHidden(item)) && (
-            <span className="text-[10.5px] text-slate-500 block truncate">
-              {isHidden(item) && <span className="text-rose-600 font-semibold mr-1">Hidden</span>}
-              {item.subCategory}
-            </span>
-          )}
+          {isHidden(item) && <span className="text-[10.5px] text-rose-600 font-semibold">Hidden</span>}
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category / Sub',
+      cell: (item) => (
+        <div className="leading-tight whitespace-nowrap">
+          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${
+            mainOf(item) === NOT_SET ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-amber-50 text-amber-900 border-amber-200'}`}>
+            {mainOf(item) === NOT_SET ? (item.category ? `${item.category} (old)` : NOT_SET) : item.category}
+          </span>
+          {item.subCategory && <span className="block text-[10.5px] text-slate-600 mt-0.5">{item.subCategory}</span>}
         </div>
       ),
     },
     {
       key: 'size',
-      header: 'Size',
-      cell: (item) => <span className="text-xs text-slate-800 whitespace-nowrap">{item.size || <span className="text-slate-300">—</span>}</span>,
+      header: 'Size (mm)',
+      cell: (item) => {
+        const v = sizeOf(item);
+        return v ? <span className="text-xs text-slate-800 whitespace-nowrap">{v}</span> : dash;
+      },
     },
     {
       key: 'materialGrade',
-      header: 'Material',
+      header: 'Grade',
       cell: (item) => item.materialGrade
         ? <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 whitespace-nowrap">{item.materialGrade}</span>
-        : <span className="text-slate-300">—</span>,
+        : dash,
     },
     {
       key: 'brandMake',
       header: 'Brand / Make',
-      cell: (item) => <span className="text-xs text-slate-800 whitespace-nowrap">{item.brandMake || <span className="text-slate-300">—</span>}</span>,
-    },
-    {
-      key: 'category',
-      header: 'Category',
-      cell: (item) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200 whitespace-nowrap">
-          {item.category || 'Others'}
-        </span>
-      ),
+      cell: (item) => <span className="text-xs text-slate-800 whitespace-nowrap">{item.brandMake || dash}</span>,
     },
     {
       key: 'quantity',
@@ -417,13 +465,36 @@ export default function ItemMasterListPage() {
         const min = item.minimumStock || 0;
         const tone = qty <= 0 ? 'bg-rose-50 text-rose-800 border-rose-200'
           : qty <= min ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        const alt = item.altUnit && Number(item.altFactor) > 0 ? qty / Number(item.altFactor) : null;
         return (
-          <div className="flex items-center gap-1.5 whitespace-nowrap" title={min ? `Minimum ${min} ${item.uom || ''}` : undefined}>
-            <span className={`px-2 py-0.5 rounded font-mono font-bold text-xs border ${tone}`}>{Number(qty.toFixed(3))}</span>
-            <span className="text-[11px] font-bold text-slate-500 uppercase">{item.uom || 'NOS'}</span>
+          <div className="whitespace-nowrap" title={min ? `Minimum ${min} ${item.uom || ''}${item.maximumStock ? `, maximum ${item.maximumStock}` : ''}` : undefined}>
+            <div className="flex items-center gap-1.5">
+              <span className={`px-2 py-0.5 rounded font-mono font-bold text-xs border ${tone}`}>{Number(qty.toFixed(3))}</span>
+              <span className="text-[11px] font-bold text-slate-500 uppercase">{item.uom || 'NOS'}</span>
+            </div>
+            {alt !== null && <span className="block text-[10.5px] text-slate-500 mt-0.5">≈ {Number(alt.toFixed(2))} {item.altUnit}</span>}
           </div>
         );
       },
+    },
+    {
+      key: 'storageLocation',
+      header: 'Location',
+      cell: (item) => <span className="text-xs text-slate-700 whitespace-nowrap">{item.storageLocation || dash}</span>,
+    },
+    {
+      key: 'stockIn',
+      header: 'Stock In',
+      cell: (item) => (
+        <button
+          type="button"
+          onClick={() => setStockInItem(item)}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 transition cursor-pointer whitespace-nowrap"
+          title="Put stock in by hand (old stock, stock count, material without a GRN)"
+        >
+          + Stock
+        </button>
+      ),
     },
     {
       key: 'inwardAction',
@@ -528,7 +599,7 @@ export default function ItemMasterListPage() {
         </div>
       )}
 
-      {/* Items by category: one click shows one category */}
+      {/* Items by category: one click shows one category, then its sub categories */}
         <div className="mx-4 sm:mx-6 flex gap-1.5 overflow-x-auto pb-1" title="Items by category">
           {[['ALL', visibleItems.length] as [string, number], ...categoryCounts].map(([c, n]) => {
             const on = selectedCategoryFilter === c;
@@ -536,9 +607,10 @@ export default function ItemMasterListPage() {
               <button
                 key={c}
                 type="button"
-                onClick={() => setSelectedCategoryFilter(on && c !== 'ALL' ? 'ALL' : c)}
+                onClick={() => { setSelectedCategoryFilter(on && c !== 'ALL' ? 'ALL' : c); setSubFilter('ALL'); }}
                 className={`shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
-                  on ? 'bg-[color:var(--crm-brand-600)] border-[color:var(--crm-brand-600)] text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                  on ? 'bg-[color:var(--crm-brand-600)] border-[color:var(--crm-brand-600)] text-white'
+                    : c === NOT_SET ? 'bg-rose-50 border-rose-200 text-rose-800 hover:border-rose-400' : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
                 }`}
               >
                 {c === 'ALL' ? 'All items' : c} <span className={`font-mono ${on ? 'text-white/80' : 'text-slate-400'}`}>{n}</span>
@@ -546,6 +618,25 @@ export default function ItemMasterListPage() {
             );
           })}
         </div>
+        {subCounts.length > 0 && (
+          <div className="mx-4 sm:mx-6 -mt-2 flex gap-1.5 overflow-x-auto pb-1" title="Sub categories">
+            {subCounts.map(([c, n]) => {
+              const on = subFilter === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setSubFilter(on ? 'ALL' : c)}
+                  className={`shrink-0 px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                    on ? 'bg-blue-700 border-blue-700 text-white' : 'bg-blue-50/60 border-blue-200 text-blue-900 hover:border-blue-400'
+                  }`}
+                >
+                  {c} <span className={`font-mono ${on ? 'text-white/80' : 'text-blue-400'}`}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
       {/* Main List Layout */}
       <ERPListPageLayout<ItemMaster>
@@ -553,7 +644,7 @@ export default function ItemMasterListPage() {
         title="Item Master (Store Inward & Material Directory)"
         data={filteredDisplayItems}
         columns={columns}
-        searchPlaceholder="Search item, size, material, brand or code..."
+        searchPlaceholder="Search item, type, size, grade, brand, location or code..."
         addNewHref="/store/items/add"
         addNewLabel="Add Item Master"
         onEdit={handleEdit}
@@ -603,6 +694,16 @@ export default function ItemMasterListPage() {
             </button>
           </div>
         }
+      />
+
+      <StockInDialog
+        item={stockInItem}
+        currentStock={stockInItem ? getItemQuantity(stockInItem) : 0}
+        onClose={() => setStockInItem(null)}
+        onDone={(r) => {
+          setStockOverride((p) => ({ ...p, [String(r.itemCode || '').toLowerCase()]: Number(r.stock) || 0 }));
+          refreshItemsFromApi();
+        }}
       />
 
       <ItemListImport

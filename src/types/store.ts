@@ -92,6 +92,15 @@ export interface ItemMaster {
   baseName?: string;
   size?: string;
   materialGrade?: string;
+  /** Type / size from the sub-category list: 5mm, HR Sheet, 308L, 4" */
+  variant?: string;
+  thicknessMm?: number | null;
+  lengthMm?: number | null;
+  widthMm?: number | null;
+  storageLocation?: string;
+  /** Second unit: 1 altUnit = altFactor of the stock unit (1 NOS plate = 122.656 KG) */
+  altUnit?: string;
+  altFactor?: number;
   hsnSac: string;
   gstRate: number;
   uom: string;
@@ -125,6 +134,11 @@ export interface ItemCategory {
   categoryCode: string;
   categoryName: string;
   parentCategory?: string;
+  /** Main category id for a sub-category; empty for a main category */
+  parentId?: string;
+  /** Types / sizes of a sub-category, one per line */
+  options?: string;
+  sortOrder?: number;
   description: string;
   status: 'Active' | 'Inactive';
 }

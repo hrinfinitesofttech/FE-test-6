@@ -825,8 +825,10 @@ interface ERPContextType {
   itemMasters: ItemMaster[];
   /** Every item, hidden ones too (Item Master page only). */
   allItemMasters: ItemMaster[];
-  addItemMaster: (item: Omit<ItemMaster, 'id' | 'createdAt'>) => void;
-  updateItemMaster: (id: string, updates: Partial<ItemMaster>) => void;
+  /** Resolves to the item as the server saved it (with its code), or null when it was not saved. */
+  addItemMaster: (item: Omit<ItemMaster, 'id' | 'createdAt'>) => Promise<any | null>;
+  /** Resolves to true when the server saved the changes. */
+  updateItemMaster: (id: string, updates: Partial<ItemMaster>) => Promise<boolean>;
   deleteItemMaster: (id: string) => void;
   itemCategories: ItemCategory[];
   addItemCategory: (cat: Omit<ItemCategory, 'id'>) => void;
@@ -11376,7 +11378,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('CREATE', 'Store', 'Item Master', id, `Added Item ${data.itemCode} - ${data.itemName}`);
     // Sync to PythonAnywhere backend
-    api.store.items.create(newItem).then((res) => {
+    return api.store.items.create(newItem).then((res) => {
       if (res && res.id) {
         setItemMasters((prev) => {
           const updated = prev.map((item) => (item.id === id ? { ...item, ...res } : item));
@@ -11386,6 +11388,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return updated;
         });
       }
+      return res;
     }).catch((err: any) => {
       // the item was NOT saved: take it off the screen again and say why, instead of letting it vanish on the next refresh
       console.warn('Failed to sync item to backend:', err);
@@ -11399,6 +11402,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       const d = err?.data;
       const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
       toast.error(`Item "${data.itemName}" was NOT saved. ${detail}`);
+      return null;
     });
   };
 
@@ -11412,9 +11416,12 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
     logAction('UPDATE', 'Store', 'Item Master', id, `Updated item ${id}`);
     // Sync to PythonAnywhere backend
-    api.store.items.update(id, updates).catch((err: any) => {
+    return api.store.items.update(id, updates).then(() => true).catch((err: any) => {
       console.warn('Failed to update item on backend:', err);
-      toast.error(`Item ${id}: changes were NOT saved on the server. ${err?.message || ''}`);
+      const d = err?.data;
+      const detail = d && typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : (err?.message || '');
+      toast.error(`Item ${id}: changes were NOT saved on the server. ${detail}`);
+      return false;
     });
   };
 

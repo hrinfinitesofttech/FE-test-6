@@ -1894,6 +1894,9 @@ export const api = {
       delete: (id: string) => request<any>(`/items/${id}/`, { method: 'DELETE' }),
       importExcel: (formData: FormData) => request<any>('/items/import-excel/', { method: 'POST', body: formData }),
       importBatch: (items: any[]) => request<any>('/items/import-excel/', { method: 'POST', body: JSON.stringify({ items }) }),
+      /** Stock put in by hand; inAltUnit: quantity is in the item's second unit. */
+      stockIn: (id: string, data: { quantity: number; inAltUnit?: boolean; rate?: number; location?: string; reference?: string }) =>
+        request<any>(`/items/${encodeURIComponent(id)}/stock-in/`, { method: 'POST', body: JSON.stringify(data) }),
       /** Store item list (Excel): check the rows; with apply also save them (hideOthers hides items left out). */
       itemListImport: (file: File, apply = false, hideOthers = false) => {
         const fd = new FormData();
