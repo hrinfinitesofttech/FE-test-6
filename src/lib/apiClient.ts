@@ -1894,6 +1894,29 @@ export const api = {
       delete: (id: string) => request<any>(`/items/${id}/`, { method: 'DELETE' }),
       importExcel: (formData: FormData) => request<any>('/items/import-excel/', { method: 'POST', body: formData }),
       importBatch: (items: any[]) => request<any>('/items/import-excel/', { method: 'POST', body: JSON.stringify({ items }) }),
+      /** Store item list (Excel): check the rows; with apply also save them (hideOthers hides items left out). */
+      itemListImport: (file: File, apply = false, hideOthers = false) => {
+        const fd = new FormData();
+        fd.append('file', file);
+        if (apply) fd.append('apply', '1');
+        if (hideOthers) fd.append('hideOthers', '1');
+        return request<any>('/items/item-list-import/', { method: 'POST', body: fd });
+      },
+      /** Downloads the store item list format; prefill puts the ERP's current items in it. */
+      itemListFormat: async (prefill: boolean) => {
+        const token = await getOrRefreshToken();
+        const res = await fetch(`${API_BASE_URL}/items/item-list-format/${prefill ? '?prefill=1' : ''}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error('Could not download the item list format');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(await res.blob());
+        link.download = prefill ? 'UMA Store Item List - with current items.xlsx' : 'UMA Store Item List - format.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+      },
     },
     categories: () => request<any[]>('/item-categories/'),
     uoms: () => request<any[]>('/uoms/'),

@@ -823,6 +823,8 @@ interface ERPContextType {
 
   // Module 5: Store & Warehouse Management Entities
   itemMasters: ItemMaster[];
+  /** Every item, hidden ones too (Item Master page only). */
+  allItemMasters: ItemMaster[];
   addItemMaster: (item: Omit<ItemMaster, 'id' | 'createdAt'>) => void;
   updateItemMaster: (id: string, updates: Partial<ItemMaster>) => void;
   deleteItemMaster: (id: string) => void;
@@ -2743,6 +2745,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
     return [];
   });
+  // Hidden items (old copies joined by the store item list, or items no longer kept) stay out of every picker and list;
+  // only the Item Master page shows them, on request
+  const activeItemMasters = useMemo(() => itemMasters.filter((i) => String(i.status || '').toLowerCase() !== 'inactive'), [itemMasters]);
   const [itemCategories, setItemCategories] = useState<ItemCategory[]>([]);
   const [uoms, setUoms] = useState<UOMMaster[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -15765,7 +15770,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         addPurchaseFollowUp,
         purchaseReturns: sortByLatestDesc(purchaseReturns),
         addPurchaseReturn,
-        itemMasters: sortByLatestDesc(itemMasters),
+        itemMasters: sortByLatestDesc(activeItemMasters),
+        allItemMasters: sortByLatestDesc(itemMasters),
         addItemMaster,
         updateItemMaster,
         deleteItemMaster,

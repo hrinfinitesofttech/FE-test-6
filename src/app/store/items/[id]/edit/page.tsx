@@ -12,6 +12,7 @@ import {
   ERPCheckbox,
 } from '../../../../../components/ui/ERPFormLayout';
 import { ItemMaster } from '../../../../../types/store';
+import { composeItemName } from '@/components/store/itemName';
 
 export default function EditItemMasterPage() {
   const router = useRouter();
@@ -38,6 +39,8 @@ export default function EditItemMasterPage() {
     currentStock: 0,
     specification: '',
     brandMake: '',
+    size: '',
+    materialGrade: '',
     hsnSac: '',
     gstRate: 18,
     uom: '',
@@ -62,13 +65,15 @@ export default function EditItemMasterPage() {
       const anyItem = currentItem as any;
       setFormData({
         itemCode: currentItem.itemCode || currentItem.id || '',
-        itemName: currentItem.itemName || anyItem.item_name || '',
+        itemName: currentItem.baseName || anyItem.base_name || currentItem.itemName || anyItem.item_name || '',
         itemType: (currentItem.itemType || anyItem.item_type || '') as any,
         category: currentItem.category || '',
         description: currentItem.description || '',
         currentStock: currentItem.currentStock ?? (anyItem.current_stock ?? 0),
         specification: currentItem.specification || '',
         brandMake: currentItem.brandMake || anyItem.brand_make || '',
+        size: currentItem.size || anyItem.size || '',
+        materialGrade: currentItem.materialGrade || anyItem.material_grade || '',
         hsnSac: currentItem.hsnSac || anyItem.hsn_sac || '',
         gstRate: currentItem.gstRate !== undefined ? Number(currentItem.gstRate) : (anyItem.gst_rate !== undefined ? Number(anyItem.gst_rate) : 18),
         uom: currentItem.uom || '',
@@ -120,7 +125,10 @@ export default function EditItemMasterPage() {
     try {
       if (updateItemMaster) {
         updateItemMaster(currentItem.id, {
-          itemName: formData.itemName.trim(),
+          itemName: composeItemName(formData.itemName, formData.size, formData.materialGrade, formData.brandMake),
+          baseName: formData.itemName.trim(),
+          size: formData.size.trim(),
+          materialGrade: formData.materialGrade.trim(),
           itemType: formData.itemType as any,
           category: formData.category,
           description: formData.description,
@@ -259,6 +267,20 @@ export default function EditItemMasterPage() {
             value={formData.brandMake}
             onChange={(e) => setFormData({ ...formData, brandMake: e.target.value })}
             placeholder="Brand"
+          />
+
+          <ERPInput
+            label="Size / Dimension"
+            value={formData.size}
+            onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+            placeholder='e.g. 3/4" NB, M10 x 20, 10 mm'
+          />
+
+          <ERPInput
+            label="Material / Grade"
+            value={formData.materialGrade}
+            onChange={(e) => setFormData({ ...formData, materialGrade: e.target.value })}
+            placeholder="e.g. SS304, MS, CI"
           />
 
           <ERPInput

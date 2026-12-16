@@ -88,6 +88,10 @@ export interface ItemMaster {
   specification: string;
   drawingNumber?: string;
   brandMake?: string;
+  /** Name without size / material / brand, as the store item list gives it */
+  baseName?: string;
+  size?: string;
+  materialGrade?: string;
   hsnSac: string;
   gstRate: number;
   uom: string;

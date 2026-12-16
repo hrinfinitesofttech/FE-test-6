@@ -12,6 +12,7 @@ import {
   ERPCheckbox,
 } from '../../../../components/ui/ERPFormLayout';
 import { ItemMaster } from '../../../../types/store';
+import { composeItemName } from '@/components/store/itemName';
 
 export default function CreateItemMasterPage() {
   const router = useRouter();
@@ -28,6 +29,8 @@ export default function CreateItemMasterPage() {
     currentStock: 0,
     specification: '',
     brandMake: '',
+    size: '',
+    materialGrade: '',
     hsnSac: '',
     gstRate: 18,
     uom: uoms[0]?.uomCode || 'NOS',
@@ -76,7 +79,10 @@ export default function CreateItemMasterPage() {
     try {
       addItemMaster({
         itemCode: formData.itemCode.trim(),
-        itemName: formData.itemName.trim(),
+        itemName: composeItemName(formData.itemName, formData.size, formData.materialGrade, formData.brandMake),
+        baseName: formData.itemName.trim(),
+        size: formData.size.trim(),
+        materialGrade: formData.materialGrade.trim(),
         itemType: formData.itemType as any,
         category: formData.category,
         description: formData.description || formData.itemName,
@@ -212,6 +218,20 @@ export default function CreateItemMasterPage() {
             value={formData.brandMake}
             onChange={(e) => setFormData({ ...formData, brandMake: e.target.value })}
             placeholder="e.g. Jindal Stainless / SAIL"
+          />
+
+          <ERPInput
+            label="Size / Dimension"
+            value={formData.size}
+            onChange={(e) => setFormData({ ...formData, size: e.target.value })}
+            placeholder='e.g. 3/4" NB, M10 x 20, 10 mm'
+          />
+
+          <ERPInput
+            label="Material / Grade"
+            value={formData.materialGrade}
+            onChange={(e) => setFormData({ ...formData, materialGrade: e.target.value })}
+            placeholder="e.g. SS304, MS, CI"
           />
 
           <ERPInput

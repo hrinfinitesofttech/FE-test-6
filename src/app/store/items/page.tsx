@@ -6,7 +6,8 @@ import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { ItemMaster } from '../../../types/store';
 import { toast } from '../../../context/ToastContext';
-import { api } from '@/lib/apiClient';
+import { request } from '@/lib/apiClient';
+import { ItemListImport } from '../../../components/store/ItemListImport';
 import {
   CheckCircle2,
   Eye,
@@ -37,10 +38,9 @@ import {
 export default function ItemMasterListPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {
-    itemMasters,
+    allItemMasters: itemMasters,
     deleteItemMaster,
     updateItemMaster,
     goodsReceipts,
@@ -66,9 +66,10 @@ export default function ItemMasterListPage() {
   const refreshItemsFromApi = useCallback(async () => {
     try {
       setIsRefreshing(true);
-      const res = await api.store.items.list();
+      const res = await request<any[]>('/items/', {}, true);   // straight from the server: a saved item list must show at once
       if (Array.isArray(res)) {
         const normalized: ItemMaster[] = res.map((item: any) => ({
+          ...item,
           id: String(item.id || item.item_code || item.itemCode || ''),
           itemCode: item.item_code || item.itemCode || item.id || '',
           itemName: item.item_name || item.itemName || 'Item',
@@ -110,17 +111,11 @@ export default function ItemMasterListPage() {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [stockStatusFilter, setStockStatusFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
 
-  // Excel / CSV Import Modal State
+  // Item list (Excel) window and the extra filters
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isImporting, setIsImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{
-    success: boolean;
-    message: string;
-    importedCount?: number;
-    updatedCount?: number;
-  } | null>(null);
-  const [isDragOver, setIsDragOver] = useState(false);
+  const [brandFilter, setBrandFilter] = useState('ALL');
+  const [showHidden, setShowHidden] = useState(false);
+  const isHidden = (it: ItemMaster) => String(it.status || '').toLowerCase() === 'inactive';
 
   // Inward Traceability Modal State
   const [selectedItemForInward, setSelectedItemForInward] = useState<ItemMaster | null>(null);
@@ -144,16 +139,16 @@ export default function ItemMasterListPage() {
     return localItems.length > 0 ? localItems : itemMasters || [];
   }, [localItems, itemMasters]);
 
-  // Unique Categories for Filter Dropdown
-  const uniqueCategories = useMemo(() => {
-    const cats = new Set<string>();
-    allItems.forEach((it) => {
-      if (it.category && it.category.trim()) {
-        cats.add(it.category.trim());
-      }
-    });
-    return Array.from(cats).sort();
-  }, [allItems]);
+  const visibleItems = useMemo(() => allItems.filter((it) => showHidden || !isHidden(it)), [allItems, showHidden]);
+  const hiddenCount = useMemo(() => allItems.filter(isHidden).length, [allItems]);
+  // Categories (and brands) with how many items each, biggest first
+  const categoryCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    visibleItems.forEach((it) => { const c = (it.category || 'Others').trim(); m.set(c, (m.get(c) || 0) + 1); });
+    return Array.from(m.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [visibleItems]);
+  const uniqueCategories = useMemo(() => categoryCounts.map(([c]) => c), [categoryCounts]);
+  const brands = useMemo(() => Array.from(new Set(visibleItems.map((it) => (it.brandMake || '').trim()).filter(Boolean))).sort(), [visibleItems]);
 
   // Stock rows and GRN lines are normalised ONCE (lower-case code / name); the old code re-did this for every
   // item x every stock row (thousands x thousands), which froze the page for several seconds.
@@ -198,12 +193,12 @@ export default function ItemMasterListPage() {
 
   // KPI Calculations
   const kpiStats = useMemo(() => {
-    const total = allItems.length;
+    const total = visibleItems.length;
     let inStock = 0;
     let lowStock = 0;
     let totalValuation = 0;
 
-    allItems.forEach((it) => {
+    visibleItems.forEach((it) => {
       const qty = getItemQuantity(it);
       const cost = Number((it as any).unitCost || it.standardCost || it.defaultPurchaseRate || 0);
       totalValuation += qty > 0 ? qty * cost : 0;
@@ -221,15 +216,16 @@ export default function ItemMasterListPage() {
       lowStock,
       totalValuation,
     };
-  }, [allItems, uniqueCategories, getItemQuantity]);
+  }, [visibleItems, uniqueCategories, getItemQuantity]);
 
   // Filtered Display Items
   const filteredDisplayItems = useMemo(() => {
-    return allItems.filter((item) => {
+    return visibleItems.filter((item) => {
       // Category filter
-      if (selectedCategoryFilter !== 'ALL' && item.category !== selectedCategoryFilter) {
+      if (selectedCategoryFilter !== 'ALL' && (item.category || 'Others').trim() !== selectedCategoryFilter) {
         return false;
       }
+      if (brandFilter !== 'ALL' && (item.brandMake || '').trim() !== brandFilter) return false;
       // Stock Status filter
       if (stockStatusFilter !== 'ALL') {
         const qty = getItemQuantity(item);
@@ -240,7 +236,7 @@ export default function ItemMasterListPage() {
       }
       return true;
     });
-  }, [allItems, selectedCategoryFilter, stockStatusFilter, getItemQuantity]);
+  }, [visibleItems, selectedCategoryFilter, brandFilter, stockStatusFilter, getItemQuantity]);
 
   // Open Inward Details Modal
   const handleOpenInwardModal = (item: ItemMaster) => {
@@ -354,111 +350,17 @@ export default function ItemMasterListPage() {
     });
   };
 
-  // Handle Excel File Drop / Selection
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setSelectedFile(e.target.files[0]);
-      setImportResult(null);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      setSelectedFile(e.dataTransfer.files[0]);
-      setImportResult(null);
-    }
-  };
-
-  // Submit Excel / CSV to Backend API
-  const handleUploadExcel = async () => {
-    if (!selectedFile) {
-      toast.error('Please select an Excel (.xlsx, .xls) or CSV file first.');
-      return;
-    }
-
-    setIsImporting(true);
-    setImportResult(null);
-
-    try {
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-
-      const res = await api.store.items.importExcel(formData);
-      if (res && res.success) {
-        setImportResult({
-          success: true,
-          message: res.message || 'File processed and imported successfully!',
-          importedCount: res.imported_count,
-          updatedCount: res.updated_count,
-        });
-        toast.success(res.message || 'Items successfully imported into Store Master!');
-        await refreshItemsFromApi();
-      } else {
-        setImportResult({
-          success: false,
-          message: res?.error || 'Failed to process file on server.',
-        });
-        toast.error(res?.error || 'Upload failed.');
-      }
-    } catch (err: any) {
-      console.error('Error importing Excel:', err);
-      setImportResult({
-        success: false,
-        message: err?.message || 'Error uploading file to ERP server.',
-      });
-      toast.error(err?.message || 'Upload error.');
-    } finally {
-      setIsImporting(false);
-    }
-  };
-
-  // Download Sample Template CSV
-  const handleDownloadTemplate = () => {
-    const headers = ['Item Code', 'Item Name', 'Category', 'UOM', 'Opening Stock', 'Unit Cost', 'Minimum Stock'];
-    const sampleRows = [
-      ['ALN-M10-20', 'ALN 02- M10 x 20 Allencap Screw', 'Allen Cap Screws', 'NOS', '128', '15.0', '20'],
-      ['BRG-6205', 'BRG - 6205 Skf Bearing', 'Bearings & Housings', 'NOS', '5', '350.0', '2'],
-      ['ISMB-150-75', 'ISMB 01-ISMB 150 x 75 I BIM M.S.', 'Structural Beams', 'KG', '394.0', '72.0', '50'],
-      ['PLT-SS304-10', '10MM SS 304 Plate', 'SS 304 Plates', 'KG', '27.72', '240.0', '10'],
-      ['SSP-SS304-2NB', '2" NB x SCH 10 SS 304 Pipe', 'SS 304 Pipes', 'MTR', '67.61', '520.0', '12'],
-      ['GB-NMRV63', 'NMRV63/30:1/71b5 Gear Box', 'Gear Boxes & Reducers', 'NOS', '7', '4800.0', '1'],
-    ];
-
-    const csvContent = [headers.join(','), ...sampleRows.map((r) => r.map((c) => `"${c}"`).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'uma_store_items_template.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast.success('Sample template downloaded!');
-  };
-
-  // ERP Columns
+  // ERP Columns: one item = name, size, material and company, in its category
   const columns: ERPColumn<ItemMaster>[] = [
     {
-      key: 'seqNo',
-      header: '#',
-      cell: (_item, index) => (
-        <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-          {index + 1}
-        </span>
-      ),
-    },
-    {
       key: 'itemCode',
-      header: 'ITEM CODE',
+      header: 'Item Code',
       isCodeLink: true,
       onCodeClick: handleEdit,
       cell: (item) => (
         <button
           onClick={() => handleEdit(item)}
-          className="text-blue-600 hover:text-blue-800 underline font-bold font-mono text-xs cursor-pointer text-left"
+          className="text-blue-600 hover:text-blue-800 hover:underline font-bold font-mono text-xs cursor-pointer text-left whitespace-nowrap"
         >
           {item.itemCode || item.id}
         </button>
@@ -466,91 +368,75 @@ export default function ItemMasterListPage() {
     },
     {
       key: 'itemName',
-      header: 'MATERIAL HEAD / ITEM NAME',
+      header: 'Item',
       cell: (item) => (
-        <div className="max-w-xs">
+        <div className="max-w-[260px]">
           <span className="font-bold text-slate-900 text-xs block truncate" title={item.itemName}>
-            {item.itemName}
+            {item.baseName || item.itemName}
           </span>
-          <span className="text-[10.5px] text-slate-500 block truncate">
-            {item.brandMake || 'Standard Spec'}
-          </span>
+          {(item.subCategory || isHidden(item)) && (
+            <span className="text-[10.5px] text-slate-500 block truncate">
+              {isHidden(item) && <span className="text-rose-600 font-semibold mr-1">Hidden</span>}
+              {item.subCategory}
+            </span>
+          )}
         </div>
       ),
     },
     {
-      key: 'category',
-      header: 'CATEGORY',
-      cell: (item) => (
-        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200">
-          {item.category || 'General Store'}
-        </span>
-      ),
+      key: 'size',
+      header: 'Size',
+      cell: (item) => <span className="text-xs text-slate-800 whitespace-nowrap">{item.size || <span className="text-slate-300">—</span>}</span>,
     },
     {
-      key: 'description',
-      header: 'DESCRIPTION',
-      cell: (item) => {
-        const desc = getItemDescription(item);
-        return (
-          <div className="max-w-[200px]" title={desc}>
-            <span className="text-xs font-medium text-slate-700 block truncate">
-              {desc}
-            </span>
-          </div>
-        );
-      },
+      key: 'materialGrade',
+      header: 'Material',
+      cell: (item) => item.materialGrade
+        ? <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 whitespace-nowrap">{item.materialGrade}</span>
+        : <span className="text-slate-300">—</span>,
+    },
+    {
+      key: 'brandMake',
+      header: 'Brand / Make',
+      cell: (item) => <span className="text-xs text-slate-800 whitespace-nowrap">{item.brandMake || <span className="text-slate-300">—</span>}</span>,
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      cell: (item) => (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200 whitespace-nowrap">
+          {item.category || 'Others'}
+        </span>
+      ),
     },
     {
       key: 'quantity',
-      header: 'STOCK QUANTITY',
+      header: 'Stock',
       cell: (item) => {
         const qty = getItemQuantity(item);
         const min = item.minimumStock || 0;
-        const isLow = qty <= min && qty > 0;
-        const isOut = qty <= 0;
-
+        const tone = qty <= 0 ? 'bg-rose-50 text-rose-800 border-rose-200'
+          : qty <= min ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
         return (
-          <div className="flex items-center gap-1.5 whitespace-nowrap">
-            <span
-              className={`px-2 py-0.5 rounded font-mono font-bold text-xs border ${
-                isOut
-                  ? 'bg-rose-50 text-rose-800 border-rose-200'
-                  : isLow
-                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                  : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              }`}
-            >
-              {qty}
-            </span>
-            <span className="text-[11px] font-bold text-slate-500 uppercase">
-              {item.uom || 'NOS'}
-            </span>
+          <div className="flex items-center gap-1.5 whitespace-nowrap" title={min ? `Minimum ${min} ${item.uom || ''}` : undefined}>
+            <span className={`px-2 py-0.5 rounded font-mono font-bold text-xs border ${tone}`}>{Number(qty.toFixed(3))}</span>
+            <span className="text-[11px] font-bold text-slate-500 uppercase">{item.uom || 'NOS'}</span>
           </div>
         );
       },
     },
     {
-      key: 'uom',
-      header: 'UOM',
-      cell: (item) => (
-        <span className="font-mono font-bold text-slate-700 text-xs">
-          {item.uom || 'NOS'}
-        </span>
-      ),
-    },
-    {
       key: 'inwardAction',
-      header: 'TRACEABILITY & INWARD',
+      header: 'Inward',
       cell: (item) => (
         <button
           type="button"
           onClick={() => handleOpenInwardModal(item)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition shadow-2xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition shadow-2xs cursor-pointer whitespace-nowrap"
           title="View Supplier, Invoice/Challan No, Date, Vehicle No & Project Reference"
         >
           <Eye className="w-3.5 h-3.5 text-amber-700" />
-          <span>Inward Details</span>
+          <span>Details</span>
         </button>
       ),
     },
@@ -642,13 +528,32 @@ export default function ItemMasterListPage() {
         </div>
       )}
 
+      {/* Items by category: one click shows one category */}
+        <div className="mx-4 sm:mx-6 flex gap-1.5 overflow-x-auto pb-1" title="Items by category">
+          {[['ALL', visibleItems.length] as [string, number], ...categoryCounts].map(([c, n]) => {
+            const on = selectedCategoryFilter === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setSelectedCategoryFilter(on && c !== 'ALL' ? 'ALL' : c)}
+                className={`shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                  on ? 'bg-[color:var(--crm-brand-600)] border-[color:var(--crm-brand-600)] text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400'
+                }`}
+              >
+                {c === 'ALL' ? 'All items' : c} <span className={`font-mono ${on ? 'text-white/80' : 'text-slate-400'}`}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+
       {/* Main List Layout */}
       <ERPListPageLayout<ItemMaster>
         breadcrumbs={['DASHBOARD', 'STORE', 'ITEM MASTER']}
         title="Item Master (Store Inward & Material Directory)"
         data={filteredDisplayItems}
         columns={columns}
-        searchPlaceholder="Search material name, code, description, category or supplier..."
+        searchPlaceholder="Search item, size, material, brand or code..."
         addNewHref="/store/items/add"
         addNewLabel="Add Item Master"
         onEdit={handleEdit}
@@ -659,24 +564,24 @@ export default function ItemMasterListPage() {
         getRowKey={(item, i) => item.id || item.itemCode || i}
         extraHeaderActions={
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Category Filter Dropdown */}
-            <div className="relative">
+            {brands.length > 0 && (
               <select
-                value={selectedCategoryFilter}
-                onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 max-w-[200px] truncate cursor-pointer"
-                title="Filter by Category"
+                value={brandFilter}
+                onChange={(e) => setBrandFilter(e.target.value)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xs max-w-[180px] truncate cursor-pointer"
+                title="Filter by brand / make"
               >
-                <option value="ALL">All Categories ({uniqueCategories.length})</option>
-                {uniqueCategories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                <option value="ALL">All brands ({brands.length})</option>
+                {brands.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
-            </div>
+            )}
+            {hiddenCount > 0 && (
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-600 cursor-pointer" title="Old copies and items not in the store item list">
+                <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
+                Hidden items ({hiddenCount})
+              </label>
+            )}
 
-            {/* Refresh Button */}
             <button
               type="button"
               onClick={refreshItemsFromApi}
@@ -687,183 +592,25 @@ export default function ItemMasterListPage() {
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-amber-700' : ''}`} />
             </button>
 
-            {/* Open Import Excel Modal Button */}
             <button
               type="button"
-              onClick={() => {
-                setIsImportModalOpen(true);
-                setImportResult(null);
-                setSelectedFile(null);
-              }}
+              onClick={() => setIsImportModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
-              title="Upload and batch import materials from Excel (.xlsx) or CSV"
+              title="Download the store item list format, or upload it filled in"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Import Excel / XLSX</span>
+              <span>Item list (Excel)</span>
             </button>
           </div>
         }
       />
 
-      {/* ======================================================================= */}
-      {/* 2. EXCEL / CSV BATCH IMPORT MODAL                                       */}
-      {/* ======================================================================= */}
-      {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden my-auto">
-            {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center border border-emerald-300">
-                  <FileSpreadsheet className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Import Store Items from Excel / XLSX
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Auto-maps Item Code, Name, Category, UOM &amp; Opening Stock
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsImportModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-5 space-y-4">
-              {/* Notification Banner */}
-              {importResult && (
-                <div
-                  className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                    importResult.success
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {importResult.success ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  )}
-                  <div>
-                    <span className="font-bold block">
-                      {importResult.success ? 'Import Completed' : 'Import Error'}
-                    </span>
-                    <span className="text-[11.5px]">{importResult.message}</span>
-                  </div>
-                </div>
-              )}
-
-              {/* Drag and Drop Zone */}
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragOver(true);
-                }}
-                onDragLeave={() => setIsDragOver(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
-                  isDragOver
-                    ? 'border-emerald-500 bg-emerald-50/50'
-                    : selectedFile
-                    ? 'border-emerald-400 bg-emerald-50/20'
-                    : 'border-slate-300 hover:border-slate-400 bg-slate-50/50 hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx, .xls, .csv"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-
-                <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center text-slate-600">
-                  <Upload className="w-6 h-6 text-emerald-700" />
-                </div>
-
-                <div>
-                  <p className="text-xs font-bold text-slate-800">
-                    {selectedFile ? selectedFile.name : 'Click to select or drag and drop your Excel file here'}
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Supports Microsoft Excel (.xlsx, .xls) and CSV (.csv)
-                  </p>
-                </div>
-
-                {selectedFile && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 mt-1">
-                    {(selectedFile.size / 1024).toFixed(1)} KB Ready for Import
-                  </span>
-                )}
-              </div>
-
-              {/* Template Download Option */}
-              <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs">
-                <div className="flex items-center gap-2 text-slate-600">
-                  <Download className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Need the standard Excel format?</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadTemplate}
-                  className="text-amber-800 hover:text-amber-900 font-bold underline cursor-pointer text-xs"
-                >
-                  Download Sample CSV
-                </button>
-              </div>
-
-              {/* Instructions */}
-              <div className="text-[11px] text-slate-500 space-y-1 bg-amber-50/50 p-3 rounded-xl border border-amber-200/60">
-                <span className="font-bold text-amber-900 block">Automatic Intelligent Mapping:</span>
-                <p>• The system automatically matches columns for Item Code, Name, Category, UOM, and Opening Stock.</p>
-                <p>• New Categories and Units of Measure (UOM) will be automatically created in the Master tables.</p>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setIsImportModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-xl cursor-pointer"
-              >
-                Close
-              </button>
-
-              <button
-                type="button"
-                onClick={handleUploadExcel}
-                disabled={!selectedFile || isImporting}
-                className={`inline-flex items-center gap-2 px-5 py-2 text-xs font-bold rounded-xl text-white shadow-xs transition cursor-pointer ${
-                  !selectedFile || isImporting
-                    ? 'bg-slate-300 cursor-not-allowed'
-                    : 'bg-emerald-700 hover:bg-emerald-800'
-                }`}
-              >
-                {isImporting ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Processing &amp; Importing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Import to Inventory</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ItemListImport
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSaved={refreshItemsFromApi}
+        itemCount={allItems.filter((it) => !isHidden(it)).length}
+      />
 
       {/* ======================================================================= */}
       {/* 3. INWARD TRACEABILITY MODAL (Authentic Scanned Register Style)         */}
