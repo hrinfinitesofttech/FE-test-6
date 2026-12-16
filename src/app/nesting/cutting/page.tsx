@@ -289,8 +289,16 @@ function StartCutting({ part, sheets, customer, onClose }: { part: any; sheets: 
       <Field label="Thickness">
         <select className={inputCls} value={thk} onChange={(e) => { setThk(e.target.value); setSheetId(''); }}>
           <option value="">All thicknesses</option>
+          {/* the part's own thickness stays shown even when no such sheet is in the store (it was hidden behind "All") */}
+          {thk && !thicknesses.includes(thk) && <option value={thk}>{thk} mm — none in store</option>}
           {thicknesses.map((t) => <option key={t} value={t}>{t} mm</option>)}
         </select>
+        {thk && !thicknesses.includes(thk) && (
+          <p className="text-[11px] text-amber-700 mt-1">
+            No {thk} mm sheet in the store.{' '}
+            <button type="button" className="underline font-semibold cursor-pointer" onClick={() => { setThk(''); setSheetId(''); }}>Show all thicknesses</button>
+          </p>
+        )}
       </Field>
       <div>
         <span className={labelCls}>Sheet from store *</span>
