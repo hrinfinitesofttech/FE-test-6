@@ -9,6 +9,7 @@ import { ERPModal } from '../ui/ERPModal';
 import { DxfViewer } from '../designer/DxfViewer';
 import { btnGhost, btnPrimary, errText } from '../shared/ui';
 import { f, NEST } from '../shared/nesting';
+import { useProjectNo, UtfNo } from '../list/utfColumn';
 
 /** Pictures, PDF and DXF / DWG: what can be added to a part for the approver to check. */
 export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.gif,.bmp,.pdf,.dxf,.dwg';
@@ -320,25 +321,49 @@ export function PartFiles({ part: start, title, canAdd, mode, onClose, onChanged
   );
 }
 
+/** MS / SS from a material text ("M.S", "SS 304", "MS Plate"). */
+const steel = (m?: string) => (/^\s*S\.?S/i.test(m || '') ? 'SS' : /^\s*M\.?S/i.test(m || '') ? 'MS' : '');
+const mm = (v: any) => (v == null || v === '' ? '' : `${Number(v)} mm`);
+
 /**
- * The approver's check: each part of the plate with its drawing and the images added for it. Every part is ticked
- * "checked" after looking at it; then Approve. Reject sends the plate back to the store.
+ * The approver's check, everything on one screen: which project (UTF no.), the plate (material, thickness, size), and
+ * for each part its material, thickness, pieces to cut, drawing and images. A part whose thickness or material does
+ * not match the plate is marked red. Each part is ticked "checked"; then Approve, and only then can cutting start.
  */
 export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose: (approved: boolean) => void; onReject: (w: any) => void }) {
   const lines: any[] = work.lines || [];
+  const projectNo = useProjectNo();
   const [ok, setOk] = useState<Set<number>>(new Set());
   const [open, setOpen] = useState<{ line: number; file: number }>({ line: lines[0]?.id, file: 0 });
   const [busy, setBusy] = useState(false);
   const all = lines.length > 0 && lines.every((l) => ok.has(l.id));
-  const plate = (work.uses || []).filter((u: any) => u.quantity > Number(f(u, 'returned_qty') || 0)).map((u: any) => f(u, 'sheet_no')).join(', ');
+  const plates: any[] = (work.uses || []).filter((u: any) => u.quantity > Number(f(u, 'returned_qty') || 0));
+  const plate = plates[0];
+  const label = String(f(work, 'project_name') || '').split(' · ');
+  // the label starts with the project number ("UTF-26-99 · product · customer")
+  const utf = projectNo(label[0], f(work, 'project_id')) || label[0] || '';
+  const product = label.length > 2 ? label[1] : '';
+  const totalPieces = lines.reduce((t, l) => t + Number(l.quantity || 0), 0);
   const openLine = lines.find((l) => l.id === open.line);
   const openFile = openLine ? filesOf(openLine)[open.file] : null;
+  const toggle = (id: number) => setOk((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  /** What does not match the plate: thickness, MS / SS. */
+  const problems = (l: any): string[] => {
+    if (!plate) return [];
+    const out: string[] = [];
+    const pt = f(plate, 'thickness_mm'), lt = f(l, 'thickness_mm');
+    if (pt != null && lt != null && Number(pt) !== Number(lt)) out.push(`Plate is ${mm(pt)}, part is ${mm(lt)}`);
+    const pk = steel(plate.material), lk = steel(l.material);
+    if (pk && lk && pk !== lk) out.push(`Plate is ${pk}, part is ${lk}`);
+    return out;
+  };
 
   const approve = async () => {
     setBusy(true);
     try {
       await api.post(`${NEST}/works/${work.id}/accept/`, { checked: true });
-      toast.success(`${work.number} approved. Nesting can put the plate on the machine.`);
+      toast.success(`${work.number} approved. Nesting can put the plate on the machine and start cutting.`);
       onClose(true);
     } catch (e: any) {
       toast.error(errText(e));
@@ -346,63 +371,102 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
     setBusy(false);
   };
 
+  const fact = (title: string, value: React.ReactNode, wide = false) => (
+    <div className={`rounded-xl border border-slate-200 bg-white px-3 py-2 ${wide ? 'col-span-2' : ''}`}>
+      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{title}</div>
+      <div className="text-sm font-bold text-slate-800 mt-0.5 break-words min-w-0 overflow-hidden">{value || '—'}</div>
+    </div>
+  );
+
   return (
-    <ERPModal isOpen onClose={() => onClose(false)} size="5xl" title={`Check drawings & approve — ${work.number}`}
-      subtitle={`${work.project_name || f(work, 'project_name') || ''} · Plate ${plate || '—'} · ${lines.length} part(s) · from ${f(work, 'requested_by') || '—'}`}
+    <ERPModal isOpen onClose={() => onClose(false)} size="5xl" title={`Check & approve — ${work.number}`}
+      subtitle={`Asked by ${f(work, 'requested_by') || '—'}${f(work, 'requested_at') ? ` on ${new Date(f(work, 'requested_at')).toLocaleString('en-IN')}` : ''}`}
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-2 w-full">
           <span className={`text-xs font-semibold ${all ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {all ? 'All parts checked.' : `Tick each part after checking its drawing and images (${ok.size} of ${lines.length}).`}
+            {all ? 'All parts checked. Approve to let cutting start.' : `Tick each part after checking it (${ok.size} of ${lines.length}).`}
           </span>
           <div className="flex gap-2">
             <button className={btnGhost} disabled={busy} onClick={() => { onClose(false); onReject(work); }}><X className="w-3.5 h-3.5" /> Reject</button>
-            <button className={btnPrimary} disabled={busy || !all} onClick={approve}><ShieldCheck className="w-3.5 h-3.5" /> Drawings checked — Approve</button>
+            <button className={btnPrimary} disabled={busy || !all} onClick={approve}><ShieldCheck className="w-3.5 h-3.5" /> Checked — Approve</button>
           </div>
         </div>
       )}>
-      <div className="grid lg:grid-cols-[minmax(0,340px)_1fr] gap-3">
-        <div className="space-y-2">
-          {lines.map((l) => {
-            const files = filesOf(l);
-            const images = (l.images || []).length;
-            return (
-              <div key={l.id} className={`rounded-xl border p-2.5 text-xs ${ok.has(l.id) ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white'}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <b>{f(l, 'part_no')}</b> {f(l, 'part_name')}
-                    <div className="text-[11px] text-slate-500">
-                      {[l.material, f(l, 'thickness_mm') != null ? `${f(l, 'thickness_mm')} mm` : '', `${l.quantity} pcs`].filter(Boolean).join(' · ')}
-                      {l.revision > 0 ? ` · R${l.revision}` : ''}
-                    </div>
-                  </div>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${images ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-500'}`}>
-                    {images ? `${images} image(s)` : 'no image'}</span>
-                </div>
-                <div className="flex gap-1.5 overflow-x-auto mt-2">
-                  {files.map((file, i) => (
-                    <Thumb key={i} file={file} active={open.line === l.id && open.file === i} onClick={() => setOpen({ line: l.id, file: i })} />
-                  ))}
-                </div>
-                <label className="mt-2 flex items-center gap-2 font-semibold cursor-pointer">
-                  <input type="checkbox" className="w-4 h-4 accent-emerald-600" checked={ok.has(l.id)}
-                    onChange={() => setOk((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} />
-                  Checked — design is right
-                </label>
-              </div>
-            );
-          })}
+      <div className="space-y-3">
+        {/* 1. what and for whom */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {fact('UTF no.', <UtfNo value={utf} />)}
+          {fact('Product', product)}
+          {fact('Customer', f(work, 'customer_name'), false)}
+          {fact('Needed by', f(work, 'required_date'))}
+          {fact('Plate', plate ? `${f(plate, 'sheet_no')} · ${plate.material || ''} ${mm(f(plate, 'thickness_mm'))}` : '—', true)}
+          {fact('Plate size', plate && f(plate, 'length_mm') ? `${Number(f(plate, 'length_mm'))} × ${Number(f(plate, 'width_mm'))} mm · ${plates.reduce((t, u) => t + u.quantity - Number(f(u, 'returned_qty') || 0), 0)} plate(s)` : '—')}
+          {fact('Pieces to cut', `${totalPieces} pcs · ${lines.length} part(s)`)}
         </div>
-        <div className="min-w-0">
-          {openFile ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span><b>{f(openLine, 'part_no')}</b> · {openFile.name} <span className="text-slate-500">· {openFile.note}</span></span>
+        {f(work, 'remarks') && <p className="text-xs p-2 rounded-lg bg-slate-50 border border-slate-200"><b>Remarks:</b> {f(work, 'remarks')}</p>}
+
+        {/* 2. each part: material, thickness, pieces, drawing and images */}
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-xs">
+            <thead className="bg-crm-brand-700 text-white">
+              <tr>
+                <th className="p-2 text-left">Checked</th>
+                <th className="p-2 text-left">Part no.</th>
+                <th className="p-2 text-left">Part name</th>
+                <th className="p-2 text-left">Material</th>
+                <th className="p-2 text-left">Thickness</th>
+                <th className="p-2 text-right">Pieces to cut</th>
+                <th className="p-2 text-left">Drawing &amp; images (click to see)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {lines.map((l) => {
+                const bad = problems(l);
+                const files = filesOf(l);
+                return (
+                  <tr key={l.id} className={ok.has(l.id) ? 'bg-emerald-50/70' : bad.length ? 'bg-rose-50/60' : 'bg-white'}>
+                    <td className="p-2">
+                      <input type="checkbox" className="w-5 h-5 accent-emerald-600 cursor-pointer" checked={ok.has(l.id)} onChange={() => toggle(l.id)}
+                        aria-label={`Checked ${f(l, 'part_no')}`} />
+                    </td>
+                    <td className="p-2 font-bold whitespace-nowrap">{f(l, 'part_no')}{l.revision > 0 && <span className="ml-1 text-[10px] text-amber-700">R{l.revision}</span>}</td>
+                    <td className="p-2 min-w-[140px]">{f(l, 'part_name')}
+                      {bad.map((b) => <div key={b} className="mt-0.5 text-[11px] font-bold text-rose-700">⚠ {b}</div>)}
+                      {!(l.images || []).length && <div className="mt-0.5 text-[11px] text-amber-700">No image added</div>}
+                    </td>
+                    <td className="p-2 font-semibold">{l.material || '—'}</td>
+                    <td className="p-2 font-semibold whitespace-nowrap">{mm(f(l, 'thickness_mm')) || '—'}</td>
+                    <td className="p-2 text-right text-sm font-black tabular-nums">{l.quantity}</td>
+                    <td className="p-2">
+                      <div className="flex gap-1.5 overflow-x-auto max-w-[420px]">
+                        {files.map((file, i) => (
+                          <Thumb key={i} file={file} active={open.line === l.id && open.file === i} onClick={() => setOpen({ line: l.id, file: i })} />
+                        ))}
+                        {!files.length && <span className="text-slate-400">—</span>}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 3. the drawing / image picked above, big */}
+        {openFile ? (
+          <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span><b>{f(openLine, 'part_no')} {f(openLine, 'part_name')}</b> · {openFile.name} <span className="text-slate-500">· {openFile.note}</span></span>
+              <div className="flex gap-1.5">
                 <a className={btnGhost} href={openFile.url} download={openFile.name}><Download className="w-3.5 h-3.5" /> Download</a>
+                {openLine && !ok.has(openLine.id) && (
+                  <button className={btnPrimary} onClick={() => toggle(openLine.id)}><Check className="w-3.5 h-3.5" /> Mark {f(openLine, 'part_no')} checked</button>
+                )}
               </div>
-              <FileView file={openFile} />
             </div>
-          ) : <p className="text-xs text-slate-500 py-10 text-center">Click a drawing or image on the left to see it here.</p>}
-        </div>
+            <FileView file={openFile} />
+          </div>
+        ) : <p className="text-xs text-slate-500 py-6 text-center">Click a drawing or image above to see it big.</p>}
       </div>
     </ERPModal>
   );
