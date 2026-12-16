@@ -16,6 +16,7 @@ import {
   Box,
 } from 'lucide-react';
 import { formatCurrency } from '../../../lib/utils';
+import { NEST_STORE, useNestingSheets } from '../../../components/store/nestingStock';
 
 interface StockRow {
   id: string;
@@ -38,8 +39,9 @@ interface StockRow {
 
 export default function StockMatrixPage() {
   const { stockBalances = [], itemMasters = [], isInitialLoading } = useERP();
+  const { sheets: nestSheets } = useNestingSheets();
 
-  const stockRows: StockRow[] = useMemo(() => {
+  const storeRows: StockRow[] = useMemo(() => {
     // If stockBalances array exists, use it
     if (stockBalances.length > 0) {
       return stockBalances.map((s: any, idx: number) => {
@@ -110,6 +112,31 @@ export default function StockMatrixPage() {
     });
   }, [stockBalances, itemMasters]);
 
+  // the nesting sheet store is part of the store's stock too (sheets are changed in Nesting -> Sheet Store)
+  const stockRows: StockRow[] = useMemo(() => {
+    const g = (v: number) => String(Number(v.toFixed(3)));
+    const sheetRows: StockRow[] = (nestSheets || []).map((sh) => ({
+      id: `nest-${sh.id}`,
+      itemRefId: '',
+      itemCode: sh.sheetNo,
+      itemName: `${sh.offcut ? 'Reusable piece' : 'Sheet'} ${sh.material} ${sh.grade} ${g(sh.thickness)}mm`
+        + `${sh.length && sh.width ? ` ${g(sh.length)}x${g(sh.width)}` : ''}${sh.customer ? ` (customer: ${sh.customer})` : ''}`
+        + `${sh.kgEach ? ` · ≈ ${g(sh.quantity * sh.kgEach)} kg` : ''}`,
+      category: NEST_STORE,
+      currentStock: sh.quantity,
+      allocatedStock: 0,
+      availableStock: sh.quantity,
+      uom: 'NOS',
+      reorderLevel: 0,
+      standardCost: 0,
+      totalValuation: 0,
+      warehouseLocation: NEST_STORE,
+      binLocation: sh.location || '—',
+      status: sh.quantity > 0 ? 'In Stock' : 'Out of Stock',
+    }));
+    return [...storeRows, ...sheetRows];
+  }, [storeRows, nestSheets]);
+
   const columns: ERPColumn<StockRow>[] = useMemo(
     () => [
       {
@@ -118,7 +145,7 @@ export default function StockMatrixPage() {
         isCodeLink: true,
         cell: (row) => (
           <Link
-            href={row.itemRefId ? `/store/items/${encodeURIComponent(row.itemRefId)}/edit` : '/store/items'}
+            href={row.category === NEST_STORE ? '/nesting/store' : row.itemRefId ? `/store/items/${encodeURIComponent(row.itemRefId)}/edit` : '/store/items'}
             className="font-mono font-bold text-xs text-crm-brand-700 hover:underline"
           >
             {row.itemCode}

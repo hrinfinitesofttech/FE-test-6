@@ -10,6 +10,7 @@ import { request } from '@/lib/apiClient';
 import { ItemListImport } from '../../../components/store/ItemListImport';
 import { StockInDialog } from '../../../components/store/StockInDialog';
 import { useCategoryTree } from '../../../components/store/catalog';
+import { NEST_STORE, NestingSheetTable, useNestingSheets } from '../../../components/store/nestingStock';
 import {
   CheckCircle2,
   Eye,
@@ -116,6 +117,8 @@ export default function ItemMasterListPage() {
 
   // Filter & Category States
   const { tree } = useCategoryTree();
+  const { sheets: nestSheets } = useNestingSheets();
+  const nestCount = (nestSheets || []).reduce((t, s) => t + s.quantity, 0);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [subFilter, setSubFilter] = useState('ALL');
   const [stockInItem, setStockInItem] = useState<ItemMaster | null>(null);
@@ -617,6 +620,18 @@ export default function ItemMasterListPage() {
               </button>
             );
           })}
+          {nestSheets && nestSheets.length > 0 && (
+            <button
+              type="button"
+              onClick={() => { setSelectedCategoryFilter(selectedCategoryFilter === NEST_STORE ? 'ALL' : NEST_STORE); setSubFilter('ALL'); }}
+              title="Sheets and reusable pieces of the nesting store"
+              className={`shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                selectedCategoryFilter === NEST_STORE ? 'bg-teal-700 border-teal-700 text-white' : 'bg-teal-50 border-teal-200 text-teal-900 hover:border-teal-400'
+              }`}
+            >
+              ▦ {NEST_STORE} <span className={`font-mono ${selectedCategoryFilter === NEST_STORE ? 'text-white/80' : 'text-teal-500'}`}>{nestCount}</span>
+            </button>
+          )}
         </div>
         {subCounts.length > 0 && (
           <div className="mx-4 sm:mx-6 -mt-2 flex gap-1.5 overflow-x-auto pb-1" title="Sub categories">
@@ -638,7 +653,8 @@ export default function ItemMasterListPage() {
           </div>
         )}
 
-      {/* Main List Layout */}
+      {/* Main List Layout (or the nesting sheets when their chip is picked) */}
+      {selectedCategoryFilter === NEST_STORE ? <NestingSheetTable sheets={nestSheets} /> : (
       <ERPListPageLayout<ItemMaster>
         breadcrumbs={['DASHBOARD', 'STORE', 'ITEM MASTER']}
         title="Item Master (Store Inward & Material Directory)"
@@ -695,6 +711,7 @@ export default function ItemMasterListPage() {
           </div>
         }
       />
+      )}
 
       <StockInDialog
         item={stockInItem}
