@@ -27,34 +27,44 @@ function flatten(box: Element, value: Element) {
   });
 }
 
-function tag(card: HTMLElement) {
-  if (card.hasAttribute('data-stat')) return;
-  if (card.querySelector(NOT_A_STAT) || (card.textContent || '').trim().length > 140) return;
+type Plan = { card: HTMLElement; value: Element; body: Element; side: boolean };
+
+/** Works out how a box is laid out (reads only). */
+function plan(card: HTMLElement): Plan | null {
+  if (card.hasAttribute('data-stat')) return null;
+  if (card.querySelector(NOT_A_STAT) || (card.textContent || '').trim().length > 140) return null;
   const value = findValue(card);
-  if (!value) return;
+  if (!value) return null;
 
   // Layout A: [ text block | icon ] side by side. Layout B: label row, number, note stacked.
   const kids = Array.from(card.children);
   const style = getComputedStyle(card);
-  const sideBySide =
+  const side =
     style.display === 'flex' && style.flexDirection === 'row' && kids.length === 2 && kids[0].contains(value) && kids[0] !== value && kids[0].children.length >= 2;
+  return { card, value, body: side ? kids[0] : card, side };
+}
 
-  card.setAttribute('data-stat', sideBySide ? 'side' : 'stack');
+/** Tags a box (writes only). */
+function tag({ card, value, body, side }: Plan) {
+  card.setAttribute('data-stat', side ? 'side' : 'stack');
   value.setAttribute('data-stat-value', '');
-  const body = sideBySide ? kids[0] : card;
   body.setAttribute('data-stat-body', '');
   flatten(body, value);
 }
 
 function scan(root: Element) {
+  // every box is read first and tagged after: a style read right after a write made the browser lay the page
+  // out again for each box (half a second on the dashboards)
+  const plans: Plan[] = [];
   root.querySelectorAll<HTMLElement>('[class*="grid-cols"]').forEach((grid) => {
     const cards = Array.from(grid.children)
       .map((c) => (c.children.length === 1 && !findValueSelf(c) ? c.firstElementChild : c) as HTMLElement | null)
       .filter((c): c is HTMLElement => !!c && !c.classList.contains('erp-card'));
     // a stat row = at least two sibling boxes that each carry a big number
     const stats = cards.filter((c) => /rounded/.test(cls(c)) && !c.querySelector(NOT_A_STAT) && findValue(c));
-    if (stats.length >= 2) stats.forEach(tag);
+    if (stats.length >= 2) stats.forEach((c) => { const p = plan(c); if (p) plans.push(p); });
   });
+  plans.forEach(tag);
 }
 
 const findValueSelf = (el: Element) => /rounded/.test(cls(el));
@@ -203,7 +213,7 @@ function clipText(root: Element) {
   root.querySelectorAll<HTMLElement>('table tbody td:not([colspan]):not([data-actions])').forEach((td) => {
     const holders = td.childElementCount === 0 ? [td] : Array.from(td.querySelectorAll<HTMLElement>('*')).filter((e) => e.childElementCount === 0 && !(e instanceof SVGElement));
     holders.forEach((el) => {
-      if (el.closest(NO_CLIP) || (el.textContent || '').trim().length < 12) return;
+      if ((el.textContent || '').trim().length < 12 || el.closest(NO_CLIP)) return;   // cheap test first
       if (/(^|\s)(truncate|line-clamp-\d)/.test(cls(el))) { if (!el.title) own.push(el); return; }
       // remember how the element was laid out: a second line (block) must stay on its own line
       if (!el.hasAttribute('data-clip')) newTags.push([el, el === td ? 'cell' : getComputedStyle(el).display === 'inline' ? 'inline' : 'block']);

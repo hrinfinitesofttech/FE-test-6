@@ -56,11 +56,16 @@ export default function ProjectListPage() {
 
   // Customer POs that do not yet have a project created
   const availableCustomerPOs = useMemo(() => {
+    // looked up once instead of walking every project for every PO
+    const poNumbers = new Set<string>();
+    const poIds = new Set<unknown>();
+    projectJobs.forEach((prj) => {
+      if (prj.customerPoNumber) poNumbers.add(prj.customerPoNumber.trim().toLowerCase());
+      if ((prj as any).customerPoId) poIds.add((prj as any).customerPoId);
+    });
     return customerPOs.filter((po) => {
-      const alreadyHasProject = projectJobs.some((prj) =>
-        (prj.customerPoNumber && prj.customerPoNumber.trim().toLowerCase() === po.poNumber.trim().toLowerCase()) ||
-        ((prj as any).customerPoId && (prj as any).customerPoId === po.id)
-      ) || po.status === 'project_created';
+      const alreadyHasProject =
+        poNumbers.has(po.poNumber.trim().toLowerCase()) || poIds.has(po.id) || po.status === 'project_created';
       return !alreadyHasProject;
     });
   }, [customerPOs, projectJobs]);
@@ -68,15 +73,19 @@ export default function ProjectListPage() {
   // Leads that do not yet have a project (not lost, and not already covered by an unassigned Customer PO)
   const availableLeads = useMemo(() => {
     const norm = (v?: string) => (v || '').trim().toLowerCase();
+    const leadIds = new Set<unknown>();
+    const projectNames = new Set<string>();
+    projectJobs.forEach((prj) => {
+      leadIds.add((prj as any).leadId);
+      projectNames.add(norm(prj.customerName));
+    });
+    const openPONames = new Set(availableCustomerPOs.map((po) => norm(po.customerName)));
     return (leads || []).filter((l) => {
       if (['lost', 'rejected', 'disqualified'].includes(norm(l.status))) return false;
       const name = norm(l.companyName);
-      const hasProject = projectJobs.some(
-        (prj) => (prj as any).leadId === l.id || norm(prj.customerName) === name
-      );
+      const hasProject = leadIds.has(l.id) || projectNames.has(name);
       if (hasProject) return false;
-      const hasOpenPO = availableCustomerPOs.some((po) => norm(po.customerName) === name);
-      return !hasOpenPO;
+      return !openPONames.has(name);
     });
   }, [leads, projectJobs, availableCustomerPOs]);
 

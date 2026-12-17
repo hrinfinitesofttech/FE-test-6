@@ -558,6 +558,11 @@ body.erp-print-landscape {
     print-color-adjust: exact !important;
   }
 
+  /* company logo at the top of a printed page */
+  .erp-print-logo { padding-bottom: 5px; margin-bottom: 8px; border-bottom: 1.5px solid #1B3F73; }
+  .erp-print-logo img { height: 15mm; width: auto; object-fit: contain; }
+  body.erp-printing-active .erp-print-logo { display: none !important; }
+
   /* 2. Hide all ERP navigation chrome, sidebars, headers, floating menus, dialog overlays */
   aside,
   header,

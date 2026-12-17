@@ -197,15 +197,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pageAreaCleanup.current = null;
     if (!node) return;
     const root = document.documentElement;
+    const last: Record<string, string> = {};
+    const put = (name: string, px: number) => {
+      const v = `${Math.max(0, px)}px`;
+      // a variable on <html> restyles the whole page: only write it when it really changed
+      if (last[name] !== v) { last[name] = v; root.style.setProperty(name, v); }
+    };
     const apply = () => {
       const r = node.getBoundingClientRect();
-      root.style.setProperty('--page-top', `${Math.max(0, r.top)}px`);
-      root.style.setProperty('--page-left', `${Math.max(0, r.left)}px`);
-      root.style.setProperty('--page-right', `${Math.max(0, window.innerWidth - r.right)}px`);
-      root.style.setProperty('--page-bottom', `${Math.max(0, window.innerHeight - r.bottom)}px`);
+      put('--page-top', r.top);
+      put('--page-left', r.left);
+      put('--page-right', window.innerWidth - r.right);
+      put('--page-bottom', window.innerHeight - r.bottom);
     };
-    apply();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
+    // The observer reports the box once right after the first layout (before paint), so measuring here
+    // as well only forced an extra full layout of the page while it was being built.
+    if (!ro) apply();
     ro?.observe(node);
     window.addEventListener('resize', apply);
     pageAreaCleanup.current = () => {
@@ -287,6 +295,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           data-no-edit={perms.edit ? undefined : ''}
           data-no-delete={perms.delete ? undefined : ''}
         >
+          {/* printed pages (browser Print / Save as PDF) start with the company logo */}
+          <div className="erp-print-logo hidden print:block" aria-hidden="true">
+            <img src="/login/uma-logo.png" alt="" />
+          </div>
           <div className="erp-crumbrow pb-2">
             <Breadcrumbs />
           </div>

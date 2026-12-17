@@ -7,6 +7,9 @@ import { Briefcase, Search, DollarSign, TrendingUp, Layers } from 'lucide-react'
 export default function ProjectCostingPage() {
   const { projectJobs } = useERP();
   const [searchTerm, setSearchTerm] = useState('');
+  // 1,300+ project cards at once made the page slow to open: show them in steps
+  const STEP = 60;
+  const [shown, setShown] = useState(STEP);
 
   const filtered = projectJobs.filter(
     (p) =>
@@ -36,14 +39,14 @@ export default function ProjectCostingPage() {
             type="text"
             placeholder="Search project code or name..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setShown(STEP); }}
             className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl pl-9 pr-4 py-2 text-xs text-[color:var(--crm-text-primary)]"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filtered.map((proj) => {
+        {filtered.slice(0, shown).map((proj) => {
           const contractVal = proj.totalOrderValue || 4500000;
           const budgetCost = Math.round(contractVal * 0.7);
           const actualCost = Math.round(contractVal * 0.68);
@@ -79,6 +82,18 @@ export default function ProjectCostingPage() {
           );
         })}
       </div>
+
+      {filtered.length > shown && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + STEP)}
+            className="px-4 py-2 rounded-xl border border-[color:var(--crm-border-default)] bg-white text-xs font-semibold text-[color:var(--crm-text-primary)] hover:border-sky-500/40"
+          >
+            Show more ({filtered.length - shown} more)
+          </button>
+        </div>
+      )}
     </div>
   );
 }

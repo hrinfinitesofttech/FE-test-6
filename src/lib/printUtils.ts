@@ -17,6 +17,33 @@ export interface PrintOptions {
   autoPageBreak?: boolean;
 }
 
+/** The company logo, as an absolute URL (the print frame / window has no base URL of its own). */
+export const COMPANY_LOGO_PATH = '/login/uma-logo.png';
+export const companyLogoUrl = () => (typeof window === 'undefined' ? COMPANY_LOGO_PATH : `${window.location.origin}${COMPANY_LOGO_PATH}`);
+
+/** A logo strip for the top of a printed document; left out when the document already shows the logo. */
+function letterhead(element: HTMLElement): string {
+  if (element.querySelector('img[src*="uma-logo"]')) return '';
+  return `<div class="erp-print-letterhead" style="display:flex;align-items:center;padding:0 0 5px;margin:0 0 8px;border-bottom:1.5px solid #1B3F73;">
+    <img src="${companyLogoUrl()}" alt="UMA Techno Fab" style="height:15mm;width:auto;object-fit:contain;" />
+  </div>`;
+}
+
+/** Waits until the pictures of the print document are loaded (at most 2.5 s), so the logo is never missing. */
+function imagesReady(doc: Document): Promise<void> {
+  return new Promise((resolve) => {
+    const waiting = Array.from(doc.images).filter((img) => !img.complete);
+    if (!waiting.length) return resolve();
+    let left = waiting.length;
+    const done = () => { left -= 1; if (left <= 0) resolve(); };
+    waiting.forEach((img) => {
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+    });
+    setTimeout(resolve, 2500);
+  });
+}
+
 export function printContent(
   target: string | HTMLElement | null,
   options?: PrintOptions
@@ -117,6 +144,7 @@ export function printContent(
         </head>
         <body>
           <div style="width: 100%; max-width: 100%; margin: 0 auto; padding: 0;">
+            ${letterhead(element)}
             ${element.outerHTML}
           </div>
         </body>
@@ -126,7 +154,8 @@ export function printContent(
 
     // 5. Trigger print after iframe renders styles & assets
     iframe.contentWindow?.focus();
-    setTimeout(() => {
+    setTimeout(async () => {
+      await imagesReady(doc);
       try {
         iframe.contentWindow?.print();
       } catch (printErr) {

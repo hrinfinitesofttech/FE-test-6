@@ -229,13 +229,26 @@ export default function PurchaseRequestsPage() {
   // ---------------------------------------------------------------------------
   // DEFAULT STANDARD TERMS (with Headlines matching Quotations format)
   // ---------------------------------------------------------------------------
+  // the terms printed on the company's REQUIRE letter (the e-mailed PDF uses the same)
   const defaultTerms = [
+    'All are required to deliver material strictly along with required /applicable document as (1) Delivery Challan (2)Commercial invoice (Original +Duplicate) (3)Test & guarantee certificates etc.',
+    'Please submit your challan & invoices in duplicate and in English only.',
+    'No revision in rate shall be accepted without written confirmation.',
+    'No packing, forwarding, delivery charges will be allowed unless specifically authorized by the company in writing.',
+    'Material if rejected. It will be your duty to lift the material within one week from the date of rejection (GRN). We will not be responsible for such rejected material lying within our premises.',
+  ];
+  // the short terms this screen used to fill in: an RFQ that still has only these shows the letter's terms
+  const OLD_DEFAULT_TERMS = [
     'Delivery: Material strictly along with Delivery Challan, Tax Invoice & Test Certificate (TC).',
     'Documentation: Please submit your challan & invoices in duplicate and in English only.',
     'Rate Validity: No revision in rate shall be accepted without written confirmation.',
     'Freight & Packaging: No packing, forwarding, delivery charges will be allowed unless authorized in writing.',
     'Rejection: Rejected material must be lifted within one week from the date of rejection (GRN).',
   ];
+  const letterTerms = (terms?: string[]) => {
+    const own = (terms || []).map((t) => String(t || '').trim()).filter(Boolean);
+    return own.length && !own.every((t) => OLD_DEFAULT_TERMS.includes(t)) ? own : defaultTerms;
+  };
 
   // Helper for today's formatted date (e.g. 18.10.2026)
   const getTodayFormattedDate = () => {
@@ -1699,24 +1712,21 @@ export default function PurchaseRequestsPage() {
             <div className="p-4 sm:p-6 overflow-y-auto bg-slate-100 flex justify-center print:p-0 print:overflow-visible print:bg-white print:block">
               <div id="printable-rfq-letter" className="bg-white text-black p-6 sm:p-8 border-2 border-slate-900 max-w-3xl w-full mx-auto shadow-lg font-sans text-xs print:p-2 print:border-2 print:border-black print:shadow-none print:max-w-full print:w-full">
                 {/* 1. Official Header */}
-                <div className="border-b-2 border-slate-900 pb-2 flex items-center justify-between">
+                <div className="border-b-2 border-slate-900 pb-2 flex items-end justify-between gap-3" style={{ fontFamily: '"Times New Roman", Times, serif' }}>
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-amber-900 text-white font-black text-xl flex items-center justify-center rounded print:border print:border-black">
-                      U
-                    </div>
-                    <div>
-                      <h1 className="text-xl font-black tracking-wider text-slate-900">
-                        UMA TECHNOFAB
-                      </h1>
-                      <p className="text-[10px] text-slate-700 font-semibold uppercase">
-                        Manufacturers of Dairy, Chemical, Food & Pharma Machinery
-                      </p>
+                    <img src="/login/uma-logo.png" alt="Uma Techno Fab" className="h-16 w-auto object-contain" />
+                    <div className="text-[11px] leading-snug text-slate-900">
+                      <h1 className="text-2xl font-bold leading-tight">Uma Technofab</h1>
+                      <div className="font-bold">Survey No.1040/3 , Village Rajpur ,</div>
+                      <div className="font-bold">Mehsana Highway, Nr.Sandvik Tube Ta.Kadi,</div>
+                      <div className="font-bold">Dist : Mehsana</div>
+                      <div>Email:- umatechnofab@gmail.com</div>
+                      <div>G.S.T.NO:24AAEFU9027H1Z3</div>
                     </div>
                   </div>
-                  <div className="text-right text-[10px] text-slate-700 font-mono">
-                    <div>Kadi - Mehsana Highway, Rajpur</div>
-                    <div>Dist. Mehsana, Gujarat - 382715</div>
-                    <div>Email: info@umatechnofab.com</div>
+                  <div className="text-right text-[11px] text-slate-900 leading-snug">
+                    <div>Mobile No.:9925011676</div>
+                    <div>Phone No. :02764 233976</div>
                   </div>
                 </div>
 
@@ -1769,12 +1779,10 @@ export default function PurchaseRequestsPage() {
                     </div>
                     <div className="grid grid-cols-2 divide-x divide-slate-900">
                       <div className="p-1 font-bold">REQ.NO: {selectedRequest.rfqNumber}</div>
-                      <div className="p-1 font-bold">
-                        PROJECT: <span className="font-mono">{selectedRequest.projectId || 'General'}</span>
-                      </div>
+                      <div className="p-1 font-bold">SURCHARGES: NIL</div>
                     </div>
                     <div className="grid grid-cols-2 divide-x divide-slate-900">
-                      <div className="p-1 font-bold">BUYER: {selectedRequest.buyer || 'Uma Technofab.'}</div>
+                      <div className="p-1 font-bold">BUYER: {selectedRequest.buyer || 'Uma Techno fab.'}</div>
                       <div className="p-1 font-bold">TAXES: {selectedRequest.taxes || 'AS APPLICABLE.'}</div>
                     </div>
                     <div className="grid grid-cols-2 divide-x divide-slate-900">
@@ -1791,7 +1799,7 @@ export default function PurchaseRequestsPage() {
 
                 {/* 4. Subject Line */}
                 <div className="p-2 border-b-2 border-slate-900 font-black text-xs uppercase bg-slate-50">
-                  {selectedRequest.subject || 'Sub:- REQUIRE FOR MATERIAL PURCHASE INQUIRY'}
+                  Sub:- {(selectedRequest.subject || 'REQUIRE FOR MATERIAL PURCHASE INQUIRY').replace(/^\s*sub\s*:?-?\s*/i, '')}
                 </div>
 
                 {/* 5. Material Table */}
@@ -1876,10 +1884,7 @@ export default function PurchaseRequestsPage() {
                       TERMS & CONDITIONS
                     </span>
                     <ol className="list-decimal pl-4 space-y-1 text-slate-900 text-[10px]">
-                      {(selectedRequest.terms && selectedRequest.terms.length > 0
-                        ? selectedRequest.terms
-                        : defaultTerms
-                      ).map((term, tIdx) => {
+                      {letterTerms(selectedRequest.terms).map((term, tIdx) => {
                         const colonIdx = term.indexOf(':');
                         const hasHeadline = colonIdx !== -1 && colonIdx < 30;
                         const headline = hasHeadline ? term.slice(0, colonIdx + 1) : '';

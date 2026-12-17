@@ -3317,12 +3317,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const STALE_TIME_MS = 60000; // 1 minute smart cache window
 
   // 1. Initial Application Shell Bootstrap (Only Core Authentication, Company, Numbers, Departments, Roles, Employees)
+  // The signed-in user's own record is asked again at most once a minute (it was asked at every background refresh).
+  const meAskedAt = useRef(0);
   const syncBootstrap = useCallback(async (force = false) => {
     const now = Date.now();
     if (!force && lastSyncTimes.current['bootstrap'] && now - lastSyncTimes.current['bootstrap'] < STALE_TIME_MS) return;
+    const askMe = force || now - meAskedAt.current > STALE_TIME_MS;
+    if (askMe) meAskedAt.current = now;
     try {
       const results = await Promise.allSettled([
-        api.auth.me(),
+        askMe ? api.auth.me() : Promise.resolve(null),
         api.company.get(),
         api.numbering.list(),
         api.departments.list(),
@@ -5261,9 +5265,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       production: syncProduction, maintenance: syncMaintenance, hr: syncHR, accounting: syncAccounting,
       integration: syncIntegration,
     };
-    const onRefreshed = () => {
-      lastSyncTimes.current['bootstrap'] = 0;
-      syncBootstrap().catch(() => {});
+    const BOOT = ['/company', '/numbering', '/departments', '/roles', '/employees', '/designations', '/directory', '/auth/'];
+    const onRefreshed = (e: Event) => {
+      // the company / people lists are read again only when one of them was the list refreshed
+      const list: string[] = Array.isArray((e as CustomEvent).detail) ? (e as CustomEvent).detail : [];
+      if (!list.length || list.some((ep) => BOOT.some((b) => String(ep).includes(b)))) {
+        lastSyncTimes.current['bootstrap'] = 0;
+        syncBootstrap().catch(() => {});
+      }
       loadedModulesRef.current.forEach((k) => {
         if (!runners[k]) return;
         lastSyncTimes.current[k] = 0;
@@ -5274,8 +5283,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('uma-api-refreshed', onRefreshed);
   }, [syncBootstrap, syncCRM, syncProjects, syncDesigner, syncPurchase, syncStore, syncProduction, syncMaintenance, syncHR, syncAccounting, syncIntegration]);
 
-  // Initial Mount: FAST BOOTSTRAP ONLY (Only core session and masters)
+  // Initial Mount: FAST BOOTSTRAP ONLY (Only core session and masters). Not on the sign-in page: without a token every
+  // call is refused, and signing in loads the bootstrap itself.
   useEffect(() => {
+    if (typeof window !== 'undefined' && !localStorage.getItem('access_token')) return;
     syncBootstrap().catch(() => {});
   }, [syncBootstrap]);
 
@@ -5504,7 +5515,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         [byProjectId, prj.id], [byProjectId, prj.projectNumber], [byJobNumber, prj.jobNumber], [byJobNumber, prj.id],
         [byProjectNumber, prj.projectNumber], [byProjectNumber, prj.id],
       ]);
-      if (currentStages.length === 0) {
+      // A finished job (most are imported history: 1300+ completed jobs) gets no made-up "pending" stages and tasks:
+      // building 16 of them for every old job took seconds on each page load and showed work that was long done.
+      const finished = ['completed', 'cancelled', 'dispatched', 'closed'].includes(String(prj.status || '').toLowerCase())
+        || Number(prj.progressPercent) >= 100;
+      if (currentStages.length === 0 && !finished) {
         const isPlanningSaved =
           prj.isPlanningSaved ||
           (prj as any).is_planning_saved ||

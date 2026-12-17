@@ -128,14 +128,31 @@ export default function PurchaseDashboardPage() {
   ];
 
   // Chart 4: Job-wise Purchase Spend (100% real calculations, zero Math.random)
-  const jobSpendData = projectJobs.map(job => {
-    const jobPOs = purchaseOrders.filter(po => po.jobId === job.id || po.jobNumber === job.jobNumber);
-    const totalCost = jobPOs.reduce((sum, po) => sum + (Number(po.grandTotal) || 0), 0);
-    return {
-      jobNo: job.jobNumber,
-      cost: totalCost > 0 ? Number((totalCost / 100000).toFixed(2)) : 0, // in Lakhs
-    };
+  // Only jobs that have purchase value, biggest first: one bar per job for all
+  // (mostly closed) jobs made the chart unreadable and slow to draw.
+  const poByJobId = new Map<string, number>();
+  const poByJobNo = new Map<string, number>();
+  purchaseOrders.forEach(po => {
+    const amt = Number(po.grandTotal) || 0;
+    if (po.jobId) poByJobId.set(String(po.jobId), (poByJobId.get(String(po.jobId)) || 0) + amt);
+    if (po.jobNumber) poByJobNo.set(String(po.jobNumber), (poByJobNo.get(String(po.jobNumber)) || 0) + amt);
   });
+  const jobSpendData = projectJobs
+    .map(job => {
+      // Same sum as before: every PO whose jobId or jobNumber matches, counted once.
+      const totalCost = purchaseOrders.length && (poByJobId.has(String(job.id)) || poByJobNo.has(String(job.jobNumber)))
+        ? purchaseOrders
+          .filter(po => po.jobId === job.id || po.jobNumber === job.jobNumber)
+          .reduce((sum, po) => sum + (Number(po.grandTotal) || 0), 0)
+        : 0;
+      return {
+        jobNo: job.jobNumber,
+        cost: totalCost > 0 ? Number((totalCost / 100000).toFixed(2)) : 0, // in Lakhs
+      };
+    })
+    .filter(j => j.cost > 0)
+    .sort((a, b) => b.cost - a.cost)
+    .slice(0, 15);
 
   // Chart 5: Material Shortage Category Split (From real MRP shortages)
   const shortageCategories: Record<string, number> = {};
@@ -445,6 +462,9 @@ export default function PurchaseDashboardPage() {
             </div>
           </div>
           <div className="h-60 w-full">
+            {jobSpendData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-[color:var(--crm-text-secondary)]">No purchase orders linked to a job yet</div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={jobSpendData}>
                 <XAxis dataKey="jobNo" stroke="#64748B" fontSize={11} tickLine={false} />
@@ -464,6 +484,7 @@ export default function PurchaseDashboardPage() {
                 <Bar dataKey="cost" fill="#F59E0B" radius={[8, 8, 0, 0]} barSize={24} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>

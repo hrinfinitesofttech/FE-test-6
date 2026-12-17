@@ -39,7 +39,8 @@ function printPage(title: string, body: string, landscape = false) {
     body{font:11px Arial,sans-serif;color:#111;margin:0}h2{margin:0 0 2px;font-size:16px}p{margin:0 0 8px}
     table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #888;padding:3px 5px;text-align:left}
     th{background:#eee}.n{text-align:right;white-space:nowrap}.sign{margin-top:36px;display:flex;justify-content:space-between}
-  </style><h2>UMA TECHNO FAB</h2>${body}<script>window.onload=()=>window.print()</script>`);
+    .logo{height:14mm;width:auto;display:block;margin-bottom:4px}
+  </style><img class="logo" src="${window.location.origin}/login/uma-logo.png" alt="UMA Techno Fab" /><h2>UMA TECHNO FAB</h2>${body}<script>window.onload=()=>window.print()</script>`);
   w.document.close();
   return true;
 }
