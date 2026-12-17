@@ -2,7 +2,7 @@
 
 import { DateInput } from '@/components/ui/DateInput';
 import { withPeriod } from '../../../../lib/poPeriod';
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useERP } from '@/context/ERPContext';
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
+import SearchableSelect, { SearchOption } from '@/components/common/SearchableSelect';
 
 function CustomerPOFormContent() {
   const router = useRouter();
@@ -53,9 +54,11 @@ function CustomerPOFormContent() {
   );
   const latestRev = matchedQuotation?.revisions?.[matchedQuotation.revisions.length - 1];
 
-  // Auto-fill from Quotation
+  // Auto-fill from Quotation: once for each quotation picked, so a refresh of the lists does not overwrite edits
+  const filledFrom = useRef('');
   useEffect(() => {
-    if (matchedQuotation) {
+    if (matchedQuotation && filledFrom.current !== matchedQuotation.id) {
+      filledFrom.current = matchedQuotation.id;
       const qSummary = matchedQuotation.latestSummary;
       const rev = latestRev;
       const cust = customers.find(
@@ -91,18 +94,42 @@ function CustomerPOFormContent() {
     }
   }, [matchedQuotation, latestRev, customers]);
 
+  /** Changing the quotation (or going to a direct PO) clears everything the earlier quotation had filled in. */
+  const handleQuotationChange = (id: string) => {
+    if (id === selectedQuotationId) return;
+    filledFrom.current = '';
+    setSelectedQuotationId(id);
+    setCustomerId('');
+    setCustomerName('');
+    setContactPerson('');
+    setContactMobile('');
+    setContactEmail('');
+    setPoAmount(0);
+    setPaymentTerms('');
+    setDeliveryLocation('');
+    setRemarks('');
+  };
+
   // Handle manual customer change if no quotation selected
   const handleCustomerChange = (newCustId: string) => {
     setCustomerId(newCustId);
     const c = customers.find((cust) => cust.id === newCustId);
     if (c) {
       setCustomerName(c.companyName);
-      setContactPerson(c.contactPerson);
-      setContactMobile(c.mobile);
-      setContactEmail(c.email);
+      setContactPerson(c.contactPerson || '');
+      setContactMobile(c.mobile || '');
+      setContactEmail(c.email || '');
       if (c.paymentTerms) setPaymentTerms(c.paymentTerms);
     }
   };
+  const customerOptions: SearchOption[] = useMemo(
+    () => customers.map((c) => ({
+      value: c.id,
+      label: `${c.customerCode ? `${c.customerCode} - ` : ''}${c.companyName}`,
+      keywords: `${c.contactPerson || ''} ${c.mobile || ''} ${c.email || ''}`,
+    })),
+    [customers]
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,13 +144,21 @@ function CustomerPOFormContent() {
       return;
     }
 
-    const finalCustName = customerName || matchedQuotation?.customerName || 'Valued Customer';
+    if (!matchedQuotation && !customerName.trim()) {
+      toast.warning('Customer needed', 'Choose the customer of this direct PO (or type its name).');
+      return;
+    }
+
+    const finalCustName = customerName.trim() || matchedQuotation?.customerName || 'Valued Customer';
 
     const newPO = addCustomerPO({
       poNumber: poNumber.trim(),
       poDate,
       customerId: customerId || matchedQuotation?.customerId || 'CUST-DIRECT',
       customerName: finalCustName,
+      contactPerson: contactPerson.trim() || undefined,
+      contactMobile: contactMobile.trim() || undefined,
+      contactEmail: contactEmail.trim() || undefined,
       quotationId: matchedQuotation?.id || '',
       quotationNumber: matchedQuotation
         ? `${matchedQuotation.quotationNumber} (${latestRev?.revisionNumber || 'Rev-00'})`
@@ -206,7 +241,7 @@ function CustomerPOFormContent() {
             </label>
             <select
               value={selectedQuotationId}
-              onChange={(e) => setSelectedQuotationId(e.target.value)}
+              onChange={(e) => handleQuotationChange(e.target.value)}
               className="w-full px-3 py-2 bg-white dark:bg-white border rounded-lg font-medium text-slate-900 text-xs"
             >
               <option value="">-- Direct Customer PO (Without Quotation) --</option>
@@ -278,6 +313,70 @@ function CustomerPOFormContent() {
                   onChange={(e) => setPoAmount(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg font-mono font-bold text-emerald-700 text-xs"
                 />
+              </div>
+            </div>
+          </div>
+
+          {/* CUSTOMER & TERMS: filled from the quotation, typed in for a direct PO */}
+          <div className="pt-2 border-t border-slate-100 dark:border-[color:var(--crm-border-default)] space-y-3">
+            <span className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold">
+              Customer & terms {matchedQuotation ? <span className="font-normal text-slate-500">(from quotation {matchedQuotation.quotationNumber})</span> : <span className="font-normal text-slate-500">(direct PO — fill these in)</span>}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {!matchedQuotation && (
+                <div>
+                  <label className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Registered customer</label>
+                  <SearchableSelect
+                    placeholder="Select customer"
+                    value={customers.some((c) => c.id === customerId) ? customerId : ''}
+                    onChange={handleCustomerChange}
+                    options={customerOptions}
+                  />
+                </div>
+              )}
+              <div>
+                <label htmlFor="po-customer-name" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">
+                  Customer name *
+                </label>
+                <input
+                  id="po-customer-name"
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="e.g. Shital Industry"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg font-semibold text-slate-900 text-xs"
+                />
+              </div>
+              <div>
+                <label htmlFor="po-contact" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Contact person</label>
+                <input id="po-contact" type="text" value={contactPerson} onChange={(e) => setContactPerson(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              </div>
+              <div>
+                <label htmlFor="po-mobile" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Mobile</label>
+                <input id="po-mobile" type="text" value={contactMobile} onChange={(e) => setContactMobile(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              </div>
+              <div>
+                <label htmlFor="po-email" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Email</label>
+                <input id="po-email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              </div>
+              <div>
+                <label htmlFor="po-delivery" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Delivery date</label>
+                <DateInput id="po-delivery" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="po-terms" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Payment terms</label>
+                <input id="po-terms" type="text" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)}
+                  placeholder="e.g. 30% advance, 70% before dispatch"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="po-remarks" className="block text-slate-700 dark:text-[color:var(--crm-text-secondary)] font-bold mb-1">Scope / remarks</label>
+                <textarea id="po-remarks" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border rounded-lg text-xs" />
               </div>
             </div>
           </div>
