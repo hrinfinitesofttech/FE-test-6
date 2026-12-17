@@ -303,6 +303,13 @@ export interface Exhibition {
   convertedCustomers: number;
 }
 
+export interface EnquiryProduct {
+  name: string;
+  quantity: number;
+  unit?: string;
+  specification?: string;
+}
+
 export interface Enquiry {
   id: string; // e.g. ENQ-2026-0001
   enquiryNo: string;
@@ -326,6 +333,8 @@ export interface Enquiry {
   specification: string;
   technicalClarifications?: string;
   attachments?: any[];
+  /** Several products asked for in one enquiry (machineProduct / quantity / specification then sum them up). */
+  products?: EnquiryProduct[];
   remarks?: string;
   expectedDelivery: string;
   assignedPersonId: string;

@@ -453,7 +453,10 @@ export default function EnquiriesRegisterPage() {
         return (
           <div className="leading-tight max-w-[210px] min-w-[140px]">
             <div className="text-slate-800 truncate" title={res.machineProduct}>
-              {res.machineProduct} <span className="text-slate-400">× {e.quantity || 1}</span>
+              {res.machineProduct}{' '}
+              <span className="text-slate-400">
+                {(e.products || []).length > 1 ? `· ${(e.products || []).length} products, ${e.quantity || 1} pcs` : `× ${e.quantity || 1}`}
+              </span>
             </div>
             <div className="text-xs text-slate-500 truncate mt-0.5">
               {e.expectedDelivery ? `Due ${formatDate(e.expectedDelivery)}` : res.leadId ? `Lead ${res.leadId}` : 'Direct'}

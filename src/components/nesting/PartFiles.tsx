@@ -334,7 +334,7 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
   const lines: any[] = work.lines || [];
   const projectNo = useProjectNo();
   const [ok, setOk] = useState<Set<number>>(new Set());
-  const [open, setOpen] = useState<{ line: number; file: number }>({ line: lines[0]?.id, file: 0 });
+  const [open, setOpen] = useState<{ line: number; file: number } | null>(null);   // the drawing / image seen in a popup
   const [busy, setBusy] = useState(false);
   const all = lines.length > 0 && lines.every((l) => ok.has(l.id));
   const plates: any[] = (work.uses || []).filter((u: any) => u.quantity > Number(f(u, 'returned_qty') || 0));
@@ -344,8 +344,8 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
   const utf = projectNo(label[0], f(work, 'project_id')) || label[0] || '';
   const product = label.length > 2 ? label[1] : '';
   const totalPieces = lines.reduce((t, l) => t + Number(l.quantity || 0), 0);
-  const openLine = lines.find((l) => l.id === open.line);
-  const openFile = openLine ? filesOf(openLine)[open.file] : null;
+  const openLine = open ? lines.find((l) => l.id === open.line) : null;
+  const openFile = openLine && open ? filesOf(openLine)[open.file] : null;
   const toggle = (id: number) => setOk((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   /** What does not match the plate: thickness, MS / SS. */
@@ -416,7 +416,7 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
                 <th className="p-2 text-left">Material</th>
                 <th className="p-2 text-left">Thickness</th>
                 <th className="p-2 text-right">Pieces to cut</th>
-                <th className="p-2 text-left">Drawing &amp; images (click to see)</th>
+                <th className="p-2 text-left">Drawing &amp; images (click to open)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -440,7 +440,7 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
                     <td className="p-2">
                       <div className="flex gap-1.5 overflow-x-auto max-w-[420px]">
                         {files.map((file, i) => (
-                          <Thumb key={i} file={file} active={open.line === l.id && open.file === i} onClick={() => setOpen({ line: l.id, file: i })} />
+                          <Thumb key={i} file={file} onClick={() => setOpen({ line: l.id, file: i })} />
                         ))}
                         {!files.length && <span className="text-slate-400">—</span>}
                       </div>
@@ -452,22 +452,23 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
           </table>
         </div>
 
-        {/* 3. the drawing / image picked above, big */}
-        {openFile ? (
-          <div className="space-y-2 rounded-xl border border-slate-200 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span><b>{f(openLine, 'part_no')} {f(openLine, 'part_name')}</b> · {openFile.name} <span className="text-slate-500">· {openFile.note}</span></span>
-              <div className="flex gap-1.5">
-                <a className={btnGhost} href={openFile.url} download={openFile.name}><Download className="w-3.5 h-3.5" /> Download</a>
-                {openLine && !ok.has(openLine.id) && (
-                  <button className={btnPrimary} onClick={() => toggle(openLine.id)}><Check className="w-3.5 h-3.5" /> Mark {f(openLine, 'part_no')} checked</button>
-                )}
-              </div>
-            </div>
-            <FileView file={openFile} />
-          </div>
-        ) : <p className="text-xs text-slate-500 py-6 text-center">Click a drawing or image above to see it big.</p>}
       </div>
+
+      {openFile && openLine && (
+        <ERPModal isOpen onClose={() => setOpen(null)} size="4xl" title={`${f(openLine, 'part_no')} ${f(openLine, 'part_name')}`}
+          subtitle={`${openFile.name} · ${openFile.note || ''}`}
+          footer={(
+            <div className="flex justify-end gap-2 w-full">
+              <a className={btnGhost} href={openFile.url} download={openFile.name}><Download className="w-3.5 h-3.5" /> Download</a>
+              {!ok.has(openLine.id) && (
+                <button className={btnPrimary} onClick={() => { toggle(openLine.id); setOpen(null); }}><Check className="w-3.5 h-3.5" /> Mark {f(openLine, 'part_no')} checked</button>
+              )}
+              <button className={btnGhost} onClick={() => setOpen(null)}><X className="w-3.5 h-3.5" /> Close</button>
+            </div>
+          )}>
+          <FileView file={openFile} />
+        </ERPModal>
+      )}
     </ERPModal>
   );
 }

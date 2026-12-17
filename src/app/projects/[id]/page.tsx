@@ -281,6 +281,13 @@ export default function ProjectProfilePage() {
 
         {tab === 'sales' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {data.sales.imported && !data.sales.quotations.length && !data.sales.customerPo && (
+              <div className="lg:col-span-2 p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900">
+                This is an old project brought in from <b>{data.sales.imported.source}</b>
+                {data.sales.imported.row ? ` (row ${data.sales.imported.row}, job ${data.sales.imported.jobNo || p.jobNumber})` : ''}.
+                Its lead, quotation and customer PO were not made in the ERP, so Sales shows 0%.
+              </div>
+            )}
             <Card title="Lead & enquiry">
               <Facts rows={[
                 ['Lead', data.sales.lead ? `${data.sales.lead.number} (${formatDate(data.sales.lead.date)})` : ''],
@@ -320,12 +327,15 @@ export default function ProjectProfilePage() {
         )}
 
         {tab === 'planning' && (
-          <Card title="Planning stages">
+          <Card title="Project plan — tasks" right={data.planning.number ? (
+            <span className="font-mono">{data.planning.number}{data.planning.updatedAt ? ` · updated ${formatDate(data.planning.updatedAt)}` : ''}{data.planning.updatedBy ? ` by ${data.planning.updatedBy}` : ''}</span>) : null}>
             <Table empty="Planning has not been saved for this project." rows={data.planning.stages} cols={[
-              { key: 'name', label: 'Stage' }, { key: 'department', label: 'Department' }, { key: 'person', label: 'Person' },
+              { key: 'name', label: 'Task' }, { key: 'department', label: 'Department' }, { key: 'person', label: 'People' },
               { key: 'start', label: 'Start', render: (r) => (r.start ? formatDate(r.start) : '—') },
               { key: 'end', label: 'End', render: (r) => (r.end ? formatDate(r.end) : '—') },
-              { key: 'progress', label: 'Progress', right: true, render: (r) => `${r.progress || 0}%` },
+              { key: 'progress', label: 'Progress', render: (r) => (
+                <div className="min-w-[90px]"><span className="font-mono font-bold">{r.progress || 0}%</span><Bar value={r.progress || 0} /></div>) },
+              { key: 'stage', label: 'Stage / work done', render: (r) => [r.stage, r.remarks].filter(Boolean).join(' · ') || '—' },
               { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> }]} />
           </Card>
         )}
@@ -372,6 +382,12 @@ export default function ProjectProfilePage() {
                 { key: 'number', label: 'PR' }, { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') },
                 { key: 'items', label: 'Items', right: true }, { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> }]} />
             </Card>
+            <Card title="Requests for quotation (RFQ)">
+              <Table empty="No RFQ sent." rows={data.purchase.rfqs || []} cols={[
+                { key: 'number', label: 'RFQ' }, { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') },
+                { key: 'subject', label: 'For' }, { key: 'suppliers', label: 'Suppliers', right: true },
+                { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> }]} />
+            </Card>
             <Card title="Purchase orders">
               <Table empty="No purchase order placed." rows={data.purchase.orders} cols={[
                 { key: 'number', label: 'PO' }, { key: 'supplier', label: 'Supplier' }, { key: 'value', label: 'Value', right: true, render: (r) => money(r.value) },
@@ -387,6 +403,21 @@ export default function ProjectProfilePage() {
                 { key: 'number', label: 'Issue' }, { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') },
                 { key: 'items', label: 'Items', right: true }, { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> }]} />
             </Card>
+            <Card title="Material returned to the store">
+              <Table empty="Nothing returned." rows={data.store.returns || []} cols={[
+                { key: 'number', label: 'Return' }, { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') },
+                { key: 'by', label: 'Returned by' }, { key: 'items', label: 'Items', right: true },
+                { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> }]} />
+            </Card>
+            <div className="lg:col-span-2">
+              <Card title="Stock movements for this job">
+                <Table empty="No stock moved for this job." rows={data.store.moves || []} cols={[
+                  { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') }, { key: 'type', label: 'Type' },
+                  { key: 'ref', label: 'Reference' }, { key: 'item', label: 'Item' },
+                  { key: 'in', label: 'In', right: true, render: (r) => (r.in ? r.in : '—') },
+                  { key: 'out', label: 'Out', right: true, render: (r) => (r.out ? r.out : '—') }, { key: 'by', label: 'By' }]} />
+              </Card>
+            </div>
           </div>
         )}
 
@@ -422,6 +453,24 @@ export default function ProjectProfilePage() {
               ))}
             </div>
             {!acc.amountsShown && <p className="text-[color:var(--crm-text-secondary)]">Amounts are shown to admins only.</p>}
+            {acc.jobCost && (acc.jobCost.entries.length > 0 || acc.jobCost.status) && (
+              <Card title="Job cost (what this job has cost so far)" right={acc.jobCost.status ? <Status value={acc.jobCost.status} /> : null}>
+                <div className="flex flex-wrap gap-3">
+                  <div className="p-3 rounded-xl bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)]">
+                    <div className="text-[color:var(--crm-text-secondary)]">Total cost</div><div className="text-base font-black font-mono">{money(acc.jobCost.total)}</div>
+                  </div>
+                  {acc.jobCost.byKind.map((k: any) => (
+                    <div key={k.kind} className="p-3 rounded-xl bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)]">
+                      <div className="text-[color:var(--crm-text-secondary)] capitalize">{k.kind}</div><div className="text-base font-black font-mono">{money(k.amount)}</div>
+                    </div>
+                  ))}
+                </div>
+                <Table empty="No cost booked yet." rows={acc.jobCost.entries} cols={[
+                  { key: 'number', label: 'Entry' }, { key: 'date', label: 'Date', render: (r) => (r.date ? formatDate(r.date) : '—') },
+                  { key: 'kind', label: 'Kind' }, { key: 'description', label: 'Details' },
+                  { key: 'amount', label: 'Amount', right: true, render: (r) => `${money(r.amount)}${r.estimate ? ' (estimate)' : ''}` }]} />
+              </Card>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Card title="Invoices">
                 <Table empty="No invoice raised yet." rows={acc.invoices} cols={[

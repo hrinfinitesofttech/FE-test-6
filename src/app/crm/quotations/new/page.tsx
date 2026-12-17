@@ -197,10 +197,22 @@ function QuotationFormContent() {
     return text === `Enquiry for ${e?.machineProduct || ''}`.trim() ? '' : text;
   };
   const enquiryFilled = useRef('');
-  const enquiryStamp = (e: any) => [e.id, e.machineProduct, e.quantity, enquirySpec(e), e.capacity, e.materialGrade].join('|');
+  const enquiryStamp = (e: any) => [e.id, e.machineProduct, e.quantity, enquirySpec(e), e.capacity, e.materialGrade, JSON.stringify(e.products || [])].join('|');
+
+  /** Every enquiry made for a lead, newest first (a lead can come back with more enquiries). */
+  const enquiriesOfLead = (l: any) => {
+    if (!l) return [];
+    const keys = [l.id, l.leadNo].filter(Boolean);
+    return enquiries
+      .filter((e) => (e.leadId && keys.includes(e.leadId)) || (l.convertedEnquiryId && (e.id === l.convertedEnquiryId || e.enquiryNo === l.convertedEnquiryId)))
+      .sort((a, b) => String(b.enquiryDate || '').localeCompare(String(a.enquiryDate || '')) || String(b.enquiryNo || b.id).localeCompare(String(a.enquiryNo || a.id)));
+  };
+  /** True when the lead was picked in the first box: the enquiry is then chosen in the box next to it. */
+  const [viaLead, setViaLead] = useState(false);
 
   // Handle Enquiry / Lead / Customer Selection from Dropdown
-  const handleRecordSelect = (val: string) => {
+  const handleRecordSelect = (val: string, keepLead = false) => {
+    if (!keepLead) setViaLead(false);
     if (!val) {
       setSelectedEnquiryId('');
       setSelectedLeadId('');
@@ -214,10 +226,14 @@ function QuotationFormContent() {
     if (val.startsWith('lead:')) {
       const lId = val.replace('lead:', '');
       const l = leads.find((lead) => lead.id === lId || lead.leadNo === lId);
-      // a lead that already has an enquiry is quoted from the enquiry (its machine, quantity and specification)
-      const linked = l && enquiries.find((e) => e.id === l.convertedEnquiryId || e.enquiryNo === l.convertedEnquiryId || e.leadId === l.id);
-      if (linked) {
-        handleRecordSelect(`enquiry:${linked.id}`);
+      // a lead that already has enquiries is quoted from one of them (its products, quantities and specification):
+      // the first one still waiting for a quotation is picked, and the box next to the lead lets the user change it
+      const linked = enquiriesOfLead(l);
+      if (l && linked.length) {
+        const pick = linked.find((e) => !hasQuotationForEnquiry(e)) || linked[0];
+        setViaLead(true);
+        handleRecordSelect(`enquiry:${pick.id}`, true);
+        setSelectedLeadId(l.id);
         return;
       }
       if (l) {
@@ -261,9 +277,9 @@ function QuotationFormContent() {
       if (enq) {
         enquiryFilled.current = enquiryStamp(enq);
         setSelectedEnquiryId(enq.id);
-        setSelectedLeadId(enq.leadId || '');
 
         const l = enq.leadId ? leads.find((lead) => lead.id === enq.leadId || lead.leadNo === enq.leadId) : null;
+        setSelectedLeadId(l?.id || enq.leadId || '');
         const cust = customers.find(
           (c) =>
             (enq.customerId && (c.id === enq.customerId || c.customerCode === enq.customerId)) ||
@@ -301,20 +317,47 @@ function QuotationFormContent() {
         const tax = 18;
         const amt = 0;
 
-        setItems([
-          {
-            id: `item-enq-${Date.now()}`,
-            productName: prodName,
-            description: lines.join(' • '),
-            descriptionLines: lines,
-            quantity: q,
-            unit: enq.unitOfMeasure || 'Nos',
-            rate: r,
-            discountPercent: 0,
-            taxPercent: tax,
-            amount: amt,
-          },
-        ]);
+        const products = (enq.products || []).filter((p) => p && p.name);
+        if (products.length) {
+          // an enquiry with several products: one quotation line for each, with its own quantity and specification
+          // the enquiry's combined text repeats each product's specification, so only capacity / MOC / type is added
+          const extra = [
+            enq.capacity ? `Capacity: ${enq.capacity}` : '',
+            enq.materialGrade ? `MOC: ${enq.materialGrade}` : '',
+            enq.machineType ? `Type: ${enq.machineType}` : '',
+          ].filter(Boolean).join(', ');
+          setItems(products.map((p, i) => {
+            const specLines = String(p.specification || '').split('\n').map((x) => x.trim()).filter(Boolean);
+            const all = i === 0 && extra ? [...specLines, extra] : specLines;
+            return {
+              id: `item-enq-${Date.now()}-${i}`,
+              productName: p.name,
+              description: all.join(' • '),
+              descriptionLines: all.length ? all : [''],
+              quantity: Number(p.quantity) || 1,
+              unit: p.unit || 'Nos',
+              rate: r,
+              discountPercent: 0,
+              taxPercent: tax,
+              amount: amt,
+            };
+          }));
+        } else {
+          setItems([
+            {
+              id: `item-enq-${Date.now()}`,
+              productName: prodName,
+              description: lines.join(' • '),
+              descriptionLines: lines,
+              quantity: q,
+              unit: enq.unitOfMeasure || 'Nos',
+              rate: r,
+              discountPercent: 0,
+              taxPercent: tax,
+              amount: amt,
+            },
+          ]);
+        }
 
         if (spec || enq.capacity || enq.materialGrade || enq.operatingConditions) {
           setTechnicalSpecs(
@@ -357,7 +400,7 @@ function QuotationFormContent() {
     const wanted = selectedEnquiryId || prefillEnqId;
     const enq = wanted ? enquiries.find((e) => e.id === wanted || e.enquiryNo === wanted) : undefined;
     if (enq) {
-      if (enquiryFilled.current !== enquiryStamp(enq)) handleRecordSelect(`enquiry:${enq.id}`);
+      if (enquiryFilled.current !== enquiryStamp(enq)) handleRecordSelect(`enquiry:${enq.id}`, true);
     } else if (prefillLeadId && !leadFilled.current && leads.some((l) => l.id === prefillLeadId || l.leadNo === prefillLeadId)) {
       leadFilled.current = true;
       handleRecordSelect(`lead:${prefillLeadId}`);
@@ -506,6 +549,9 @@ function QuotationFormContent() {
     enquiries.find((e) => e.id === selectedEnquiryId || e.enquiryNo === selectedEnquiryId) ||
     matchedEnquiry;
 
+  /** The enquiries of the chosen lead, for the box under the first one. */
+  const leadEnquiries = enquiriesOfLead(leads.find((l) => l.id === selectedLeadId || l.leadNo === selectedLeadId));
+
   const [priceAttempted, setPriceAttempted] = useState(false);
   const itemMissingPrice = (it: FormLineItem) => !(Number(it.rate) > 0);
 
@@ -570,7 +616,7 @@ function QuotationFormContent() {
       latestSummary: {
         grandTotal,
         status: 'draft',
-        machineProduct: items[0]?.productName || selectedEnquiry?.machineProduct || activeLead?.productName || 'Industrial Process Equipment',
+        machineProduct: items.map((it) => it.productName).filter(Boolean).join(', ').slice(0, 200) || selectedEnquiry?.machineProduct || activeLead?.productName || 'Industrial Process Equipment',
       },
       revisions: [
         {
@@ -681,7 +727,9 @@ function QuotationFormContent() {
               <select
                 required
                 value={
-                  selectedEnquiryId
+                  viaLead && selectedLeadId
+                    ? `lead:${selectedLeadId}`
+                    : selectedEnquiryId
                     ? `enquiry:${selectedEnquiryId}`
                     : selectedLeadId
                     ? `lead:${selectedLeadId}`
@@ -731,6 +779,31 @@ function QuotationFormContent() {
                   </optgroup>
                 )}
               </select>
+              {leadEnquiries.length > 0 && (
+                <div className="mt-2">
+                  <label htmlFor="lead-enquiry" className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                    Enquiry of this lead {leadEnquiries.length > 1 && <span className="font-normal">({leadEnquiries.length} enquiries — choose one)</span>}
+                  </label>
+                  <select
+                    id="lead-enquiry"
+                    value={selectedEnquiry?.id || ''}
+                    onChange={(e) => e.target.value && handleRecordSelect(`enquiry:${e.target.value}`, true)}
+                    className="w-full px-3 py-2 bg-purple-50 border border-purple-300 rounded-lg font-bold text-purple-950 focus:outline-none focus:border-purple-600"
+                  >
+                    {!leadEnquiries.some((e) => e.id === selectedEnquiry?.id) && <option value="">-- Choose an enquiry --</option>}
+                    {leadEnquiries.map((e) => {
+                      const n = (e.products || []).filter((p) => p && p.name).length;
+                      return (
+                        <option key={e.id} value={e.id}>
+                          {e.enquiryNo || e.id} — {e.machineProduct || 'Equipment'}{n > 1 ? ` (${n} products)` : ` × ${e.quantity || 1}`}
+                          {e.enquiryDate ? ` — ${formatDate(e.enquiryDate)}` : ''}
+                          {hasQuotationForEnquiry(e) ? ' — quotation already made' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
             </div>
 
             <div>
