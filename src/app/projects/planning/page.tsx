@@ -40,6 +40,34 @@ import {
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 
+// Compact plan grid: # | task & department | team | start · days · end | status · progress | remove
+const PLAN_GRID = 'grid-cols-[24px_minmax(260px,1.25fr)_minmax(210px,1.2fr)_262px_158px_28px]';
+
+/** "Mr. Pankajbhai Manvar" -> "Pankajbhai Manvar": the chip stays short, the full name is its tooltip. */
+const shortName = (name: string) => name.replace(/^(mr|mrs|ms|miss|dr|shri|smt)\.?\s+/i, '').trim() || name;
+
+/** A colour per department, used on the left edge of each task line and on its department field.
+ *  Field colours are inline styles: the ERP-wide form theme paints every field white otherwise. */
+type Tone = { bar: string; field: React.CSSProperties };
+const tone = (bar: string, bg: string, ink: string, line: string): Tone => ({ bar, field: { backgroundColor: bg, color: ink, borderColor: line } });
+function deptTone(department?: string): Tone {
+  const d = (department || '').toLowerCase();
+  if (/design|bom|engineer|drawing/.test(d)) return tone('bg-violet-500', '#f5f3ff', '#5b21b6', '#ddd6fe');
+  if (/nest|cut|program/.test(d)) return tone('bg-amber-500', '#fffbeb', '#92400e', '#fde68a');
+  if (/quality|qc|inspect/.test(d)) return tone('bg-emerald-500', '#ecfdf5', '#065f46', '#a7f3d0');
+  if (/dispatch|pack|logistic/.test(d)) return tone('bg-slate-500', '#f1f5f9', '#334155', '#cbd5e1');
+  if (/purchase|store/.test(d)) return tone('bg-teal-500', '#f0fdfa', '#115e59', '#99f6e4');
+  return tone('bg-sky-500', '#f0f9ff', '#075985', '#bae6fd');
+}
+
+const STATUS_TONE: Record<string, React.CSSProperties> = {
+  pending: { backgroundColor: '#ffffff', color: '#334155', borderColor: '#cbd5e1' },
+  in_progress: { backgroundColor: '#eff6ff', color: '#1e40af', borderColor: '#bfdbfe' },
+  completed: { backgroundColor: '#ecfdf5', color: '#065f46', borderColor: '#a7f3d0' },
+  on_hold: { backgroundColor: '#fffbeb', color: '#92400e', borderColor: '#fde68a' },
+};
+const NEEDS_PERSON: React.CSSProperties = { backgroundColor: '#fffbeb', color: '#92400e', borderColor: '#fcd34d' };
+
 export default function ProjectPlanningPage() {
   const router = useRouter();
   const {
@@ -647,38 +675,71 @@ export default function ProjectPlanningPage() {
       {/* MODE 2: FORM VIEW (CREATE / EDIT PROJECT PLANNING)                       */}
       {/* ========================================================================= */}
       {mode === 'form' && (
-        <form onSubmit={handleSavePlanning} className="space-y-4">
-          {/* Header Card */}
-          <div className="bg-white p-4 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs flex flex-wrap items-center justify-end gap-3">
-            <div className="flex items-center gap-3">
-              <div>
-                <h2 className="text-base font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2">
-                  <Workflow className="w-5 h-5 text-crm-brand-700" />
-                  <span>{editingRecordId ? `Edit Project Planning` : 'Create New Project Planning'}</span>
-                </h2>
-                <p className="text-xs text-[color:var(--crm-text-secondary)]">
-                  Assign planned tasks, timelines, team members, and milestones for project execution.
-                </p>
+        <form onSubmit={handleSavePlanning} className="space-y-3">
+          {/* Top bar: title, project and the actions in one strip */}
+          <section className="bg-white px-4 py-3 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-sm font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2 shrink-0">
+                <Workflow className="w-4 h-4 text-crm-brand-700" />
+                <span>{editingRecordId ? 'Edit Project Planning' : 'New Project Planning'}</span>
+              </h2>
+
+              <div className="flex-1 min-w-[260px] max-w-[520px]">
+                {availableProjectsForPlanning.length === 0 && !editingRecordId ? (
+                  <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs">
+                    Every project already has a plan. Create a new project first, or edit an existing plan.
+                  </div>
+                ) : (
+                  <CustomSelect
+                    searchable
+                    value={selectedProjectId}
+                    placeholder="Select project: customer / project no. / product..."
+                    disabled={Boolean(editingRecordId)}
+                    options={availableProjectsForPlanning.map((p) => ({
+                      value: p.id,
+                      label: `${p.customerName || 'Customer'} — ${p.projectNumber}`,
+                      description: `${p.productName || ''}${p.customerPoNumber ? ` • PO ${p.customerPoNumber}` : ''}`,
+                    }))}
+                    onChange={(v: any) => {
+                      setSelectedProjectId(typeof v === 'string' ? v : v?.target?.value ?? '');
+                      setFormErrors({});
+                    }}
+                  />
+                )}
+              </div>
+
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCancelOrBackToList}
+                  className="px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] hover:bg-slate-50 text-[color:var(--crm-text-secondary)] font-bold rounded-xl text-xs transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-md transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Save Plan</span>
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCancelOrBackToList}
-                className="px-4 py-2 bg-white border border-[color:var(--crm-border-default)] hover:bg-slate-50 text-[color:var(--crm-text-secondary)] font-bold rounded-xl text-xs transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-md transition cursor-pointer flex items-center gap-1.5"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Save Project Planning</span>
-              </button>
-            </div>
-          </div>
+            {/* the chosen project at a glance */}
+            {currentSelectedProject ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--crm-text-secondary)]">
+                <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5" /> <strong className="text-[color:var(--crm-text-primary)]">{currentSelectedProject.customerName}</strong></span>
+                <span>PO: <strong className="font-mono text-crm-brand-700">{currentSelectedProject.customerPoNumber || 'N/A'}</strong></span>
+                <span>Scope: <strong className="text-[color:var(--crm-text-primary)]">{currentSelectedProject.productName || '—'}</strong></span>
+                <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> Delivery: <strong className="text-[color:var(--crm-text-primary)]">{formatDate(currentSelectedProject.deliveryDate)}</strong></span>
+              </div>
+            ) : (
+              <div className="text-xs text-slate-400">
+                Select a project to plan. {availableProjectsForPlanning.length} projects have no plan yet.
+              </div>
+            )}
+          </section>
 
           {/* Form Error Banner */}
           {Object.keys(formErrors).length > 0 && (
@@ -695,93 +756,52 @@ export default function ProjectPlanningPage() {
             </div>
           )}
 
-          {/* STEP 1: SELECT PROJECT */}
-          <div className="bg-white p-5 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
-              <h3 className="text-xs font-bold text-[color:var(--crm-text-primary)] uppercase tracking-wider flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-crm-brand-700" />
-                <span>1. Select Project For Planning</span>
+          {/* Tasks: one compact line per task */}
+          <section className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs overflow-hidden">
+            <div className="px-4 py-2.5 flex flex-wrap items-center gap-2 border-b border-[color:var(--crm-border-default)]">
+              <h3 className="text-xs font-bold text-[color:var(--crm-text-primary)] uppercase tracking-wider flex items-center gap-2 mr-2">
+                <CheckSquare className="w-4 h-4 text-crm-brand-700" />
+                <span>Tasks</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono normal-case tracking-normal">{taskList.length}</span>
               </h3>
-              <span className="text-[11px] font-mono text-[color:var(--crm-brand-600)]">
-                {availableProjectsForPlanning.length} Unplanned Projects Available
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-[color:var(--crm-text-secondary)] mb-1.5">
-                  Select Project <span className="text-rose-500">*</span>
-                </label>
-                {availableProjectsForPlanning.length === 0 && !editingRecordId ? (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs">
-                    All existing projects already have project planning records created. You can create a new project first or edit an existing plan.
+              {/* master tasks that are not in the plan yet, one click to add */}
+              {(() => {
+                const inPlan = new Set(taskList.map((t) => t.taskName));
+                const missing = masterTasks.filter((m) => !inPlan.has(m.taskName));
+                if (!missing.length) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                    {missing.slice(0, 8).map((mt) => (
+                      <button
+                        key={mt.id}
+                        type="button"
+                        onClick={() => handleAddTaskRow(mt)}
+                        title={`Add ${mt.taskName}`}
+                        className="px-2 py-0.5 rounded-full bg-slate-50 hover:bg-crm-brand-50 border border-slate-200 hover:border-crm-brand-300 text-[11px] font-semibold text-slate-700 transition cursor-pointer flex items-center gap-1"
+                      >
+                        <Plus className="w-2.5 h-2.5" />
+                        <span>{mt.taskName}</span>
+                      </button>
+                    ))}
+                    {missing.length > 8 && <span className="text-[11px] text-slate-400">+{missing.length - 8} more in the task list</span>}
                   </div>
-                ) : (
-                  <CustomSelect
-                    searchable
-                    size="lg"
-                    value={selectedProjectId}
-                    placeholder="Search customer / project no. / product..."
-                    disabled={Boolean(editingRecordId)}
-                    options={availableProjectsForPlanning.map((p) => ({
-                      value: p.id,
-                      label: `${p.customerName || 'Customer'} — ${p.projectNumber}`,
-                      description: `${p.productName || ''}${p.customerPoNumber ? ` • PO ${p.customerPoNumber}` : ''}`,
-                    }))}
-                    onChange={(v: any) => {
-                      setSelectedProjectId(typeof v === 'string' ? v : v?.target?.value ?? '');
-                      setFormErrors({});
-                    }}
-                  />
-                )}
-              </div>
+                );
+              })()}
 
-              {/* Selected Project Info Preview */}
-              {currentSelectedProject ? (
-                <div className="p-3.5 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-[color:var(--crm-text-secondary)] block text-[11px]">Customer / Client:</span>
-                    <span className="font-bold text-[color:var(--crm-text-primary)] block truncate">{currentSelectedProject.customerName}</span>
-                  </div>
-                  <div>
-                    <span className="text-[color:var(--crm-text-secondary)] block text-[11px]">Customer PO:</span>
-                    <span className="font-mono text-crm-brand-700 font-bold block">{currentSelectedProject.customerPoNumber || 'N/A'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[color:var(--crm-text-secondary)] block text-[11px]">Scope / Machine:</span>
-                    <span className="font-semibold text-[color:var(--crm-text-primary)] block truncate">{currentSelectedProject.productName}</span>
-                  </div>
-                  <div>
-                    <span className="text-[color:var(--crm-text-secondary)] block text-[11px]">Committed Delivery:</span>
-                    <span className="font-mono text-[color:var(--crm-text-secondary)] font-semibold block">{formatDate(currentSelectedProject.deliveryDate)}</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3.5 border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs flex items-center justify-center">
-                  Select a project from the dropdown to view its customer & machine scope details.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* STEP 2: PLANNED TASKS TABLE */}
-          <div className="bg-white p-5 rounded-2xl border border-[color:var(--crm-border-default)] shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--crm-border-default)] pb-3">
-              <div>
-                <h3 className="text-xs font-bold text-[color:var(--crm-text-primary)] uppercase tracking-wider flex items-center gap-2">
-                  <CheckSquare className="w-4 h-4 text-crm-brand-700" />
-                  <span>2. Planned Tasks, Team Assignees & Timeline</span>
-                </h3>
-                <p className="text-[11px] text-[color:var(--crm-text-secondary)]">
-                  Select tasks from Master Tasks library, assign responsible team member(s), and set target timelines.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2">
+                <Link
+                  href="/projects/tasks"
+                  title="Manage Department Tasks Master"
+                  className="p-1.5 rounded-lg text-slate-500 hover:text-crm-brand-700 hover:bg-slate-50 transition"
+                >
+                  <Layers className="w-4 h-4" />
+                </Link>
                 <button
                   type="button"
                   onClick={() => handleAddTaskRow()}
-                  className="px-3.5 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  className="px-3 py-1.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5 active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Task</span>
@@ -789,39 +809,41 @@ export default function ProjectPlanningPage() {
               </div>
             </div>
 
-            {/* Tasks Dynamic Table */}
-            <div className="overflow-x-auto border border-[color:var(--crm-border-default)] rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-bold border-b border-[color:var(--crm-border-default)]">
-                  <tr>
-                    <th className="py-2.5 px-3 w-10 text-center">#</th>
-                    <th className="py-2.5 px-3 min-w-[200px]">Task / Operation (from Task Master)</th>
-                    <th className="py-2.5 px-3 min-w-[130px]">Department</th>
-                    <th className="py-2.5 px-3 min-w-[180px]">Assigned Person(s)</th>
-                    <th className="py-2.5 px-3 min-w-[170px]">Start Date</th>
-                    <th className="py-2.5 px-3 w-20 text-center">Days</th>
-                    <th className="py-2.5 px-3 min-w-[110px]">End Date</th>
-                    <th className="py-2.5 px-3 min-w-[110px]">Status</th>
-                    <th className="py-2.5 px-3 min-w-[100px]">Progress %</th>
-                    <th className="py-2.5 px-3 w-12 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[color:var(--crm-border-default)]">
-                  {taskList.map((task, idx) => (
-                    <tr key={task.id} className="hover:bg-slate-50/70 transition">
-                      {/* Sr No */}
-                      <td className="py-2 px-3 text-center font-mono font-bold text-slate-500">
-                        {idx + 1}
-                      </td>
+            <div className="overflow-x-auto">
+              <div className="min-w-[980px]">
+                {/* column names */}
+                <div className={`grid ${PLAN_GRID} gap-2 items-center pl-3 pr-2 py-1.5 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 border-b border-[color:var(--crm-border-default)]`}>
+                  <span className="text-center">#</span>
+                  <span>Task &amp; Department</span>
+                  <span>Team</span>
+                  <span>Start · Days · End</span>
+                  <span>Status · Progress</span>
+                  <span />
+                </div>
 
-                      {/* Task Dropdown */}
-                      <td className="py-2 px-3">
+                {taskList.map((task, idx) => {
+                  const tone = deptTone(task.department);
+                  const staff = staffOfDepartment(task.department);
+                  return (
+                    <div
+                      key={task.id}
+                      className={`relative grid ${PLAN_GRID} gap-2 items-center pl-3 pr-2 py-1.5 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition`}
+                    >
+                      {/* department colour on the left edge */}
+                      <span className={`absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r ${tone.bar}`} aria-hidden="true" />
+
+                      <span className="text-center font-mono text-xs font-bold text-slate-400">{idx + 1}</span>
+
+                      {/* task + department */}
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <select
                           value={task.taskName}
                           onChange={(e) => handleUpdateTaskField(task.id, 'taskName', e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-1 focus:ring-crm-brand-700"
+                          aria-label="Task"
+                          title={task.taskName}
+                          className="flex-1 min-w-0 px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold text-[color:var(--crm-text-primary)]"
                         >
-                          <option value="">-- Choose Master Task --</option>
+                          <option value="">-- Choose task --</option>
                           {Array.from(new Set(masterTasks.map((m) => m.department || 'General'))).map((dept) => (
                             <optgroup key={dept} label={`${dept} Department`}>
                               {masterTasks
@@ -834,210 +856,179 @@ export default function ProjectPlanningPage() {
                             </optgroup>
                           ))}
                         </select>
-                      </td>
-
-                      {/* Department Selector */}
-                      <td className="py-2 px-3">
                         <select
                           value={task.department || 'Production'}
                           onChange={(e) => handleUpdateTaskField(task.id, 'department', e.target.value)}
-                          className="w-full px-2 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-1 focus:ring-crm-brand-700"
+                          aria-label="Department"
+                          title={task.department || 'Production'}
+                          style={tone.field}
+                          className="w-[96px] shrink-0 px-2 py-1 border rounded-lg text-[11px] font-semibold"
                         >
                           {/* the departments of the work stages, plus whatever an older plan already holds */}
                           {Array.from(new Set([...masterTasks.map((m) => m.department), task.department || 'Production'].filter(Boolean))).map((d) => (
                             <option key={d} value={d}>{d}</option>
                           ))}
                         </select>
-                      </td>
+                      </div>
 
-                      {/* Multiple Assignees Selector */}
-                      <td className="py-2 px-3">
-                        <div className="space-y-1">
-                          {/* Selected Badges */}
-                          <div className="flex flex-wrap gap-1 min-h-[22px]">
-                            {task.assignedPersons && task.assignedPersons.length > 0 ? (
-                              task.assignedPersons.map((person, pIdx) => (
-                                <span
-                                  key={pIdx}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-50 text-purple-800 border border-purple-200"
-                                >
-                                  <span>{person}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleAssignee(task.id, person)}
-                                    className="hover:text-rose-600 transition"
-                                  >
-                                    <X className="w-2.5 h-2.5" />
-                                  </button>
-                                </span>
-                              ))
-                            ) : (
-                              <span className="text-[11px] text-slate-400 italic">No person assigned</span>
-                            )}
-                          </div>
-
-                          {/* Quick Employee Selector Dropdown */}
-                          <select
-                            value=""
-                            onChange={(e) => {
-                              if (e.target.value) handleToggleAssignee(task.id, e.target.value);
-                            }}
-                            className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] text-slate-700"
+                      {/* team: chips + add */}
+                      <div className="flex flex-wrap items-center gap-1 min-w-0">
+                        {(task.assignedPersons || []).map((person) => (
+                          <span
+                            key={person}
+                            title={person}
+                            className="inline-flex items-center gap-1 max-w-[140px] pl-2 pr-1 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-800 border border-purple-200"
                           >
-                            <option value="">+ Assign Employee...</option>
-                            {!staffOfDepartment(task.department).length && (
-                              <option value="" disabled>No employee in {task.department || 'this'} department</option>
-                            )}
-                            {staffOfDepartment(task.department).map((emp) => {
-                              const name =
-                                (emp as any).name ||
-                                (emp as any).employeeName ||
-                                `${(emp as any).firstName || ''} ${(emp as any).lastName || ''}`.trim() ||
-                                emp.id;
-                              const isAssigned = task.assignedPersons?.includes(name);
-                              return (
-                                <option key={emp.id} value={name} disabled={isAssigned}>
-                                  {isAssigned ? `[Assigned] ${name}` : name} ({(emp as any).department || 'Staff'})
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </div>
-                      </td>
+                            <span className="truncate">{shortName(person)}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAssignee(task.id, person)}
+                              aria-label={`Remove ${person}`}
+                              className="shrink-0 rounded-full p-0.5 hover:bg-purple-100 hover:text-rose-600 transition"
+                            >
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          </span>
+                        ))}
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) handleToggleAssignee(task.id, e.target.value);
+                          }}
+                          aria-label="Assign employee"
+                          style={task.assignedPersons?.length ? undefined : NEEDS_PERSON}
+                          title={task.assignedPersons?.length ? 'Add a person' : 'No person yet: assign one'}
+                          className="w-[52px] px-1.5 py-0.5 border rounded-lg text-xs font-bold"
+                        >
+                          <option value="">+</option>
+                          {!staff.length && (
+                            <option value="" disabled>No employee in {task.department || 'this'} department</option>
+                          )}
+                          {staff.map((emp) => {
+                            const name =
+                              (emp as any).name ||
+                              (emp as any).employeeName ||
+                              `${(emp as any).firstName || ''} ${(emp as any).lastName || ''}`.trim() ||
+                              emp.id;
+                            const isAssigned = task.assignedPersons?.includes(name);
+                            return (
+                              <option key={emp.id} value={name} disabled={isAssigned}>
+                                {isAssigned ? `[Assigned] ${name}` : name} ({(emp as any).department || 'Staff'})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
 
-                      {/* Start Date */}
-                      <td className="py-2 px-3">
+                      {/* start date, days, end date (start + days) */}
+                      <div className="flex items-center gap-1.5">
                         <DateInput
                           aria-label="Start date"
                           value={task.startDate}
                           onChange={(e) => handleUpdateTaskField(task.id, 'startDate', e.target.value)}
-                          className="w-full min-w-[150px] px-2 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold"
+                          placeholder="Start date"
+                          className="w-[136px] px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold"
                         />
-                      </td>
-
-                      {/* Days count */}
-                      <td className="py-2 px-3 text-center">
                         <NumInput
                           type="number"
                           min="1"
                           aria-label="Days"
+                          title="Days"
                           value={task.durationDays || ''}
                           onChange={(e) => handleUpdateTaskField(task.id, 'durationDays', Math.max(0, Math.round(Number(e.target.value) || 0)))}
-                          className="w-16 px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center"
+                          className="w-[48px] px-1 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center"
                         />
-                      </td>
+                        <span className="w-[66px] text-[11px] whitespace-nowrap text-slate-500" title="End date = start date + days">
+                          {task.endDate ? <>→ <strong className="text-[color:var(--crm-text-primary)]">{formatDate(task.endDate)}</strong></> : '→ auto'}
+                        </span>
+                      </div>
 
-                      {/* End Date: start date + days */}
-                      <td className="py-2 px-3 whitespace-nowrap">
-                        {task.endDate ? (
-                          <span className="inline-block px-2.5 py-1.5 rounded-lg bg-[color:var(--crm-bg-app)] text-xs font-bold" title="Start date + days">
-                            {formatDate(task.endDate)}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-xs">Auto</span>
-                        )}
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-2 px-3">
+                      {/* status + progress */}
+                      <div className="flex items-center gap-1.5">
                         <select
                           value={task.status}
                           onChange={(e) => handleUpdateTaskField(task.id, 'status', e.target.value)}
-                          className="w-full px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg text-xs font-semibold text-[color:var(--crm-text-primary)]"
+                          aria-label="Status"
+                          style={STATUS_TONE[task.status] || STATUS_TONE.pending}
+                          className="w-[100px] px-2 py-1 border rounded-lg text-[11px] font-semibold"
                         >
                           <option value="pending">Pending</option>
                           <option value="in_progress">In Progress</option>
                           <option value="completed">Completed</option>
                           <option value="on_hold">On Hold</option>
                         </select>
-                      </td>
-
-                      {/* Progress % */}
-                      <td className="py-2 px-3">
-                        <div className="flex items-center gap-1.5">
+                        <div className="relative">
                           <NumInput
                             type="number"
                             min="0"
                             max="100"
                             step="5"
+                            aria-label="Progress %"
+                            title="Progress %"
                             value={task.progressPercent}
                             onChange={(e) => handleUpdateTaskField(task.id, 'progressPercent', Number(e.target.value))}
-                            className="w-16 px-2 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center text-[color:var(--crm-brand-600)]"
+                            className="w-[52px] pl-1 pr-4 py-1 bg-white border border-[color:var(--crm-border-default)] rounded-lg font-mono font-bold text-xs text-center text-[color:var(--crm-brand-600)]"
                           />
-                          <span className="font-mono text-xs font-bold text-slate-500">%</span>
+                          <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">%</span>
                         </div>
-                      </td>
+                      </div>
 
-                      {/* Delete Row Button */}
-                      <td className="py-2 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTaskRow(task.id)}
-                          title="Remove Task"
-                          className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTaskRow(task.id)}
+                        title="Remove task"
+                        aria-label="Remove task"
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer justify-self-center"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
+          </section>
 
-            {/* Quick Template Suggestions */}
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-slate-500 font-semibold flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-purple-600" /> Quick Add From Master:
-                </span>
-                {masterTasks.slice(0, 6).map((mt) => (
+          {/* Footer: always in view while scrolling the tasks */}
+          {(() => {
+            const people = Array.from(new Set(taskList.flatMap((t) => t.assignedPersons || []).filter(Boolean))).length;
+            const unassigned = taskList.filter((t) => !(t.assignedPersons || []).length).length;
+            const starts = taskList.map((t) => t.startDate).filter(Boolean).sort();
+            const ends = taskList.map((t) => t.endDate).filter(Boolean).sort();
+            return (
+              <div className="sticky bottom-0 z-10 px-4 py-2.5 bg-white/95 backdrop-blur rounded-2xl border border-[color:var(--crm-border-default)] shadow-[0_-6px_16px_-10px_rgba(15,23,42,0.25)] flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[color:var(--crm-text-secondary)]">
+                  <span><strong className="text-[color:var(--crm-text-primary)]">{taskList.length}</strong> tasks</span>
+                  <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5" /> <strong className="text-[color:var(--crm-text-primary)]">{people}</strong> people</span>
+                  {unassigned > 0 && <span className="text-amber-700 font-semibold">{unassigned} without a person</span>}
+                  {starts.length > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" />
+                      <strong className="text-[color:var(--crm-text-primary)]">{formatDate(starts[0])}</strong>
+                      <ArrowRight className="w-3 h-3" />
+                      <strong className="text-[color:var(--crm-text-primary)]">{ends.length ? formatDate(ends[ends.length - 1]) : '—'}</strong>
+                    </span>
+                  )}
+                </div>
+                <div className="ml-auto flex items-center gap-2">
                   <button
-                    key={mt.id}
                     type="button"
-                    onClick={() => handleAddTaskRow(mt)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-semibold text-slate-700 transition cursor-pointer flex items-center gap-1"
+                    onClick={handleCancelOrBackToList}
+                    className="px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] hover:bg-slate-50 text-[color:var(--crm-text-secondary)] font-bold rounded-xl text-xs transition cursor-pointer"
                   >
-                    <Plus className="w-2.5 h-2.5" />
-                    <span>{mt.taskName}</span>
+                    Cancel
                   </button>
-                ))}
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-md transition cursor-pointer flex items-center gap-1.5 active:scale-95"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Save Project Planning</span>
+                  </button>
+                </div>
               </div>
-              <Link
-                href="/projects/tasks"
-                className="text-xs font-semibold text-crm-brand-700 hover:text-crm-brand-800 underline decoration-crm-brand-300 flex items-center gap-1"
-              >
-                <span>Manage Department Tasks Master →</span>
-              </Link>
-            </div>
-
-            {/* Form Footer Save Button Bar */}
-            <div className="p-4 border-t border-[color:var(--crm-border-default)] bg-[color:var(--crm-bg-app)] -mx-5 -mb-5 rounded-b-2xl flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-[color:var(--crm-text-secondary)]">
-                Total Tasks: <strong>{taskList.length}</strong> • Assigned Persons:{' '}
-                <strong>
-                  {Array.from(new Set(taskList.flatMap((t) => t.assignedPersons || []).filter(Boolean))).length}
-                </strong>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCancelOrBackToList}
-                  className="px-4 py-2 bg-white border border-[color:var(--crm-border-default)] hover:bg-slate-50 text-[color:var(--crm-text-secondary)] font-bold rounded-xl text-xs transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs shadow-md transition cursor-pointer flex items-center gap-1.5 active:scale-95"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Save Project Planning</span>
-                </button>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </form>
       )}
 
