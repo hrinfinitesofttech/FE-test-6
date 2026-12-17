@@ -2469,6 +2469,22 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         if (planningSyncedRef.current.get(r.id) === json) return;
         planningSyncedRef.current.set(r.id, json);
         request<any>(`/planning-records/${encodeURIComponent(r.id)}/`, { method: 'PUT', body: json })
+          .then((res: any) => {
+            // a task of another department was put back by the server: show the server's copy and say why
+            const refused = Array.isArray(res?.notAllowed) ? res.notAllowed : [];
+            if (!refused.length) return;
+            const { serverUpdatedAt, notAllowed, ...rec } = res;
+            planningSyncedRef.current.set(rec.id, JSON.stringify(rec));
+            setProjectPlanningRecords((prev) => {
+              const next = prev.map((p: any) => (p.id === rec.id ? rec : p));
+              try { localStorage.setItem('UMA_ERP_projectPlanningRecords', JSON.stringify(next)); } catch (_) {}
+              return next;
+            });
+            toast.warning(
+              'Not your department',
+              refused.map((x: any) => `${x.taskName} can be updated only by ${x.department || 'its department'}`).join('; ')
+            );
+          })
           .catch(() => planningSyncedRef.current.delete(r.id));   // retried on the next change
       });
     }, 700);

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
 import { ProjectPlanningRecord, PlannedTaskItem, TaskProgressLog } from '../../types/crm';
 import { formatDate } from '../../lib/utils';
+import { canUpdatePlanTask } from '../../lib/planAccess';
 import {
   Factory,
   CheckCircle2,
@@ -32,6 +33,7 @@ import {
   MapPin,
   X,
   History,
+  Lock,
 } from 'lucide-react';
 
 const QUICK_WORK_DONE_PRESETS = [
@@ -67,7 +69,13 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
     updateProjectPlanningTaskSupervisorProgress,
     dispatchProjectPlanningToDepartments,
     assignableStaff: availableEmployees,
+    currentUser,
   } = useERP();
+  /** Only the task's own department (or an admin) moves it forward. */
+  const mayUpdate = (task?: PlannedTaskItem) => canUpdatePlanTask(currentUser, task);
+  const refuse = (task?: PlannedTaskItem) => {
+    showToast('Not your department', `Only ${task?.department || 'its department'} can update "${task?.taskName || 'this task'}".`);
+  };
   const employees = availableEmployees;
 
   // Find target plan by ID, project number, or planning number
@@ -121,6 +129,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
 
   const handleOpenSupervisorModal = (task: PlannedTaskItem) => {
     if (!currentPlan) return;
+    if (!mayUpdate(task)) return refuse(task);
     setActiveModalData({
       planId: currentPlan.id,
       projectNumber: currentPlan.projectNumber,
@@ -139,6 +148,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
 
   const handleQuickPercent = (task: PlannedTaskItem, pct: number) => {
     if (!currentPlan) return;
+    if (!mayUpdate(task)) return refuse(task);
     const isFinished = pct >= 100;
     updateProjectPlanningTaskSupervisorProgress(currentPlan.id, task.id, {
       progressPercent: pct,
@@ -157,6 +167,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeModalData) return;
+    if (!mayUpdate(activeModalData.task)) return refuse(activeModalData.task);
 
     const is100 = modalProgress >= 100 || modalStatus === 'completed';
     const finalPct = is100 ? 100 : modalProgress;
@@ -187,12 +198,16 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
 
   const handleStartTask = (taskId: string, taskName: string) => {
     if (!currentPlan) return;
+    const own = currentPlan.tasks.find((t) => t.id === taskId);
+    if (!mayUpdate(own)) return refuse(own);
     updateProjectPlanningTaskStatus(currentPlan.id, taskId, 'in_progress', 25);
     showToast('Task Started', `Operation "${taskName}" is now In-Progress.`);
   };
 
   const handleCompleteTask = (taskId: string, taskName: string) => {
     if (!currentPlan) return;
+    const own = currentPlan.tasks.find((t) => t.id === taskId);
+    if (!mayUpdate(own)) return refuse(own);
     updateProjectPlanningTaskStatus(currentPlan.id, taskId, 'completed', 100);
 
     const taskIndex = currentPlan.tasks.findIndex((t) => t.id === taskId);
@@ -209,6 +224,8 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
 
   const handleReopenTask = (taskId: string, taskName: string) => {
     if (!currentPlan) return;
+    const own = currentPlan.tasks.find((t) => t.id === taskId);
+    if (!mayUpdate(own)) return refuse(own);
     updateProjectPlanningTaskStatus(currentPlan.id, taskId, 'in_progress', 50);
     showToast('Task Reopened', `Operation "${taskName}" reopened for adjustment.`);
   };
@@ -478,6 +495,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
             {filteredTasks.map((task: PlannedTaskItem, idx: number) => {
               const isCompleted = task.status === 'completed' || (task.progressPercent || 0) >= 100;
               const isInProgress = task.status === 'in_progress' && !isCompleted;
+              const canUpdate = mayUpdate(task);
 
               return (
                 <div
@@ -618,7 +636,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
                         </div>
 
                         {/* Quick percentage buttons */}
-                        <div className="flex items-center justify-between gap-1 pt-1">
+                        {canUpdate && <div className="flex items-center justify-between gap-1 pt-1">
                           {[25, 50, 75, 100].map((pct) => (
                             <button
                               key={pct}
@@ -633,8 +651,18 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
                               {pct}%
                             </button>
                           ))}
-                        </div>
+                        </div>}
                       </div>
+
+                      {!canUpdate ? (
+                        <span
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5"
+                          title="A task is updated only by its own department"
+                        >
+                          <Lock className="w-3.5 h-3.5 text-slate-500" />
+                          Only {task.department} can update
+                        </span>
+                      ) : (<>
 
                       {/* Supervisor Detail Fill Button */}
                       <button
@@ -679,6 +707,7 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
                           </button>
                         )}
                       </div>
+                      </>)}
                     </div>
                   </div>
                 </div>
