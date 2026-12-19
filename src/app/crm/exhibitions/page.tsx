@@ -1,12 +1,12 @@
 'use client';
 
 import { DateInput } from '@/components/ui/DateInput';
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
-import { Exhibition } from '../../../types/crm';
+import { Exhibition, Lead } from '../../../types/crm';
 import SearchableMultiSelect from '../../../components/common/SearchableMultiSelect';
 import ExhibitionExpenses from '../../../components/crm/ExhibitionExpenses';
 import { staffOptions } from '../../../components/crm/staffOptions';
@@ -34,9 +34,26 @@ import {
   Save,
   AlertCircle,
   CheckCircle2,
+  IndianRupee,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
+
+/** Leads met at this exhibition: linked by id, or (older leads) by the exhibition name. */
+function leadsOfExpo(expo: Exhibition, leads: Lead[]) {
+  const name = (expo.expoName || '').trim().toLowerCase();
+  return leads.filter((l) => l.exhibitionId === expo.id || (!!name && (l.exhibitionName || '').trim().toLowerCase() === name));
+}
+
+/** Colour of a lead status pill. */
+function leadStatusTone(status: string) {
+  const v = String(status || '').toLowerCase();
+  if (/won|convert|order/.test(v)) return 'bg-emerald-100 text-emerald-800';
+  if (/lost|reject|closed|dead|junk/.test(v)) return 'bg-rose-100 text-rose-700';
+  if (/qualif|quot|proposal|negoti/.test(v)) return 'bg-blue-100 text-blue-800';
+  if (/contact|follow/.test(v)) return 'bg-violet-100 text-violet-800';
+  return 'bg-amber-100 text-amber-800';
+}
 
 function ExhibitionsContent() {
   const router = useRouter();
@@ -50,12 +67,22 @@ function ExhibitionsContent() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedExpo, setSelectedExpo] = useState<Exhibition | null>(null);
+  // the exhibition view has two tabs: its expenses, and the leads met at it
+  const [detailTab, setDetailTab] = useState<'expenses' | 'leads'>('expenses');
+  const [expenseInfo, setExpenseInfo] = useState<{ count: number; spent: number } | null>(null);
+  const [leadQuery, setLeadQuery] = useState('');
+  const [leadStatus, setLeadStatus] = useState('all');
 
+  // ?view=<id> opens that exhibition once (the list refreshes often; that must not reset the open view)
+  const openedFromLink = useRef('');
   useEffect(() => {
-    if (viewId && exhibitions && exhibitions.length > 0) {
+    if (viewId && viewId !== openedFromLink.current && exhibitions && exhibitions.length > 0) {
       const match = exhibitions.find((e) => e.id === viewId);
       if (match) {
+        openedFromLink.current = viewId;
         setSelectedExpo(match);
+        setDetailTab('expenses');
+        setExpenseInfo(null);
         setShowViewModal(true);
       }
     }
@@ -253,6 +280,10 @@ function ExhibitionsContent() {
     setQuickLeadRows([]);
     setQuickLeadError('');
     setQuickLeadSuccess('');
+    setDetailTab('expenses');
+    setExpenseInfo(null);
+    setLeadQuery('');
+    setLeadStatus('all');
     setShowViewModal(true);
   };
 
@@ -735,10 +766,10 @@ function ExhibitionsContent() {
               </div>
 
               {/* ROI Summary Grid */}
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <div className="bg-sky-50 border border-sky-100 p-2.5 rounded-xl">
                   <span className="text-[10px] text-sky-800 block">Contacts</span>
-                  <span className="font-bold text-base text-sky-900">{selectedExpo.totalContacts || 0}</span>
+                  <span className="font-bold text-base text-sky-900">{leadsOfExpo(selectedExpo, leads).length || selectedExpo.totalContacts || 0}</span>
                 </div>
                 <div className="bg-amber-50 border border-amber-100 p-2.5 rounded-xl">
                   <span className="text-[10px] text-amber-800 block">Qualified</span>
@@ -784,226 +815,296 @@ function ExhibitionsContent() {
                 </div>
               )}
 
-              <ExhibitionExpenses
-                exhibitionId={selectedExpo.id}
-                budget={selectedExpo.budget || 0}
-                onTotal={(total) => {
-                  updateExhibition(selectedExpo.id, { actualExpenses: total });
-                  setSelectedExpo((prev) => (prev ? { ...prev, actualExpenses: total } : prev));
-                }}
-              />
+              {(() => {
+                const linkedLeads = leadsOfExpo(selectedExpo, leads);
+                const q = leadQuery.trim().toLowerCase();
+                const statusOf = (l: Lead) => String(l.status || 'new').toLowerCase();
+                const shown = linkedLeads.filter((l) =>
+                  (leadStatus === 'all' || statusOf(l) === leadStatus) &&
+                  (!q || [l.id, l.leadNo, l.companyName, l.contactPerson, l.mobile, l.email, l.city, l.productName, l.assignedSalesPersonName]
+                    .some((v) => String(v || '').toLowerCase().includes(q))));
+                const statuses = Array.from(new Set(linkedLeads.map(statusOf)));
+                const tabs = [
+                  { id: 'expenses' as const, Icon: IndianRupee, label: 'Expenses', count: expenseInfo?.count, note: expenseInfo ? formatCurrency(expenseInfo.spent) : '' },
+                  { id: 'leads' as const, Icon: Users, label: 'Leads', count: linkedLeads.length, note: '' },
+                ];
+                return (
+                  <div className="pt-3 border-t border-slate-100 space-y-3">
+                    {/* Two tabs: what the exhibition cost, and the leads met at it */}
+                    <div role="tablist" aria-label="Exhibition details" className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+                      {tabs.map(({ id, Icon, label, count, note }) => {
+                        const on = detailTab === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={on}
+                            onClick={() => setDetailTab(id)}
+                            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${on ? 'bg-white text-crm-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+                          >
+                            <Icon className="w-4 h-4" />
+                            <span>{label}</span>
+                            {count !== undefined && (
+                              <span className={`min-w-[22px] px-1.5 py-0.5 rounded-full text-[10.5px] ${on ? 'bg-crm-brand-700 text-white' : 'bg-slate-200 text-slate-700'}`}>{count}</span>
+                            )}
+                            {note && <span className="hidden sm:inline text-[11px] font-semibold text-slate-500">· {note}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-              {/* Linked Leads Section */}
-              <div className="pt-3 border-t border-slate-100 space-y-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-crm-brand-700" />
-                    Linked Leads from this Trade Show ({leads.filter((l) => l.exhibitionId === selectedExpo.id || l.exhibitionName === selectedExpo.expoName).length})
-                  </h4>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleAddQuickLeadRow}
-                      className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add Lead from Expo</span>
-                    </button>
-                    <Link
-                      href={`/crm/leads/new?source=exhibition&expoId=${selectedExpo.id}&expoName=${encodeURIComponent(selectedExpo.expoName)}`}
-                      className="text-[11px] text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] font-semibold underline ml-1"
-                    >
-                      Full Form ↗
-                    </Link>
-                  </div>
-                </div>
+                    {/* Expenses tab: stays loaded, so its count shows on the tab */}
+                    <div role="tabpanel" hidden={detailTab !== 'expenses'}>
+                      <ExhibitionExpenses
+                        inTab
+                        exhibitionId={selectedExpo.id}
+                        budget={selectedExpo.budget || 0}
+                        onCount={(count, spent) => setExpenseInfo({ count, spent })}
+                        onTotal={(total) => {
+                          updateExhibition(selectedExpo.id, { actualExpenses: total });
+                          setSelectedExpo((prev) => (prev ? { ...prev, actualExpenses: total } : prev));
+                        }}
+                      />
+                    </div>
 
-                {/* Inline Quick Multi-Lead Rows */}
-                {quickLeadRows.length > 0 && (
-                  <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-3 animate-in fade-in">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                        <span className="text-xs font-bold text-emerald-950">
-                          Booth Lead Entry ({quickLeadRows.length} Line{quickLeadRows.length > 1 ? 's' : ''})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
+                    {/* Leads tab */}
+                    <div role="tabpanel" hidden={detailTab !== 'leads'} className="space-y-3" data-testid="expo-leads">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <input
+                          aria-label="Search leads"
+                          value={leadQuery}
+                          onChange={(e) => setLeadQuery(e.target.value)}
+                          placeholder="Search company, person, mobile, product…"
+                          className="flex-1 min-w-[180px] px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-crm-brand-700"
+                        />
+                        <select
+                          aria-label="Lead status"
+                          value={leadStatus}
+                          onChange={(e) => setLeadStatus(e.target.value)}
+                          className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 capitalize"
+                        >
+                          <option value="all">All statuses ({linkedLeads.length})</option>
+                          {statuses.map((st) => (
+                            <option key={st} value={st}>{st.replace(/_/g, ' ')} ({linkedLeads.filter((l) => statusOf(l) === st).length})</option>
+                          ))}
+                        </select>
                         <button
                           type="button"
                           onClick={handleAddQuickLeadRow}
-                          className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md text-[11px] font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
+                          className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-2xs transition active:scale-95 cursor-pointer"
                         >
-                          <Plus className="w-3 h-3" />
-                          <span>Add Another Line</span>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Lead from Expo</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setQuickLeadRows([])}
-                          className="text-[11px] text-slate-500 hover:text-rose-600 font-semibold cursor-pointer px-1"
+                        <Link
+                          href={`/crm/leads/new?source=exhibition&expoId=${selectedExpo.id}&expoName=${encodeURIComponent(selectedExpo.expoName)}`}
+                          className="text-[11px] text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] font-semibold underline"
                         >
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    {quickLeadError && (
-                      <div className="p-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-[11px] font-semibold flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
-                        <span>{quickLeadError}</span>
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <div className="hidden sm:grid grid-cols-12 gap-2 text-[10.5px] font-bold text-emerald-900 uppercase tracking-wider px-1">
-                        <span className="col-span-1 text-center">#</span>
-                        <span className="col-span-3">Company Name *</span>
-                        <span className="col-span-3">Contact Person *</span>
-                        <span className="col-span-2">Mobile / Phone *</span>
-                        <span className="col-span-2">Product / Requirement</span>
-                        <span className="col-span-1 text-center">Action</span>
+                          Full Form ↗
+                        </Link>
                       </div>
 
-                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                        {quickLeadRows.map((row, idx) => (
-                          <div
-                            key={row.tempId}
-                            className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2 bg-white border border-emerald-200 rounded-lg items-center shadow-2xs"
-                          >
-                            <div className="sm:col-span-1 flex items-center justify-center">
-                              <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold text-[10px] flex items-center justify-center">
-                                {idx + 1}
+                      {/* Inline Quick Multi-Lead Rows */}
+                      {quickLeadRows.length > 0 && (
+                        <div className="p-3.5 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-3 animate-in fade-in">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                              <span className="text-xs font-bold text-emerald-950">
+                                Booth Lead Entry ({quickLeadRows.length} Line{quickLeadRows.length > 1 ? 's' : ''})
                               </span>
                             </div>
-
-                            <div className="sm:col-span-3">
-                              <input
-                                type="text"
-                                required
-                                value={row.companyName}
-                                onChange={(e) => updateQuickLeadRow(row.tempId, 'companyName', e.target.value)}
-                                placeholder="Company / Firm Name *"
-                                className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-3">
-                              <input
-                                type="text"
-                                required
-                                value={row.contactPerson}
-                                onChange={(e) => updateQuickLeadRow(row.tempId, 'contactPerson', e.target.value)}
-                                placeholder="Visitor / Contact Person *"
-                                className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-2">
-                              <input
-                                type="text"
-                                required
-                                value={row.mobile}
-                                onChange={(e) => updateQuickLeadRow(row.tempId, 'mobile', e.target.value)}
-                                placeholder="Mobile / Phone *"
-                                className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-2">
-                              <input
-                                type="text"
-                                value={row.productName}
-                                onChange={(e) => updateQuickLeadRow(row.tempId, 'productName', e.target.value)}
-                                placeholder="Product Requirement..."
-                                className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-1 flex items-center justify-center">
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => removeQuickLeadRow(row.tempId)}
-                                title="Remove this line"
-                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                                onClick={handleAddQuickLeadRow}
+                                className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-md text-[11px] font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Plus className="w-3 h-3" />
+                                <span>Add Another Line</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setQuickLeadRows([])}
+                                className="text-[11px] text-slate-500 hover:text-rose-600 font-semibold cursor-pointer px-1"
+                              >
+                                Clear
                               </button>
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-emerald-200 flex-wrap gap-2">
-                      <span className="text-[11px] text-emerald-800 font-medium">
-                        All rows will be linked to <strong>{selectedExpo.expoName}</strong>.
-                      </span>
-                      <button
-                        type="button"
-                        disabled={isSavingQuickLeads}
-                        onClick={handleSaveQuickLeads}
-                        className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition cursor-pointer"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{isSavingQuickLeads ? 'Saving Leads...' : `Save ${quickLeadRows.length} Lead${quickLeadRows.length > 1 ? 's' : ''}`}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
+                          {quickLeadError && (
+                            <div className="p-2 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg text-[11px] font-semibold flex items-center gap-1.5">
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                              <span>{quickLeadError}</span>
+                            </div>
+                          )}
 
-                {quickLeadSuccess && (
-                  <div className="p-2.5 bg-emerald-100/70 border border-emerald-300 text-emerald-900 rounded-lg text-xs font-bold flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                      <span>{quickLeadSuccess}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setQuickLeadSuccess('')}
-                      className="text-emerald-700 hover:text-emerald-900 text-[11px] font-bold"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                )}
+                          <div className="space-y-2">
+                            <div className="hidden sm:grid grid-cols-12 gap-2 text-[10.5px] font-bold text-emerald-900 uppercase tracking-wider px-1">
+                              <span className="col-span-1 text-center">#</span>
+                              <span className="col-span-3">Company Name *</span>
+                              <span className="col-span-3">Contact Person *</span>
+                              <span className="col-span-2">Mobile / Phone *</span>
+                              <span className="col-span-2">Product / Requirement</span>
+                              <span className="col-span-1 text-center">Action</span>
+                            </div>
 
-                {(() => {
-                  const linkedLeads = leads.filter(
-                    (l) =>
-                      l.exhibitionId === selectedExpo.id ||
-                      (Boolean(selectedExpo.expoName) &&
-                        Boolean(l.exhibitionName) &&
-                        l.exhibitionName?.trim().toLowerCase() === selectedExpo.expoName?.trim().toLowerCase())
-                  );
-                  if (linkedLeads.length === 0) {
-                    return (
-                      <p className="text-[color:var(--crm-text-secondary)] text-[11px] bg-slate-50 p-3 rounded-lg text-center">
-                        No leads recorded for this exhibition yet. Click &ldquo;+ Add Lead from Expo&rdquo; to register visitor cards.
-                      </p>
-                    );
-                  }
-                  return (
-                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/50">
-                      {linkedLeads.map((l) => (
-                        <div key={l.id} className="p-2.5 flex items-center justify-between gap-2 text-xs hover:bg-slate-50">
-                          <div>
-                            <Link href={`/crm/leads/${l.id}`} className="font-bold text-slate-900 hover:text-crm-brand-700 flex items-center gap-1">
-                              <span>{l.companyName}</span>
-                              <ExternalLink className="w-3 h-3 text-[color:var(--crm-text-secondary)]" />
-                            </Link>
-                            <span className="text-[10px] text-[color:var(--crm-text-secondary)]">
-                              {[l.contactPerson, l.mobile, l.productName].filter(Boolean).join(' • ')}
-                            </span>
+                            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                              {quickLeadRows.map((row, idx) => (
+                                <div
+                                  key={row.tempId}
+                                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2 bg-white border border-emerald-200 rounded-lg items-center shadow-2xs"
+                                >
+                                  <div className="sm:col-span-1 flex items-center justify-center">
+                                    <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold text-[10px] flex items-center justify-center">
+                                      {idx + 1}
+                                    </span>
+                                  </div>
+
+                                  <div className="sm:col-span-3">
+                                    <input
+                                      type="text"
+                                      required
+                                      value={row.companyName}
+                                      onChange={(e) => updateQuickLeadRow(row.tempId, 'companyName', e.target.value)}
+                                      placeholder="Company / Firm Name *"
+                                      className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-3">
+                                    <input
+                                      type="text"
+                                      required
+                                      value={row.contactPerson}
+                                      onChange={(e) => updateQuickLeadRow(row.tempId, 'contactPerson', e.target.value)}
+                                      placeholder="Visitor / Contact Person *"
+                                      className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-2">
+                                    <input
+                                      type="text"
+                                      required
+                                      value={row.mobile}
+                                      onChange={(e) => updateQuickLeadRow(row.tempId, 'mobile', e.target.value)}
+                                      placeholder="Mobile / Phone *"
+                                      className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs font-mono text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-2">
+                                    <input
+                                      type="text"
+                                      value={row.productName}
+                                      onChange={(e) => updateQuickLeadRow(row.tempId, 'productName', e.target.value)}
+                                      placeholder="Product Requirement..."
+                                      className="w-full px-2.5 py-1.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-md text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-emerald-600"
+                                    />
+                                  </div>
+
+                                  <div className="sm:col-span-1 flex items-center justify-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => removeQuickLeadRow(row.tempId)}
+                                      title="Remove this line"
+                                      className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                          <span className="px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase bg-amber-100 text-amber-800">
-                            {l.status}
-                          </span>
+
+                          <div className="flex items-center justify-between pt-2 border-t border-emerald-200 flex-wrap gap-2">
+                            <span className="text-[11px] text-emerald-800 font-medium">
+                              All rows will be linked to <strong>{selectedExpo.expoName}</strong>.
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isSavingQuickLeads}
+                              onClick={handleSaveQuickLeads}
+                              className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition cursor-pointer"
+                            >
+                              <Save className="w-3.5 h-3.5" />
+                              <span>{isSavingQuickLeads ? 'Saving Leads...' : `Save ${quickLeadRows.length} Lead${quickLeadRows.length > 1 ? 's' : ''}`}</span>
+                            </button>
+                          </div>
                         </div>
-                      ))}
+                      )}
+
+                      {quickLeadSuccess && (
+                        <div className="p-2.5 bg-emerald-100/70 border border-emerald-300 text-emerald-900 rounded-lg text-xs font-bold flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                            <span>{quickLeadSuccess}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setQuickLeadSuccess('')}
+                            className="text-emerald-700 hover:text-emerald-900 text-[11px] font-bold"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
+
+                      {linkedLeads.length === 0 ? (
+                        <p className="text-[color:var(--crm-text-secondary)] text-[11px] bg-slate-50 p-4 rounded-lg text-center">
+                          No leads recorded for this exhibition yet. Click &ldquo;+ Add Lead from Expo&rdquo; to register visitor cards.
+                        </p>
+                      ) : shown.length === 0 ? (
+                        <p className="text-slate-500 text-[11px] bg-slate-50 p-4 rounded-lg text-center">No lead matches this search.</p>
+                      ) : (
+                        <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-200">
+                          <table className="w-full text-xs">
+                            <thead className="bg-slate-100 text-slate-600 text-[10.5px] uppercase sticky top-0 z-10">
+                              <tr>
+                                <th className="text-left p-2">Lead</th>
+                                <th className="text-left p-2">Company</th>
+                                <th className="text-left p-2">Contact</th>
+                                <th className="text-left p-2">Product</th>
+                                <th className="text-left p-2">Sales Person</th>
+                                <th className="text-left p-2">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {shown.map((l) => (
+                                <tr key={l.id} className="bg-white hover:bg-slate-50">
+                                  <td className="p-2 whitespace-nowrap">
+                                    <Link href={`/crm/leads/${l.id}`} className="font-mono font-bold text-crm-brand-700 hover:underline">{l.leadNo || l.id}</Link>
+                                    <span className="block text-[10.5px] text-slate-500">{formatDate(l.createdDate || l.createdAt || '')}</span>
+                                  </td>
+                                  <td className="p-2">
+                                    <span className="font-bold text-slate-900 block">{l.companyName}</span>
+                                    {l.city && <span className="text-[10.5px] text-slate-500">{l.city}</span>}
+                                  </td>
+                                  <td className="p-2">
+                                    <span className="text-slate-800 block">{l.contactPerson}</span>
+                                    {l.mobile && <a href={`tel:${l.mobile}`} className="font-mono text-[10.5px] text-slate-500 hover:text-crm-brand-700">{l.mobile}</a>}
+                                  </td>
+                                  <td className="p-2 text-slate-700">{l.productName || '—'}</td>
+                                  <td className="p-2 text-slate-700">{l.assignedSalesPersonName || '—'}</td>
+                                  <td className="p-2">
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize whitespace-nowrap ${leadStatusTone(l.status)}`}>
+                                      {String(l.status || 'new').replace(/_/g, ' ')}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
-                  );
-                })()}
-              </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

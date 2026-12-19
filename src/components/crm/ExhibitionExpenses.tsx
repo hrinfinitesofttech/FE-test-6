@@ -28,7 +28,11 @@ const field = 'w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg 
 const label = 'block text-[10.5px] font-bold text-slate-600 mb-1';
 
 /** The expenses of one exhibition: add, correct, delete, and compare the total with the budget. */
-export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { exhibitionId: string; budget: number; onTotal: (total: number) => void }) {
+export default function ExhibitionExpenses({ exhibitionId, budget, onTotal, onCount, inTab }: {
+  exhibitionId: string; budget: number; onTotal: (total: number) => void;
+  /** number of expenses, for a tab label */ onCount?: (count: number, spent: number) => void;
+  /** shown inside a tab: no top border, the list may be taller */ inTab?: boolean;
+}) {
   const [rows, setRows] = useState<Expense[] | null>(null);
   const [problem, setProblem] = useState('');
   const [form, setForm] = useState(blank);
@@ -41,11 +45,13 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
       const list = Array.isArray(data) ? data : [];
       setRows(list);
       setProblem('');
+      onCount?.(list.length, list.reduce((sum, r) => sum + Number(r.amount || 0), 0));
       return list;
     } catch (err: any) {
       setProblem(err?.status === 404 ? 'Expenses cannot be saved yet: the server needs to be updated (backend deploy).' : 'Could not load the expenses. Please try again.');
       return null;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onCount only reports, it does not change what is loaded
   }, [exhibitionId]);
 
   useEffect(() => { setRows(null); setEditing(null); setForm(blank()); load(); }, [load]);
@@ -102,7 +108,7 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
   const onEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) save(); } };
 
   return (
-    <div className="pt-3 border-t border-slate-100 space-y-3" data-testid="expo-expenses">
+    <div className={`${inTab ? '' : 'pt-3 border-t border-slate-100 '}space-y-3`} data-testid="expo-expenses">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
           <IndianRupee className="w-4 h-4 text-crm-brand-700" />
@@ -147,7 +153,7 @@ export default function ExhibitionExpenses({ exhibitionId, budget, onTotal }: { 
       {!problem && rows === null && <UmaLoader variant="block" />}
       {rows?.length === 0 && <p className="text-[11px] text-slate-500 bg-slate-50 p-3 rounded-lg text-center">No expenses added for this exhibition yet.</p>}
       {rows && rows.length > 0 && (
-        <div className="max-h-60 overflow-auto rounded-lg border border-slate-200">
+        <div className={`${inTab ? 'max-h-[45vh]' : 'max-h-60'} overflow-auto rounded-lg border border-slate-200`}>
           <table className="w-full text-xs">
             <thead className="bg-slate-100 text-slate-600 text-[10.5px] uppercase sticky top-0">
               <tr><th className="text-left p-2">Date</th><th className="text-left p-2">Type / Details</th><th className="text-left p-2">Paid By</th><th className="text-right p-2">Amount</th><th className="p-2 w-16" /></tr>
