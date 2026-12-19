@@ -67,8 +67,8 @@ function ExhibitionsContent() {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedExpo, setSelectedExpo] = useState<Exhibition | null>(null);
-  // the exhibition view has two tabs: its expenses, and the leads met at it
-  const [detailTab, setDetailTab] = useState<'expenses' | 'leads'>('expenses');
+  // the exhibition view has two tabs: the leads met at it (first), and its expenses
+  const [detailTab, setDetailTab] = useState<'expenses' | 'leads'>('leads');
   const [expenseInfo, setExpenseInfo] = useState<{ count: number; spent: number } | null>(null);
   const [leadQuery, setLeadQuery] = useState('');
   const [leadStatus, setLeadStatus] = useState('all');
@@ -81,7 +81,7 @@ function ExhibitionsContent() {
       if (match) {
         openedFromLink.current = viewId;
         setSelectedExpo(match);
-        setDetailTab('expenses');
+        setDetailTab('leads');
         setExpenseInfo(null);
         setShowViewModal(true);
       }
@@ -280,7 +280,7 @@ function ExhibitionsContent() {
     setQuickLeadRows([]);
     setQuickLeadError('');
     setQuickLeadSuccess('');
-    setDetailTab('expenses');
+    setDetailTab('leads');
     setExpenseInfo(null);
     setLeadQuery('');
     setLeadStatus('all');
@@ -825,12 +825,12 @@ function ExhibitionsContent() {
                     .some((v) => String(v || '').toLowerCase().includes(q))));
                 const statuses = Array.from(new Set(linkedLeads.map(statusOf)));
                 const tabs = [
-                  { id: 'expenses' as const, Icon: IndianRupee, label: 'Expenses', count: expenseInfo?.count, note: expenseInfo ? formatCurrency(expenseInfo.spent) : '' },
                   { id: 'leads' as const, Icon: Users, label: 'Leads', count: linkedLeads.length, note: '' },
+                  { id: 'expenses' as const, Icon: IndianRupee, label: 'Expenses', count: expenseInfo?.count, note: expenseInfo ? formatCurrency(expenseInfo.spent) : '' },
                 ];
                 return (
                   <div className="pt-3 border-t border-slate-100 space-y-3">
-                    {/* Two tabs: what the exhibition cost, and the leads met at it */}
+                    {/* Two tabs: the leads met at the exhibition, and what it cost */}
                     <div role="tablist" aria-label="Exhibition details" className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
                       {tabs.map(({ id, Icon, label, count, note }) => {
                         const on = detailTab === id;
