@@ -128,12 +128,12 @@ export default function MyLeavesPage() {
                 ))}
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <Field label="From">
-                <DateInput className={inputCls} value={fromDate} onChange={(e) => { setFromDate(e.target.value); if (toDate < e.target.value) setToDate(e.target.value); }} />
+                <DateInput className={`${inputCls} w-full`} value={fromDate} onChange={(e) => { setFromDate(e.target.value); if (toDate < e.target.value) setToDate(e.target.value); }} />
               </Field>
               <Field label="To">
-                <DateInput className={inputCls} value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} />
+                <DateInput className={`${inputCls} w-full`} value={toDate} min={fromDate} onChange={(e) => setToDate(e.target.value)} />
               </Field>
             </div>
             <Field label="Duration">

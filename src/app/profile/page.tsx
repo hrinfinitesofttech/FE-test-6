@@ -1,25 +1,58 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useERP } from '../../context/ERPContext';
-import { User, Lock, Mail, Phone, MapPin, Building, Shield, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import { toast } from '../../context/ToastContext';
+import { User, Lock, Mail, Phone, MapPin, Building, Shield, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
+
+const getUserMobile = (u: any) =>
+  String(u?.mobile || u?.phone || '').replace(/\D/g, '').slice(0, 10);
 
 export default function ProfilePage() {
   const { currentUser, updateCurrentUserProfile, changePassword } = useERP();
-  const [mobile, setMobile] = useState(currentUser.mobile);
-  const [address, setAddress] = useState(currentUser.address);
+  const currentMobile = getUserMobile(currentUser);
+  const currentAddress = currentUser.address || '';
+  const [mobile, setMobile] = useState(currentMobile);
+  const [address, setAddress] = useState(currentAddress);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [showNewPass, setShowNewPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [profileErr, setProfileErr] = useState('');
   const [passMsg, setPassMsg] = useState('');
 
-  const handleUpdateProfile = (e: React.FormEvent) => {
+  useEffect(() => {
+    setMobile(currentMobile);
+    setAddress(currentAddress);
+  }, [currentMobile, currentAddress]);
+
+  const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateCurrentUserProfile({ mobile: mobile.replace(/\D/g, '').slice(0, 10), address });
-    setSavedMsg('Profile information updated successfully.');
-    setTimeout(() => setSavedMsg(''), 3000);
+    setSavedMsg('');
+    setProfileErr('');
+    const cleanMobile = mobile.replace(/\D/g, '').slice(0, 10);
+    if (cleanMobile && cleanMobile.length !== 10) {
+      const msg = 'Mobile number must be exactly 10 digits.';
+      setProfileErr(msg);
+      toast.error(msg);
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await updateCurrentUserProfile({ mobile: cleanMobile, address: address.trim() });
+      const msg = 'Profile information saved successfully.';
+      setSavedMsg(msg);
+      toast.success(msg);
+      setTimeout(() => setSavedMsg(''), 4000);
+    } catch (err: any) {
+      const msg = err?.message || 'Could not save profile changes. Please try again.';
+      setProfileErr(msg);
+      toast.error(msg);
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const handleChangePassword = (e: React.FormEvent) => {
@@ -75,9 +108,16 @@ export default function ProfilePage() {
           </h3>
 
           {savedMsg && (
-            <div className="p-2.5 bg-emerald-50 text-emerald-800 rounded-lg flex items-center gap-2">
+            <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg flex items-center gap-2 font-medium">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
               <span>{savedMsg}</span>
+            </div>
+          )}
+
+          {profileErr && (
+            <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg flex items-center gap-2 font-medium">
+              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <span>{profileErr}</span>
             </div>
           )}
 
@@ -98,9 +138,9 @@ export default function ProfilePage() {
                 type="tel"
                 inputMode="numeric"
                 maxLength={10}
+                placeholder="Enter 10-digit mobile number"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                required
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-[color:var(--crm-bg-app)] border border-slate-200 dark:border-[color:var(--crm-border-default)] rounded-lg text-slate-900 dark:text-[color:var(--crm-text-primary)] font-mono"
               />
             </div>
@@ -118,9 +158,10 @@ export default function ProfilePage() {
 
             <button
               type="submit"
-              className="px-4 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-lg font-bold transition shadow-sm"
+              disabled={savingProfile}
+              className="px-4 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-lg font-bold transition shadow-sm disabled:opacity-50 cursor-pointer"
             >
-              Save Profile Changes
+              {savingProfile ? 'Saving…' : 'Save Profile Changes'}
             </button>
           </form>
         </div>

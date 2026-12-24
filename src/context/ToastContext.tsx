@@ -230,7 +230,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
       {/* Modern Confirmation Dialog Modal */}
       {confirmState && (
-        <div className="fixed inset-0 z-[999999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div data-confirm-modal="" className="fixed inset-0 z-[999999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div
             className="bg-white rounded-2xl border border-stone-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-150 relative text-left"
             role="alertdialog"

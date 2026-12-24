@@ -340,7 +340,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     {
       header: 'Lead',
       accessorKey: 'leadNo',
-      className: 'w-[150px]',
+      className: 'w-[125px]',
       exportValue: (lead) => lead.leadNo || lead.id,
       cell: (lead) => (
         <div className="leading-tight">
@@ -351,7 +351,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     },
     {
       header: 'Company',
-      className: 'min-w-[200px] max-w-[260px]',
+      className: 'min-w-[140px] max-w-[190px]',
       exportValue: (lead) => lead.companyName,
       cell: (lead) => (
         <Link
@@ -366,7 +366,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     },
     {
       header: 'Contact',
-      className: 'min-w-[170px]',
+      className: 'min-w-[130px] max-w-[160px]',
       exportValue: (lead) => `${lead.contactPerson || ''} ${lead.mobile || ''}`.trim(),
       cell: (lead) => (
         <div className="leading-tight">
@@ -389,18 +389,20 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     },
     {
       header: 'City',
+      className: 'max-w-[100px]',
       exportValue: (lead) => lead.city || '',
       cell: (lead) => <span className="text-slate-600">{lead.city || '—'}</span>,
     },
     {
       header: 'Source',
       accessorKey: 'source',
+      className: 'max-w-[90px]',
       cell: (lead) => <span className="text-slate-600 capitalize">{lead.source ? lead.source.replace(/_/g, ' ') : '—'}</span>,
     },
     {
       header: 'Status',
       accessorKey: 'status',
-      className: 'w-[150px]',
+      className: 'min-w-[105px]',
       cell: (lead) => <StatusBadge status={lead.status as any} />,
     },
     {
@@ -556,7 +558,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       {/* MODAL 1: EDIT LEAD MODAL (FULL CRUD, ROBUST BACKEND SYNC)              */}
       {/* ---------------------------------------------------------------------- */}
       {editingLead && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl max-w-xl w-full p-6 shadow-2xl animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3 mb-4">
               <div className="flex items-center gap-2">
@@ -794,7 +796,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       {/* MODAL 2: DELETE CONFIRMATION MODAL                                     */}
       {/* ---------------------------------------------------------------------- */}
       {deletingLead && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center space-y-3 animate-in zoom-in-95 duration-150">
             <div className="w-12 h-12 rounded-full bg-crm-brand-50 text-crm-brand-700 flex items-center justify-center mx-auto shadow-inner">
               <AlertTriangle className="w-6 h-6" />

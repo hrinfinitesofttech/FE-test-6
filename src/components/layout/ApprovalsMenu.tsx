@@ -13,7 +13,11 @@ export function ApprovalsMenu() {
   // A tap / click anywhere outside the panel (or Esc) closes it
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onDown = (e: Event) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-confirm-modal]')) return;
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('keydown', onKey);

@@ -530,7 +530,7 @@ interface ERPContextType {
   login: (username: string, pass: string) => boolean;
   loginWithBackend: (username: string, pass: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
-  updateCurrentUserProfile: (data: Partial<Employee>) => void;
+  updateCurrentUserProfile: (data: Partial<Employee>) => Promise<void>;
   changePassword: (newPass: string) => void;
 
   // Navigation & Layout
@@ -5869,23 +5869,35 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setIsAuthenticated(false);
   };
 
-  const updateCurrentUserProfile = (data: Partial<Employee>) => {
+  const updateCurrentUserProfile = async (data: Partial<Employee>) => {
+    const payload = {
+      ...data,
+      ...(data.mobile !== undefined ? { phone: data.mobile } : {}),
+    };
+    const res = await api.patch<any>('/auth/me/', payload);
+    const merged = {
+      ...currentUser,
+      ...data,
+      ...(res && typeof res === 'object' ? {
+        mobile: res.mobile || res.phone || data.mobile || currentUser.mobile || '',
+        address: res.address ?? data.address ?? currentUser.address ?? '',
+      } : {}),
+    };
     setCurrentUser((prev) => {
-      const updated = { ...prev, ...data };
+      const updated = { ...prev, ...merged };
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_currentUser', JSON.stringify(updated)); } catch (_) {}
       }
       return updated;
     });
     setEmployees((prev) => {
-      const updated = prev.map((e) => (e.id === currentUser.id ? { ...e, ...data } : e));
+      const updated = prev.map((e) => (e.id === currentUser.id ? { ...e, ...merged } : e));
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_employees', JSON.stringify(updated)); } catch (_) {}
       }
       return updated;
     });
     logAction('UPDATE', 'User Management', 'My Profile', currentUser.id, 'Updated profile details');
-    api.patch(`/employees/${currentUser.id}/`, data).catch((err) => console.warn('Failed to update profile:', err));
   };
 
   const changePassword = (newPass: string) => {

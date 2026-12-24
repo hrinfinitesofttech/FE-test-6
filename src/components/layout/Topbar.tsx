@@ -96,6 +96,8 @@ export function Topbar() {
   useEffect(() => {
     if (!showNotificationMenu) return;
     const onDown = (e: Event) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-confirm-modal]')) return;
       if (!notifRef.current?.contains(e.target as Node)) setShowNotificationMenu(false);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowNotificationMenu(false); };
