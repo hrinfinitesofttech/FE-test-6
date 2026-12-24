@@ -10,6 +10,7 @@ import { InProcessInspectionRow, InspectionReportDoc, ProductionCompletion } fro
 import { formatDate } from '../../../lib/utils';
 import { printContent } from '../../../lib/printUtils';
 import { api } from '../../../lib/apiClient';
+import { f, nestGet } from '../../../components/shared/nesting';
 import {
   CheckCircle2,
   ShieldCheck,
@@ -179,11 +180,37 @@ function ProductionCompletionContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'Passed' | 'Failed' | 'Pending'>('all');
 
+  // Cutting works fetched so QC pre-fills actual cut quantity instead of the quotation order quantity
+  const [cuttingWorks, setCuttingWorks] = useState<any[]>([]);
+  useEffect(() => {
+    nestGet('works/').then((d: any) => setCuttingWorks(d?.items || [])).catch(() => setCuttingWorks([]));
+  }, []);
+
+  const actualCutQtyOf = (prj: any): number => {
+    if (!prj) return 0;
+    const refs = new Set(
+      [prj.id, prj.projectNumber, prj.jobNumber]
+        .map((x) => String(x || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    let total = 0;
+    for (const w of cuttingWorks) {
+      const done = Number(f(w, 'done_qty') || 0);
+      if (done <= 0) continue;
+      const pid = String(f(w, 'project_id') || '').trim().toLowerCase();
+      const pName = String(f(w, 'project_name') || '').trim().toLowerCase();
+      const matched = (pid && refs.has(pid)) || Array.from(refs).some((r) => pName.includes(r));
+      if (matched) total += done;
+    }
+    return total;
+  };
+
   // Form Fields for Full Page QC Inspection Entry (Doc no.: F - QAS - 02)
   const [formCustomerName, setFormCustomerName] = useState('');
   const [formItem, setFormItem] = useState('25 KL Vertical Tank');
   const [formWorkOrderNo, setFormWorkOrderNo] = useState('UTF-26-46 B');
   const [formQty, setFormQty] = useState('1 Nos');
+  const [formQtyHint, setFormQtyHint] = useState('');
   const [formDate, setFormDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [formInspectionBy, setFormInspectionBy] = useState('Rohit (QC Inspector)');
   const [formStatus, setFormStatus] = useState<'Passed' | 'Failed' | 'Pending'>('Passed');
@@ -199,36 +226,51 @@ function ProductionCompletionContent() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // When project/job is selected from dropdown, auto-fill form
+  // When project/job is selected from dropdown, auto-fill form (preferring actual cut qty over quotation order qty)
   const handleSelectProject = (projId: string) => {
     const prj = projectJobs.find((p) => p.id === projId || p.projectNumber === projId);
     if (prj) {
       setFormWorkOrderNo(prj.jobNumber || prj.projectNumber || 'UTF-2026');
       setFormCustomerName(prj.customerName || 'Customer');
       setFormItem(prj.productName || 'Process Equipment');
-      setFormQty(`${prj.quantity || 1} Nos`);
+      const cutQty = actualCutQtyOf(prj);
+      if (cutQty > 0) {
+        setFormQty(`${cutQty} Nos`);
+        setFormQtyHint(
+          prj.quantity && cutQty !== prj.quantity
+            ? `Pre-filled from cutting completed (${cutQty} cut of ${prj.quantity} ordered).`
+            : `Pre-filled from cutting completed (${cutQty} cut).`
+        );
+      } else {
+        setFormQty(`${prj.quantity || 1} Nos`);
+        setFormQtyHint(
+          prj.quantity && prj.quantity > 1
+            ? `Order quantity (${prj.quantity}) — no cutting output recorded yet; verify before saving.`
+            : ''
+        );
+      }
     } else {
       const plan = projectPlanningRecords.find((p) => p.id === projId || p.projectNumber === projId);
       if (plan) {
         setFormWorkOrderNo(plan.projectNumber);
         setFormCustomerName(plan.customerName);
         setFormItem(plan.productName);
-        setFormQty('1 Nos');
+        const cutQty = actualCutQtyOf(plan);
+        setFormQty(`${cutQty > 0 ? cutQty : 1} Nos`);
+        setFormQtyHint(cutQty > 0 ? `Pre-filled from cutting completed (${cutQty} cut).` : '');
       }
     }
   };
 
   // Open Full-Page Create Mode
-  const handleOpenCreateFullPage = () => {
+  const handleOpenCreateFullPage = (preselectId?: string) => {
     setMode('create');
     setFormInspectionRows(DEFAULT_INSPECTION_ROWS.map((r) => ({ ...r })));
     setFormDate(new Date().toISOString().split('T')[0]);
-    if (projectJobs.length > 0) {
-      const first = projectJobs[0];
-      setFormWorkOrderNo(first.jobNumber || first.projectNumber);
-      setFormCustomerName(first.customerName);
-      setFormItem(first.productName);
-      setFormQty(`${first.quantity || 1} Nos`);
+    if (preselectId) {
+      handleSelectProject(preselectId);
+    } else if (projectJobs.length > 0) {
+      handleSelectProject(projectJobs[0].id);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -342,6 +384,22 @@ function ProductionCompletionContent() {
     showToast(`Inspection Report ${certId} (F - QAS - 02) created & saved!`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Projects that are completed or have cutting output but still have 0 QC inspection reports
+  const pendingQcProjects = useMemo(() => {
+    const covered = new Set(
+      completions
+        .flatMap((c) => [c.jobNumber, c.workOrderNumber, (c as any).projectNumber])
+        .map((x) => String(x || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    return projectJobs.filter((p) => {
+      const keys = [p.id, p.projectNumber, p.jobNumber].map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
+      if (keys.some((k) => covered.has(k))) return false;
+      return String(p.status || '').toLowerCase() === 'completed' || actualCutQtyOf(p) > 0;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectJobs, completions, cuttingWorks]);
 
   // Filtered List
   const filteredCompletions = useMemo(() => {
@@ -531,10 +589,13 @@ function ProductionCompletionContent() {
                       type="text"
                       required
                       value={formQty}
-                      onChange={(e) => setFormQty(e.target.value)}
+                      onChange={(e) => { setFormQty(e.target.value); setFormQtyHint(''); }}
                       placeholder="e.g. 1 Nos"
                       className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
+                    {formQtyHint && (
+                      <p className="text-[10px] text-amber-800 font-semibold mt-1">{formQtyHint}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -777,15 +838,22 @@ function ProductionCompletionContent() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={handleOpenCreateFullPage}
+                onClick={() => handleOpenCreateFullPage()}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>New QC Inspection Entry</span>
               </button>
+              <Link
+                href="/production/packaging"
+                className="px-3.5 py-2 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-900 font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow-xs"
+              >
+                <Package className="w-3.5 h-3.5 text-blue-700" />
+                <span>Packaging &amp; Dispatch</span>
+              </Link>
               <Link
                 href="/production/dispatch"
                 className="px-3.5 py-2 bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-900 font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow-xs"
@@ -843,6 +911,44 @@ function ProductionCompletionContent() {
               <div className="text-[11px] text-slate-500">Cutting to Primer Paint</div>
             </div>
           </div>
+
+          {/* PROJECTS PENDING QC INSPECTION */}
+          {pendingQcProjects.length > 0 && (
+            <div className="bg-white rounded-xl border border-amber-200 shadow-xs overflow-hidden">
+              <div className="px-4 py-3 bg-amber-50 border-b border-amber-200 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                  <div className="text-xs">
+                    <span className="font-bold text-amber-900">Projects Awaiting QC Report ({pendingQcProjects.length})</span>
+                    <span className="text-amber-800 ml-2">Log a Passed F-QAS-02 report before transferring to Packaging &amp; Dispatch.</span>
+                  </div>
+                </div>
+              </div>
+              <div className="divide-y divide-amber-100">
+                {pendingQcProjects.map((p) => {
+                  const cut = actualCutQtyOf(p);
+                  return (
+                    <div key={p.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <UtfNo value={projectNo(p.projectNumber, p.id)} />
+                        <b>{p.productName}</b>
+                        <span className="text-slate-500">{p.customerName}</span>
+                        {cut > 0 && <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">{cut} cut</span>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCreateFullPage(p.id)}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Log QC Report</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* SEARCH & FILTERS BAR */}
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
@@ -986,12 +1092,12 @@ function ProductionCompletionContent() {
                             </button>
                             {row.qcStatus === 'Passed' && (
                               <Link
-                                href={`/production/packaging?fromQC=${encodeURIComponent(row.completionNumber)}&customer=${encodeURIComponent(row.customerName || '')}&item=${encodeURIComponent(row.productName || '')}&qty=${row.completedQuantity || 1}&job=${encodeURIComponent(row.jobNumber || '')}`}
+                                href={`/production/packaging?fromQC=${encodeURIComponent(row.completionNumber)}&customer=${encodeURIComponent(row.customerName || '')}&item=${encodeURIComponent(row.productName || '')}&qty=${row.completedQuantity || 1}&job=${encodeURIComponent(row.jobNumber || '')}&project=${encodeURIComponent(projectNo(...projectRefs(row)) || '')}`}
                                 className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs transition flex items-center gap-1 shadow-xs cursor-pointer active:scale-95"
                                 title="Package this cleared equipment & add extra hardware"
                               >
                                 <Package className="w-3.5 h-3.5" />
-                                <span>Package &amp; Dispatch</span>
+                                <span>Transfer to Packaging</span>
                               </Link>
                             )}
                           </div>
@@ -1032,11 +1138,11 @@ function ProductionCompletionContent() {
               <div className="flex items-center gap-2">
                 {viewingReport.qcStatus === 'Passed' && (
                   <Link
-                    href={`/production/packaging?fromQC=${encodeURIComponent(viewingReport.completionNumber)}&customer=${encodeURIComponent(viewingReport.customerName || '')}&item=${encodeURIComponent(viewingReport.productName || '')}&qty=${viewingReport.completedQuantity || 1}&job=${encodeURIComponent(viewingReport.jobNumber || '')}`}
+                    href={`/production/packaging?fromQC=${encodeURIComponent(viewingReport.completionNumber)}&customer=${encodeURIComponent(viewingReport.customerName || '')}&item=${encodeURIComponent(viewingReport.productName || '')}&qty=${viewingReport.completedQuantity || 1}&job=${encodeURIComponent(viewingReport.jobNumber || '')}&project=${encodeURIComponent(projectNo(...projectRefs(viewingReport)) || '')}`}
                     className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
                   >
                     <Package className="w-3.5 h-3.5" />
-                    <span>Proceed to Packaging</span>
+                    <span>Transfer to Packaging</span>
                   </Link>
                 )}
                 <button

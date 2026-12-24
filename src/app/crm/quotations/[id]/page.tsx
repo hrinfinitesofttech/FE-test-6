@@ -704,6 +704,21 @@ export default function QuotationDetailPage() {
         </div>
 
         {/* Items Table */}
+        {(() => {
+          const shownItems = editing ? draftItems : currentRev.items;
+          const hasDiscount = shownItems.some((it) => Number(it.discountPercent || 0) > 0);
+          const showDiscCol = editing || hasDiscount;
+          const grossSubtotal = Math.round(shownItems.reduce((s, it) => s + (Number(it.quantity) || 0) * (Number(it.rate) || 0), 0));
+          const taxableSub = editing ? draftTotals.subTotal : currentRev.subTotal;
+          const discountAmt = Math.max(0, grossSubtotal - Math.round(Number(taxableSub || 0)));
+          const formatQtyUnit = (q: any, u: any) => {
+            const qs = String(q ?? '').trim();
+            const us = String(u ?? '').trim();
+            if (!us || us === qs) return `${qs} Nos`;
+            return `${qs} ${us}`;
+          };
+          const colSpan = showDiscCol ? 6 : 5;
+          return (
         <div className="space-y-2 overflow-x-auto">
           <h3 className="font-bold text-[13px] uppercase text-[#174373]">Bill of Quantities &amp; Pricing</h3>
           <table className="w-full table-fixed text-left border-collapse border border-slate-200 dark:border-[color:var(--crm-border-default)]">
@@ -713,13 +728,13 @@ export default function QuotationDetailPage() {
                 <th className="p-2 border">Equipment Description & Specifications</th>
                 <th className="p-2 border w-24 text-center">Qty</th>
                 <th className="p-2 border w-28 text-right">Unit Rate (₹)</th>
-                {editing && <th className="p-2 border w-20 text-right">Disc %</th>}
-                <th className="p-2 border w-24 text-right">GST %</th>
-                <th className="p-2 border w-32 text-right">Total Amount (₹)</th>
+                {showDiscCol && <th className="p-2 border w-20 text-right">Disc %</th>}
+                <th className="p-2 border w-20 text-right">GST %</th>
+                <th className="p-2 border w-32 text-right">Total (Incl. GST)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-[color:var(--crm-border-default)] text-[11px]">
-              {(editing ? draftItems : currentRev.items).map((item, idx) => (
+              {shownItems.map((item, idx) => (
                 <tr key={idx} className={`align-top ${editing ? 'bg-amber-50/40' : ''}`}>
                   <td className="p-2.5 border text-center font-mono">{idx + 1}</td>
                   <td className="p-2.5 border break-words">
@@ -760,7 +775,7 @@ export default function QuotationDetailPage() {
                     <>
                       <td className="p-1.5 border">
                         <NumberInput min={0} step="any" value={item.quantity as any} onValue={(v) => changeDraft(idx, 'quantity', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Quantity" />
-                        <span className="block text-center text-[10px] text-slate-500 mt-0.5">{item.unit}</span>
+                        <span className="block text-center text-[10px] text-slate-500 mt-0.5">{String(item.unit || '').trim() === String(item.quantity ?? '').trim() ? 'Nos' : item.unit}</span>
                       </td>
                       <td className="p-1.5 border">
                         <NumberInput min={0} step="any" value={item.rate as any} onValue={(v) => changeDraft(idx, 'rate', v)} className="w-full px-1.5 py-1 border border-amber-300 rounded bg-white text-right font-mono font-bold text-[11px] focus:outline-none focus:ring-1 focus:ring-amber-500" aria-label="Unit rate" />
@@ -781,8 +796,11 @@ export default function QuotationDetailPage() {
                     </>
                   ) : (
                     <>
-                      <td className="p-2.5 border text-center font-mono font-bold whitespace-nowrap">{item.quantity} {item.unit}</td>
+                      <td className="p-2.5 border text-center font-mono font-bold whitespace-nowrap">{formatQtyUnit(item.quantity, item.unit)}</td>
                       <td className="p-2.5 border text-right font-mono whitespace-nowrap">{formatCurrency(item.rate)}</td>
+                      {showDiscCol && (
+                        <td className="p-2.5 border text-right font-mono whitespace-nowrap text-amber-800">{Number(item.discountPercent || 0) > 0 ? `${item.discountPercent}%` : '—'}</td>
+                      )}
                       <td className="p-2.5 border text-right font-mono whitespace-nowrap">{item.taxPercent}%</td>
                       <td className="p-2.5 border text-right font-mono font-bold text-slate-900 dark:text-[color:var(--crm-text-primary)] whitespace-nowrap">
                         {formatCurrency(item.amount)}
@@ -793,16 +811,28 @@ export default function QuotationDetailPage() {
               ))}
             </tbody>
             <tfoot className="bg-slate-50 dark:bg-[#F4F6FA]/60 font-bold text-[11px]">
+              {hasDiscount && discountAmt > 0 && (
+                <>
+                  <tr>
+                    <td colSpan={colSpan} className="p-2 border text-right text-slate-600">Gross Amount (Before Discount):</td>
+                    <td className="p-2 border text-right font-mono whitespace-nowrap text-slate-600">{formatCurrency(grossSubtotal)}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={colSpan} className="p-2 border text-right text-amber-800">Less: Discount:</td>
+                    <td className="p-2 border text-right font-mono whitespace-nowrap text-amber-800">- {formatCurrency(discountAmt)}</td>
+                  </tr>
+                </>
+              )}
               <tr>
-                <td colSpan={editing ? 6 : 5} className="p-2 border text-right">Taxable Subtotal:</td>
-                <td className="p-2 border text-right font-mono whitespace-nowrap">{formatCurrency(editing ? draftTotals.subTotal : currentRev.subTotal)}</td>
+                <td colSpan={colSpan} className="p-2 border text-right">Taxable Subtotal:</td>
+                <td className="p-2 border text-right font-mono whitespace-nowrap">{formatCurrency(taxableSub)}</td>
               </tr>
               <tr>
-                <td colSpan={editing ? 6 : 5} className="p-2 border text-right">Applicable GST Taxes:</td>
+                <td colSpan={colSpan} className="p-2 border text-right">Applicable GST Taxes:</td>
                 <td className="p-2 border text-right font-mono whitespace-nowrap">{formatCurrency(editing ? draftTotals.taxAmount : currentRev.taxAmount)}</td>
               </tr>
               <tr className="bg-slate-100 dark:bg-[color:var(--crm-bg-app)] text-xs">
-                <td colSpan={editing ? 6 : 5} className="p-2 border text-right font-black">Grand Total (INR):</td>
+                <td colSpan={colSpan} className="p-2 border text-right font-black">Grand Total (INR):</td>
                 <td className="p-2 border text-right font-mono font-black text-emerald-700 whitespace-nowrap">
                   {formatCurrency(editing ? draftTotals.grandTotal : currentRev.grandTotal)}
                 </td>
@@ -810,6 +840,8 @@ export default function QuotationDetailPage() {
             </tfoot>
           </table>
         </div>
+          );
+        })()}
 
         {/* Footer: terms stay at the bottom of the A4 sheet */}
         <div className="mt-auto pt-4 space-y-3 text-[11px]">

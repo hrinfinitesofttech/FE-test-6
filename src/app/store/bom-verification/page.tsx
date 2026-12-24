@@ -195,6 +195,22 @@ function BOMMaterialVerificationContent() {
     return out;
   }, [boms, currentBOM, verifiedItems, verifyBom]);
 
+  // Active projects that don't have a BOM record yet (so store users see why material cannot be issued)
+  const projectsWithoutBom = useMemo(() => {
+    const q = bomSearch.trim().toLowerCase();
+    return (projectJobs || [])
+      .filter((p) => {
+        const hasBom = boms.some(
+          (b) =>
+            (b.projectId && (b.projectId === p.id || b.projectId === p.projectNumber)) ||
+            (b.jobNumber && p.jobNumber && b.jobNumber === p.jobNumber)
+        );
+        if (hasBom) return false;
+        if (!q) return true;
+        return [p.projectNumber, p.jobNumber, p.productName, p.customerName].some((x) => low(x).includes(q));
+      });
+  }, [projectJobs, boms, bomSearch]);
+
   const railBoms = useMemo(() => {
     const q = bomSearch.trim().toLowerCase();
     return boms
@@ -318,15 +334,16 @@ function BOMMaterialVerificationContent() {
         </div>
       )}
 
-      {boms.length === 0 ? (
+      {boms.length === 0 && projectsWithoutBom.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] p-12 text-center space-y-2">
           <Layers className="w-10 h-10 mx-auto text-[color:var(--crm-text-tertiary)]" />
           <h3 className="text-sm font-bold">No BOMs available yet</h3>
           <p className="text-xs text-[color:var(--crm-text-secondary)] max-w-md mx-auto">BOMs are created by the Designer &amp; Engineering team and show up here automatically. If you expected some, refresh the page or check your access.</p>
-          <Link href="/designer" className="inline-block mt-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">Go to Designer</Link>
+          <Link href="/designer/bom" className="inline-block mt-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold">Go to Master BOM</Link>
         </div>
       ) : !currentBOM ? (
         /* ================= LIST PAGE: one row per project ================= */
+        <div className="space-y-4">
         <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] overflow-hidden">
           <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--crm-border-default)]">
             <div>
@@ -382,7 +399,7 @@ function BOMMaterialVerificationContent() {
                       </td>
                       <td className="px-4 py-3">{p?.customerName || '—'}</td>
                       <td className="px-4 py-3 font-mono text-blue-700 font-semibold">{b.bomNumber} <span className="text-[color:var(--crm-text-tertiary)]">{b.revision || 'REV-01'}</span></td>
-                      <td className="px-4 py-3 text-right font-mono">{s.total}</td>
+                      <td className="px-4 py-3 text-right font-mono">{s.total === 0 ? <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">0 items</span> : s.total}</td>
                       <td className="px-4 py-3 text-right font-mono text-emerald-700">{s.ready}</td>
                       <td className="px-4 py-3 text-right font-mono text-amber-700">{s.partial}</td>
                       <td className="px-4 py-3 text-right font-mono text-rose-700 font-bold">{s.missing}</td>
@@ -408,6 +425,45 @@ function BOMMaterialVerificationContent() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        {projectsWithoutBom.length > 0 && (
+          <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
+            <div className="px-4 py-3 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700" />
+                <div>
+                  <h3 className="text-xs font-bold text-amber-900">Projects Without a BOM Yet ({projectsWithoutBom.length})</h3>
+                  <p className="text-[11px] text-amber-800">Material cannot be verified or issued until Designer &amp; Engineering adds a BOM with items.</p>
+                </div>
+              </div>
+              <Link href="/designer/bom" className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1">
+                Open Master BOM <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-amber-100">
+                  {projectsWithoutBom.map((p) => (
+                    <tr key={p.id} className="hover:bg-amber-50/40">
+                      <td className="px-4 py-2.5 w-36"><UtfNo value={projectNo(p.projectNumber, p.id)} /></td>
+                      <td className="px-4 py-2.5 font-semibold">{p.productName || p.projectNumber}</td>
+                      <td className="px-4 py-2.5 text-[color:var(--crm-text-secondary)]">{p.customerName || '—'}</td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <Link
+                          href={`/designer/bom?project=${encodeURIComponent(p.projectNumber || p.id)}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 font-semibold"
+                        >
+                          Create / Add BOM <ChevronRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
         </div>
         ) : (
         /* ================= DETAIL PAGE: BOM material check of one project ================= */
@@ -499,8 +555,17 @@ function BOMMaterialVerificationContent() {
                 <div className="p-12 text-center space-y-2">
                   <Package className="w-9 h-9 mx-auto text-[color:var(--crm-text-tertiary)]" />
                   <h4 className="text-sm font-bold">{total === 0 ? 'This BOM has no items' : 'No items match your filter'}</h4>
-                  <p className="text-xs text-[color:var(--crm-text-secondary)]">{total === 0 ? 'Ask Designer & Engineering to add items to this BOM.' : 'Clear the search or choose another status.'}</p>
-                  {total > 0 && <button onClick={() => { setSearchTerm(''); setStatusFilter('ALL'); }} className="text-xs text-blue-700 underline cursor-pointer">Clear filters</button>}
+                  <p className="text-xs text-[color:var(--crm-text-secondary)]">{total === 0 ? 'Ask Designer & Engineering to add items to this BOM so material can be checked and issued.' : 'Clear the search or choose another status.'}</p>
+                  {total === 0 ? (
+                    <Link
+                      href={`/designer/bom?bom=${encodeURIComponent(currentBOM?.bomNumber || currentBOM?.id || '')}`}
+                      className="inline-flex items-center gap-1.5 mt-1 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                    >
+                      Add items in Master BOM <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ) : (
+                    <button onClick={() => { setSearchTerm(''); setStatusFilter('ALL'); }} className="text-xs text-blue-700 underline cursor-pointer">Clear filters</button>
+                  )}
                 </div>
               ) : (
                 <table className="w-full min-w-[900px] text-xs">

@@ -134,59 +134,25 @@ function PackagingPageContent() {
   const [formDestinationCity, setFormDestinationCity] = useState('');
   const [formProductName, setFormProductName] = useState('');
   const [formPackedBy, setFormPackedBy] = useState(currentUser?.name || '');
-  const [formVerifiedBy, setFormVerifiedBy] = useState('Hardik Vaghela (QC Inspector)');
-  const [formStatus, setFormStatus] = useState<PackagingSlipDoc['status']>('Packed & Verified');
+  const [formVerifiedBy, setFormVerifiedBy] = useState('');
+  const [formStatus, setFormStatus] = useState<PackagingSlipDoc['status']>('Draft');
   const [formRemarks, setFormRemarks] = useState('');
 
-  // Packages / Boxes State
+  // Packages / Boxes State (starts with one empty package — no made-up dimensions or weights)
   const [formBoxes, setFormBoxes] = useState<PackagingBox[]>([
     {
       id: 'BOX-1',
-      boxNumber: 'Package 1 of 2',
-      packageType: 'Heavy Wooden Skid / Crate',
-      dimensions: '3000 x 1800 x 2000 mm',
-      grossWeightKg: 1200,
-      netWeightKg: 1050,
-      handlingInstructions: 'Handle with Crane Only',
-    },
-    {
-      id: 'BOX-2',
-      boxNumber: 'Package 2 of 2',
-      packageType: 'Reinforced Corrugated Box',
-      dimensions: '600 x 400 x 300 mm',
-      grossWeightKg: 45,
-      netWeightKg: 20,
-      handlingInstructions: 'Nuts, Bolts & Loose Spares (Keep Dry)',
+      boxNumber: 'Package 1 of 1',
+      packageType: 'Heavy Duty Wooden Crate',
+      dimensions: '',
+      grossWeightKg: 0,
+      netWeightKg: 0,
+      handlingInstructions: '',
     },
   ]);
 
-  // Items State (Main Equipment + Extra Items / Fasteners / Accessories)
-  const [formItems, setFormItems] = useState<PackagingItem[]>([
-    {
-      id: 'ITEM-1',
-      srNo: 1,
-      category: 'Main Equipment',
-      particulars: 'Industrial Equipment Main Assembly',
-      quantity: 1,
-      unit: 'Nos',
-      boxNo: 'Package 1 of 2',
-      itemWeightKg: 1050,
-      notes: 'QC Cleared as per inspection sheet',
-      isVerified: true,
-    },
-    {
-      id: 'ITEM-2',
-      srNo: 2,
-      category: 'Fasteners & Hardware',
-      particulars: 'M16 x 65mm Hex Head Bolts with Nuts & Double Washers (Grade 8.8)',
-      quantity: 32,
-      unit: 'Nos',
-      boxNo: 'Package 2 of 2',
-      itemWeightKg: 10,
-      notes: 'Extra assembly hardware',
-      isVerified: true,
-    },
-  ]);
+  // Items State (starts clean — add only items that actually belong to this project)
+  const [formItems, setFormItems] = useState<PackagingItem[]>([]);
 
   // Next Slip No Generator
   const generateNextSlipNo = () => {
@@ -207,6 +173,7 @@ function PackagingPageContent() {
     const item = searchParams?.get('item');
     const job = searchParams?.get('job');
     const prj = searchParams?.get('project');
+    const qtyParam = Math.max(1, parseInt(searchParams?.get('qty') || '1', 10) || 1);
 
     if (fromQC || cust || item || job) {
       setEditingSlipId(null);
@@ -224,52 +191,18 @@ function PackagingPageContent() {
             id: 'ITEM-1',
             srNo: 1,
             category: 'Main Equipment',
-            particulars: `${decodedItem} (Main Fabrication Assembly)`,
-            quantity: 1,
+            particulars: decodedItem,
+            quantity: qtyParam,
             unit: 'Nos',
-            boxNo: 'Package 1 of 2',
-            itemWeightKg: 850,
-            notes: `Cleared in QC: ${decodeURIComponent(fromQC || 'F - QAS - 02')}`,
-            isVerified: true,
-          },
-          {
-            id: 'ITEM-2',
-            srNo: 2,
-            category: 'Fasteners & Hardware',
-            particulars: 'M16 x 60mm Hex Bolts with Nuts & Spring Washers (Grade 8.8)',
-            quantity: 32,
-            unit: 'Nos',
-            boxNo: 'Package 2 of 2',
-            itemWeightKg: 9.5,
-            notes: 'Extra nuts and bolts for erection at site',
-            isVerified: true,
-          },
-          {
-            id: 'ITEM-3',
-            srNo: 3,
-            category: 'Gaskets & Seals',
-            particulars: 'Full-Face Flange Gaskets (Compressed Asbestos Fiber / Neoprene)',
-            quantity: 4,
-            unit: 'Nos',
-            boxNo: 'Package 2 of 2',
-            itemWeightKg: 1.0,
-            notes: 'Interconnecting nozzle joints',
-            isVerified: true,
-          },
-          {
-            id: 'ITEM-4',
-            srNo: 4,
-            category: 'Documentation & Manuals',
-            particulars: 'O&M Manual, Inspection Test Certificate & Packing Slip Copy',
-            quantity: 1,
-            unit: 'Sets',
-            boxNo: 'Package 2 of 2',
-            itemWeightKg: 0.5,
-            notes: 'In waterproof envelope inside Box 2',
-            isVerified: true,
+            boxNo: 'Package 1 of 1',
+            itemWeightKg: 0,
+            notes: fromQC ? `Cleared in QC: ${decodeURIComponent(fromQC)}` : '',
+            isVerified: false,
           },
         ]);
       }
+      setFormVerifiedBy('');
+      setFormStatus('Draft');
       setShowModal(true);
       toast.success(`Pre-filled from QC Inspection: ${cust || 'Project'}`);
     }
@@ -292,7 +225,7 @@ function PackagingPageContent() {
         setFormDestinationCity(cObj.city || '');
       }
 
-      // Add main item
+      // Add main item (weight left 0 until weighed — no made-up weight)
       setFormItems((prev) => {
         const withoutMain = prev.filter((i) => i.category !== 'Main Equipment');
         return [
@@ -300,13 +233,13 @@ function PackagingPageContent() {
             id: 'ITEM-1',
             srNo: 1,
             category: 'Main Equipment',
-            particulars: `${prj.productName} (Main Project Equipment)`,
+            particulars: prj.productName,
             quantity: prj.quantity || 1,
             unit: prj.unit || 'Nos',
-            boxNo: 'Package 1 of 2',
-            itemWeightKg: 1200,
+            boxNo: formBoxes[0]?.boxNumber || 'Package 1 of 1',
+            itemWeightKg: 0,
             notes: `Project: ${prj.projectNumber}`,
-            isVerified: true,
+            isVerified: false,
           },
           ...withoutMain.map((item, idx) => ({ ...item, srNo: idx + 2 })),
         ];
@@ -328,68 +261,24 @@ function PackagingPageContent() {
     setFormCustomerAddress('');
     setFormDestinationCity('');
     setFormProductName('');
+    setFormPackedBy(currentUser?.name || '');
+    setFormVerifiedBy('');
     setFormRemarks('');
-    setFormStatus('Packed & Verified');
+    setFormStatus('Draft');
 
     setFormBoxes([
       {
         id: `BOX-${Date.now()}-1`,
-        boxNumber: 'Package 1 of 2',
-        packageType: 'Heavy Duty Wooden Crate / Skid',
-        dimensions: '3200 x 2000 x 2200 mm',
-        grossWeightKg: 1400,
-        netWeightKg: 1250,
-        handlingInstructions: 'Handle with Crane Only. Center of Gravity Marked.',
-      },
-      {
-        id: `BOX-${Date.now()}-2`,
-        boxNumber: 'Package 2 of 2',
-        packageType: 'Corrugated Carton / Wooden Box',
-        dimensions: '600 x 400 x 350 mm',
-        grossWeightKg: 45,
-        netWeightKg: 25,
-        handlingInstructions: 'Nuts, Bolts & Spare Accessories (Keep Dry)',
+        boxNumber: 'Package 1 of 1',
+        packageType: 'Heavy Duty Wooden Crate',
+        dimensions: '',
+        grossWeightKg: 0,
+        netWeightKg: 0,
+        handlingInstructions: '',
       },
     ]);
 
-    setFormItems([
-      {
-        id: `ITM-${Date.now()}-1`,
-        srNo: 1,
-        category: 'Main Equipment',
-        particulars: 'Fabricated Equipment Main Assembly',
-        quantity: 1,
-        unit: 'Nos',
-        boxNo: 'Package 1 of 2',
-        itemWeightKg: 1250,
-        notes: 'Final QC Passed',
-        isVerified: true,
-      },
-      {
-        id: `ITM-${Date.now()}-2`,
-        srNo: 2,
-        category: 'Fasteners & Hardware',
-        particulars: 'M16 x 65mm Hex Head Bolts with Nuts & Double Washers (Grade 8.8)',
-        quantity: 48,
-        unit: 'Nos',
-        boxNo: 'Package 2 of 2',
-        itemWeightKg: 15,
-        notes: 'Packed in canvas bag inside Box 2',
-        isVerified: true,
-      },
-      {
-        id: `ITM-${Date.now()}-3`,
-        srNo: 3,
-        category: 'Foundation Hardware',
-        particulars: 'M24 Foundation Anchor J-Bolts with Nuts & Washers',
-        quantity: 8,
-        unit: 'Nos',
-        boxNo: 'Package 2 of 2',
-        itemWeightKg: 16,
-        notes: 'Base foundation anchors',
-        isVerified: true,
-      },
-    ]);
+    setFormItems([]);
 
     setShowModal(true);
   };
@@ -825,8 +714,25 @@ function PackagingPageContent() {
                     <Package className="w-10 h-10 mx-auto text-[#929EB9] mb-2 opacity-60" />
                     <p className="font-semibold text-sm text-[color:var(--crm-text-secondary)]">No Packaging Orders Found</p>
                     <p className="text-xs text-[color:var(--crm-text-tertiary)] mt-1">
-                      Click &quot;New Packaging Order&quot; or transfer a completed project from QC Clearance.
+                      Create a packaging order here or pass a project through QC Clearance and click <b>Transfer to Packaging</b>.
                     </p>
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                      <Link
+                        href="/production/completion"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-xs font-semibold"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Go to QC Clearance</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleOpenCreate}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>New Packaging Order</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ) : (

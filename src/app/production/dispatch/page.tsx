@@ -130,6 +130,15 @@ function DispatchPageContent() {
     fetchDispatchOrders();
   }, []);
 
+  // Packing orders fetched so a Delivery Challan can link and pre-fill from a packing slip
+  const [packingOrders, setPackingOrders] = useState<any[]>([]);
+  useEffect(() => {
+    api.production.packingOrders
+      .list()
+      .then((res: any) => setPackingOrders(Array.isArray(res) ? res : res?.data || []))
+      .catch(() => setPackingOrders([]));
+  }, []);
+
   // Inspection Reports from localStorage (for 1-click QC link)
   const [inspectionReports, setInspectionReports] = useState<ProductionCompletion[]>(() => {
     if (typeof window !== 'undefined') {
@@ -174,10 +183,11 @@ function DispatchPageContent() {
   const [formDriverMobile, setFormDriverMobile] = useState('');
   const [formEWayBillNumber, setFormEWayBillNumber] = useState('');
   const [formDepartment, setFormDepartment] = useState('Dispatch / Store');
-  const [formStatus, setFormStatus] = useState<'Draft' | 'Issued' | 'In Transit' | 'Delivered'>('Issued');
+  const [formStatus, setFormStatus] = useState<'Draft' | 'Issued' | 'In Transit' | 'Delivered'>('Draft');
   const [formRemarks, setFormRemarks] = useState('');
   const [formJobNumber, setFormJobNumber] = useState('');
   const [formQcReportNo, setFormQcReportNo] = useState('');
+  const [formPackingSlipNo, setFormPackingSlipNo] = useState('');
 
   // Dynamic Line Items
   const [formItems, setFormItems] = useState<DeliveryChallanItem[]>([
@@ -219,7 +229,9 @@ function DispatchPageContent() {
       if (job) setFormJobNumber(decodeURIComponent(job));
       if (fromQC) setFormQcReportNo(decodeURIComponent(fromQC));
       if (fromPacking) {
-        setFormRemarks(`Packed as per ${decodeURIComponent(fromPacking)}. Total Packages: ${boxes || '1'}, Gross Weight: ${weight || '-'}.`);
+        const pkgNo = decodeURIComponent(fromPacking);
+        setFormPackingSlipNo(pkgNo);
+        setFormRemarks(`Packed as per ${pkgNo}. Total Packages: ${boxes || '1'}, Gross Weight: ${weight || '-'}.`);
       }
 
       if (itemsJson) {
@@ -264,10 +276,11 @@ function DispatchPageContent() {
     setFormDriverMobile('');
     setFormEWayBillNumber('');
     setFormDepartment('Dispatch / Fabrication');
-    setFormStatus('Issued');
+    setFormStatus('Draft');
     setFormRemarks('');
     setFormJobNumber('');
     setFormQcReportNo('');
+    setFormPackingSlipNo('');
     setFormItems([
       {
         srNo: 1,
@@ -300,8 +313,61 @@ function DispatchPageContent() {
     setFormRemarks(ch.remarks || '');
     setFormJobNumber(ch.jobNumber || '');
     setFormQcReportNo(ch.qcReportNo || '');
+    const pkgMatch = String(ch.remarks || '').match(/PKG-\d{4}-\d+/i);
+    setFormPackingSlipNo(pkgMatch ? pkgMatch[0].toUpperCase() : '');
     setFormItems(ch.items.map((it) => ({ ...it })));
     setShowModal(true);
+  };
+
+  // 1-Click Pre-fill from Packing Slip
+  const handlePreFillFromPacking = (slipId: string) => {
+    const p = packingOrders.find(
+      (x: any) => String(x.id) === slipId || String(x.packingSlipNo || x.packingNumber || x.packing_number || '') === slipId
+    );
+    if (!p) return;
+    const slipNo = String(p.packingSlipNo || p.packingNumber || p.packing_number || p.id);
+    setFormPackingSlipNo(slipNo);
+    setFormCustomerName(p.customerName || p.customer_name || '');
+    setFormCustomerAddress(p.customerAddress || p.customer_address || '');
+    setFormDestinationCity(p.destinationCity || p.destination_city || '');
+    setFormJobNumber(p.jobNumber || p.job_number || p.projectNumber || p.project_number || '');
+    setFormQcReportNo(p.qcInspectionNumber || p.qc_inspection_number || '');
+    const items: any[] = Array.isArray(p.items) ? p.items : [];
+    if (items.length > 0) {
+      setFormItems(
+        items.map((it: any, idx: number) => ({
+          srNo: idx + 1,
+          particulars: it.particulars || p.productName || p.product_name || 'Equipment',
+          quantity: String(it.quantity || 1),
+          unitOrAmount: `${it.quantity || 1} ${it.unit || 'Nos'}`,
+          notes: it.notes || '',
+        }))
+      );
+    }
+    showToast(`Pre-filled from Packing Slip ${slipNo}`);
+  };
+
+  // 1-Click Pre-fill from Active Project
+  const handlePreFillFromProject = (projId: string) => {
+    const prj = projectJobs.find((p) => p.id === projId || p.projectNumber === projId);
+    if (!prj) return;
+    setFormCustomerName(prj.customerName || '');
+    setFormJobNumber(prj.jobNumber || prj.projectNumber || '');
+    const c = customers.find((x) => (x.companyName || '').toLowerCase() === (prj.customerName || '').toLowerCase());
+    if (c) {
+      setFormCustomerAddress(c.shippingAddress || c.billingAddress || c.city || '');
+      setFormDestinationCity(c.city || '');
+    }
+    setFormItems([
+      {
+        srNo: 1,
+        particulars: prj.productName || 'Process Equipment',
+        quantity: String(prj.quantity || 1),
+        unitOrAmount: `${prj.quantity || 1} ${prj.unit || 'Nos'}`,
+        notes: `Project: ${prj.projectNumber}`,
+      },
+    ]);
+    showToast(`Pre-filled from project ${prj.projectNumber}`);
   };
 
   // 1-Click Pre-fill from QC Inspection Reports (Doc no.: F-QAS-02)
@@ -390,10 +456,11 @@ function DispatchPageContent() {
   const handleSaveChallan = async (e: React.FormEvent) => {
     e.preventDefault();
     const lines = formItems.filter((it) => String(it.particulars || '').trim());
+    const requiresVehicle = formStatus !== 'Draft';
     const missing = [
       !formCustomerName.trim() && 'customer name',
       !formCustomerAddress.trim() && 'delivery address',
-      !formVehicleNumber.trim() && 'vehicle number',
+      requiresVehicle && !formVehicleNumber.trim() && 'vehicle number (or save as Draft)',
       !lines.length && 'at least one item (particulars)',
       lines.some((it) => !(parseFloat(String(it.quantity).replace(/[^0-9.]/g, '')) > 0)) && 'quantity for every item',
     ].filter(Boolean);
@@ -401,6 +468,11 @@ function DispatchPageContent() {
       toast.error(`Please fill: ${missing.join(', ')}`);
       return;
     }
+    const cleanPkg = formPackingSlipNo.trim();
+    const finalRemarks =
+      cleanPkg && !formRemarks.includes(cleanPkg)
+        ? `Packing Slip: ${cleanPkg}${formRemarks ? ` | ${formRemarks}` : ''}`
+        : formRemarks;
 
     const payload = {
       dispatch_number: formChallanNo || generateNextChallanNo(),
@@ -415,7 +487,7 @@ function DispatchPageContent() {
       work_order_number: formJobNumber,
       qc_report_no: formQcReportNo,
       product_name: lines[0]?.particulars || '',
-      specification: `Challan #${formChallanNo} - Vehicle: ${formVehicleNumber}`,
+      specification: `Challan #${formChallanNo}${formVehicleNumber ? ` - Vehicle: ${formVehicleNumber}` : ''}`,
       quantity: parseFloat(calculatedTotalQuantity) || 1,
       uom: formItems[0]?.unitOrAmount || 'NOS',
       transporter_name: formTransporterName,
@@ -429,7 +501,7 @@ function DispatchPageContent() {
       total_amount_text: calculatedTotalQuantity,
       department: formDepartment || 'Dispatch / Logistics',
       status: formStatus,
-      remarks: formRemarks,
+      remarks: finalRemarks,
     };
 
     try {
@@ -844,21 +916,40 @@ function DispatchPageContent() {
             <form onSubmit={handleSaveChallan} className="flex-1 flex flex-col min-h-0 overflow-hidden">
               {/* Scrollable Form Body */}
               <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1 overscroll-contain">
-              {/* Quick Fill Bar: From QC Reports or Finished Goods */}
+              {/* Quick Fill Bar: From Packing Slip, QC Reports, Finished Goods, or Project */}
               <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-crm-brand-600 flex-shrink-0" />
-                  <span className="font-bold text-slate-800">Quick Fill from QC Cleared Projects / FG:</span>
+                  <span className="font-bold text-slate-800">Quick Fill:</span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {packingOrders.length > 0 && (
+                    <select
+                      onChange={(e) => { if (e.target.value) handlePreFillFromPacking(e.target.value); }}
+                      defaultValue=""
+                      className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">-- From Packing Slip --</option>
+                      {packingOrders.map((p: any) => {
+                        const slipNo = p.packingSlipNo || p.packingNumber || p.packing_number || p.id;
+                        return (
+                          <option key={p.id || slipNo} value={String(p.id || slipNo)}>
+                            {slipNo} • {p.customerName || p.customer_name || 'Customer'}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+
                   {inspectionReports.length > 0 && (
                     <select
                       onChange={(e) => {
                         if (e.target.value) handlePreFillFromQC(e.target.value);
                       }}
+                      defaultValue=""
                       className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-amber-500"
                     >
-                      <option value="">-- Pre-fill from QC Report (F-QAS-02) --</option>
+                      <option value="">-- From QC Report (F-QAS-02) --</option>
                       {inspectionReports.map((qc) => (
                         <option key={qc.id} value={qc.id}>
                           QC: {qc.completionNumber} • {qc.customerName} • {qc.productName}
@@ -872,15 +963,37 @@ function DispatchPageContent() {
                       onChange={(e) => {
                         if (e.target.value) handlePreFillFromFG(e.target.value);
                       }}
+                      defaultValue=""
                       className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-amber-500"
                     >
-                      <option value="">-- Pre-fill from Finished Goods --</option>
+                      <option value="">-- From Finished Goods --</option>
                       {finishedGoods.map((fg) => (
                         <option key={fg.id} value={fg.id}>
                           FG: {fg.finishedGoodsNumber} • {fg.productName}
                         </option>
                       ))}
                     </select>
+                  )}
+
+                  {projectJobs.length > 0 && (
+                    <select
+                      onChange={(e) => { if (e.target.value) handlePreFillFromProject(e.target.value); }}
+                      defaultValue=""
+                      className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-amber-500"
+                    >
+                      <option value="">-- From Project --</option>
+                      {projectJobs.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.projectNumber} • {p.customerName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {packingOrders.length === 0 && inspectionReports.length === 0 && finishedGoods.length === 0 && projectJobs.length === 0 && (
+                    <span className="text-[11px] text-amber-800">
+                      No packing slips, QC reports, finished goods, or projects found yet — fill manually below.
+                    </span>
                   )}
                 </div>
               </div>
@@ -941,11 +1054,46 @@ function DispatchPageContent() {
                     onChange={(e) => setFormStatus(e.target.value as any)}
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
                   >
+                    <option value="Draft">Draft (Vehicle Pending)</option>
                     <option value="Issued">Issued / Ready for Gate-Out</option>
                     <option value="In Transit">In Transit (On Road)</option>
                     <option value="Delivered">Delivered &amp; Handed Over</option>
-                    <option value="Draft">Draft</option>
                   </select>
+                </div>
+
+                {/* Packing Slip # */}
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-800 mb-1">
+                    Packing Slip #:
+                  </label>
+                  <input
+                    type="text"
+                    value={formPackingSlipNo}
+                    list="dc-packing-list"
+                    onChange={(e) => setFormPackingSlipNo(e.target.value)}
+                    placeholder="e.g. PKG-2026-002 (optional)"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-mono font-semibold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                  />
+                  <datalist id="dc-packing-list">
+                    {packingOrders.map((p: any) => {
+                      const slipNo = p.packingSlipNo || p.packingNumber || p.packing_number || p.id;
+                      return <option key={`dc-pkg-${p.id || slipNo}`} value={slipNo} />;
+                    })}
+                  </datalist>
+                </div>
+
+                {/* Job / Project Ref */}
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-800 mb-1">
+                    Job / Work Order #:
+                  </label>
+                  <input
+                    type="text"
+                    value={formJobNumber}
+                    onChange={(e) => setFormJobNumber(e.target.value)}
+                    placeholder="e.g. JOB-2026-0053 (optional)"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-mono font-semibold text-slate-900 focus:ring-2 focus:ring-amber-500"
+                  />
                 </div>
 
                 {/* M/s. Customer Name */}
@@ -1004,19 +1152,22 @@ function DispatchPageContent() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                  {/* Vehicle Number (Prominent on slip: GJ-02.AT.3826) */}
+                  {/* Vehicle Number (Prominent on slip: optional while Draft, required when Issuing) */}
                   <div>
                     <label className="block font-bold text-slate-800 mb-1">
-                      Vehicle No: <span className="text-rose-500">*</span>
+                      Vehicle No:{formStatus !== 'Draft' && <span className="text-rose-500"> *</span>}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={formStatus !== 'Draft'}
                       value={formVehicleNumber}
                       onChange={(e) => setFormVehicleNumber(e.target.value)}
                       placeholder="e.g. GJ-02.AT.3826"
                       className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-mono font-black text-amber-900 uppercase focus:ring-2 focus:ring-amber-500 text-xs"
                     />
+                    {formStatus === 'Draft' && (
+                      <p className="text-[10px] text-slate-500 mt-0.5">Optional for Draft; required to Issue.</p>
+                    )}
                   </div>
 
                   {/* Transporter Name */}
