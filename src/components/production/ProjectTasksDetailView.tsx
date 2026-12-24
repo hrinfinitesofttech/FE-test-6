@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
 import { ProjectPlanningRecord, PlannedTaskItem, TaskProgressLog } from '../../types/crm';
 import { formatDate } from '../../lib/utils';
-import { canUpdatePlanTask } from '../../lib/planAccess';
+import { canUpdatePlanTask, evaluatePlanCompletion } from '../../lib/planAccess';
 import {
   Factory,
   CheckCircle2,
@@ -289,6 +289,9 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
   const completedCount = currentPlan.tasks?.filter((t) => t.status === 'completed' || (t.progressPercent || 0) >= 100).length || 0;
   const inProgressCount = currentPlan.tasks?.filter((t) => t.status === 'in_progress' && (t.progressPercent || 0) < 100).length || 0;
   const totalCount = currentPlan.tasks?.length || 0;
+  const completionMeta = evaluatePlanCompletion(currentPlan.tasks || []);
+  const isCompletedProject = completionMeta.isTrulyCompleted || currentPlan.status === 'completed' && completionMeta.hasExecutionStages;
+  const isIncompletePlan = completionMeta.allTasksDone && !completionMeta.hasExecutionStages;
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
@@ -328,15 +331,19 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
             {/* Dispatch / Send button */}
             <button
               type="button"
-              onClick={() => handleDispatchPlan(currentPlan.id, currentPlan.projectNumber)}
-              className={`px-3.5 py-2 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 ${
-                currentPlan.isDispatched
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-amber-600 hover:bg-amber-700 text-white animate-pulse'
+              disabled={isCompletedProject}
+              title={isCompletedProject ? 'Project is completed — reopen a task to resend to departments.' : undefined}
+              onClick={() => !isCompletedProject && handleDispatchPlan(currentPlan.id, currentPlan.projectNumber)}
+              className={`px-3.5 py-2 font-bold text-xs rounded-xl transition flex items-center gap-1.5 shadow-xs ${
+                isCompletedProject
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : currentPlan.isDispatched
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95'
+                  : 'bg-amber-600 hover:bg-amber-700 text-white animate-pulse cursor-pointer active:scale-95'
               }`}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{currentPlan.isDispatched ? 'Resend to Departments' : 'Send to Departments'}</span>
+              <span>{isCompletedProject ? 'Project Completed' : currentPlan.isDispatched ? 'Resend to Departments' : 'Send to Departments'}</span>
             </button>
 
             <Link
@@ -357,15 +364,19 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
             <div className="flex items-center gap-2">
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  (currentPlan.overallProgress || 0) >= 100
+                  isCompletedProject
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : isIncompletePlan
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
                     : (currentPlan.overallProgress || 0) > 0
                     ? 'bg-blue-50 text-blue-800 border-blue-300'
                     : 'bg-amber-50 text-amber-800 border-amber-300'
                 }`}
               >
-                {(currentPlan.overallProgress || 0) >= 100
+                {isCompletedProject
                   ? 'Completed Project'
+                  : isIncompletePlan
+                  ? 'Incomplete Plan — Execution Stages Pending'
                   : (currentPlan.overallProgress || 0) > 0
                   ? 'Active Shop Floor Production'
                   : 'Planned Schedule'}
@@ -419,12 +430,21 @@ export function ProjectTasksDetailView({ planId }: ProjectTasksDetailViewProps) 
               <span>
                 {completedCount} of {totalCount} Tasks Completed
               </span>
-              <span className="font-bold text-emerald-700">
-                {(currentPlan.overallProgress || 0) >= 100 ? '100% Done' : `${inProgressCount} Active`}
+              <span className={`font-bold ${isIncompletePlan ? 'text-amber-700' : 'text-emerald-700'}`}>
+                {isCompletedProject ? '100% Done' : isIncompletePlan ? 'Missing Stages' : `${inProgressCount} Active`}
               </span>
             </div>
           </div>
         </div>
+        {isIncompletePlan && (
+          <div className="mt-4 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span>
+              All {totalCount} planned task(s) are finished, but this project is <b>not complete</b> — missing stages:{' '}
+              <b>{completionMeta.missingStages.join(', ')}</b>. Add them in <b>Edit in Master Planning</b> before closing the project.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Tasks Execution Board */}

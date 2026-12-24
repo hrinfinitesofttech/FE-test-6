@@ -4,6 +4,7 @@ import { toast } from './ToastContext';
 import { findCompanyFollowUp, mergeFollowUp, nextFollowUpNo } from '../lib/followUps';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getModule, getPageGrants, matchPageByLabel, normalizeModuleId } from '../lib/pageRegistry';
+import { evaluatePlanCompletion } from '../lib/planAccess';
 import { usePathname } from 'next/navigation';
 import {
   Job360Full,
@@ -9032,13 +9033,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const saveProjectPlanningRecord = (
     recordData: Omit<ProjectPlanningRecord, 'id' | 'planningNumber' | 'createdAt' | 'updatedAt'> & { id?: string; planningNumber?: string }
   ): ProjectPlanningRecord => {
-    const totalTasks = recordData.tasks?.length || 0;
-    const completedTasks = recordData.tasks?.filter((t) => t.status === 'completed' || t.progressPercent === 100).length || 0;
-    const overallProgress = totalTasks > 0
-      ? Math.round(recordData.tasks.reduce((sum, t) => sum + (t.progressPercent || 0), 0) / totalTasks)
-      : 0;
-    const status: ProjectPlanningRecord['status'] =
-      overallProgress >= 100 ? 'completed' : overallProgress > 0 ? 'in_progress' : 'planned';
+    const planMeta = evaluatePlanCompletion(recordData.tasks || []);
+    const totalTasks = planMeta.total;
+    const completedTasks = planMeta.completed;
+    const overallProgress = planMeta.rawProgress;
+    const status: ProjectPlanningRecord['status'] = planMeta.planStatus;
 
     const now = new Date().toISOString();
     let savedRecord: ProjectPlanningRecord;
@@ -9117,7 +9116,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...p,
                 progressPercent: overallProgress,
-                status: overallProgress >= 100 ? 'completed' : overallProgress > 0 ? 'production' : 'planning',
+                status: planMeta.isTrulyCompleted ? 'completed' : overallProgress > 0 ? 'production' : 'planning',
                 currentStage: recordData.tasks.find((t) => t.status === 'in_progress')?.taskName || recordData.tasks[0]?.taskName || 'Planning',
               }
             : p
@@ -9212,10 +9211,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
-        const total = updatedTasks.length;
-        const completed = updatedTasks.filter((t) => t.status === 'completed' || t.progressPercent === 100).length;
-        const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
-        const overallStatus: ProjectPlanningRecord['status'] = progress >= 100 ? 'completed' : progress > 0 ? 'in_progress' : 'planned';
+        const planMeta = evaluatePlanCompletion(updatedTasks);
+        const total = planMeta.total;
+        const completed = planMeta.completed;
+        const progress = planMeta.rawProgress;
+        const overallStatus: ProjectPlanningRecord['status'] = planMeta.planStatus;
 
         const updatedRecord: ProjectPlanningRecord = {
           ...record,
@@ -9234,8 +9234,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
               ? {
                   ...j,
                   progressPercent: progress,
-                  status: progress >= 100 ? 'completed' : progress > 0 ? 'production' : j.status,
-                  currentStage: updatedTasks.find((t) => t.status === 'in_progress')?.taskName || (progress >= 100 ? 'Completed' : 'Production'),
+                  status: planMeta.isTrulyCompleted ? 'completed' : progress > 0 ? 'production' : j.status,
+                  currentStage: updatedTasks.find((t) => t.status === 'in_progress')?.taskName || (planMeta.isTrulyCompleted ? 'Completed' : 'Production'),
                 }
               : j
           )
@@ -9292,6 +9292,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setProjectPlanningRecords((prev) => {
       const target = prev.find((r) => r.id === planningId || r.projectId === planningId || r.projectNumber === planningId);
       if (!target) return prev;
+      const targetMeta = evaluatePlanCompletion(target.tasks || []);
+      if (targetMeta.isTrulyCompleted || (target.status === 'completed' && targetMeta.hasExecutionStages)) {
+        return prev;
+      }
 
       // Detect departments from tasks
       const deptSet = new Set<string>();
@@ -9457,10 +9461,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const total = updatedTasks.length;
-      const completed = updatedTasks.filter((t) => t.status === 'completed' || t.progressPercent === 100).length;
-      const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
-      const overallStatus = progress >= 100 ? 'completed' : progress > 0 ? 'in_progress' : record.status;
+      const planMeta = evaluatePlanCompletion(updatedTasks);
+      const total = planMeta.total;
+      const completed = planMeta.completed;
+      const progress = planMeta.rawProgress;
+      const overallStatus = planMeta.planStatus;
 
       const updatedRecord: ProjectPlanningRecord = {
         ...record,
@@ -10234,17 +10239,15 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
               }
               return t;
             });
-            const totalTasks = updatedTasks.length;
-            const completedTasks = updatedTasks.filter((t) => t.status === 'completed' || t.progressPercent === 100).length;
-            const overallProgress = totalTasks > 0
-              ? Math.round(updatedTasks.reduce((sum, t) => sum + (t.progressPercent || 0), 0) / totalTasks)
-              : 0;
+            const planMeta = evaluatePlanCompletion(updatedTasks);
+            const completedTasks = planMeta.completed;
+            const overallProgress = planMeta.rawProgress;
             return {
               ...plan,
               tasks: updatedTasks,
               completedTasks,
               overallProgress,
-              status: overallProgress >= 100 ? 'completed' : overallProgress > 0 ? 'in_progress' : plan.status,
+              status: planMeta.planStatus,
               updatedAt: new Date().toISOString(),
             };
           }

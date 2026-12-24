@@ -11,6 +11,7 @@ import { usePoll } from '../../../lib/usePoll';
 
 type Row = {
   key: string; project: string; product: string; partNo: string; partName: string; material: string;
+  drawing: string; drawingUrl: string; isManual: boolean;
   quantity: number; cut: number; status: PartStatus; label: { label: string; cls: string }; works: string; cutAt: string;
 };
 
@@ -31,16 +32,22 @@ export default function ProductionCuttingPage() {
         key: `p${x.id}`, project: f(x, 'project_number') || f(x, 'design_job_number') || '', product: f(x, 'product_name') || '',
         partNo: f(x, 'part_no'), partName: f(x, 'part_name'),
         material: [x.material, f(x, 'thickness_mm') != null ? `${f(x, 'thickness_mm')} mm` : ''].filter(Boolean).join(', '),
+        drawing: f(x, 'file_name') || '', drawingUrl: f(x, 'file_url') || '', isManual: false,
         quantity: x.quantity, cut: Number(f(x, 'cut_qty') || 0), status: x.status, label: PART_STATUS[x.status as PartStatus] || PART_STATUS.ready,
         works: (x.works || []).map((k: any) => k.number).join(', '), cutAt: f(x, 'cut_at') ? when(f(x, 'cut_at')) : '',
       }));
       // works not made from an uploaded part (external jobs, whole-job designs) still show, as one row each
-      const others: Row[] = (w?.items || []).filter((x: any) => !f(x, 'design_part_id') && ['accepted', 'cutting', 'done'].includes(x.status)).map((x: any) => {
+      const others: Row[] = (w?.items || []).filter((x: any) => !f(x, 'design_part_id') && !(x.lines || []).length && ['accepted', 'cutting', 'done'].includes(x.status)).map((x: any) => {
         const done = Number(f(x, 'done_qty') || 0);
         const status: PartStatus = done >= x.quantity ? 'cut' : done ? 'partly_cut' : 'nesting';
+        const files: any[] = f(x, 'drawing_files') || [];
+        const pParts = String(f(x, 'project_name') || '').split(' · ');
         return {
-          key: `w${x.id}`, project: f(x, 'project_type') === 'external' ? f(x, 'customer_name') : f(x, 'project_name'), product: '',
-          partNo: '', partName: f(x, 'task_name'), material: f(x, 'material_note') || '', quantity: x.quantity, cut: done, status,
+          key: `w${x.id}`, project: f(x, 'project_type') === 'external' ? f(x, 'customer_name') : f(x, 'project_name'),
+          product: pParts.length > 1 ? pParts[1] : '',
+          partNo: '', partName: f(x, 'task_name'), material: f(x, 'material_note') || '',
+          drawing: files.map((df: any) => df.name || 'Drawing').join(', '), drawingUrl: files[0]?.url || '', isManual: true,
+          quantity: x.quantity, cut: done, status,
           label: status === 'nesting' ? WORK_STATUS[x.status] : PART_STATUS[status], works: x.number, cutAt: f(x, 'done_at') ? when(f(x, 'done_at')) : '',
         };
       });
@@ -61,8 +68,17 @@ export default function ProductionCuttingPage() {
   const columns: ListColumn<Row>[] = [
     { key: 'project', header: 'UTF no.', render: (r) => <b>{r.project}</b> },
     { key: 'product', header: 'Product', render: (r) => r.product || '—' },
-    { key: 'partNo', header: 'Part no.', render: (r) => (r.partNo ? <b>{r.partNo}</b> : '—') },
+    { key: 'partNo', header: 'Part no.', render: (r) => (r.partNo ? <b>{r.partNo}</b> : <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap">Manual</span>) },
     { key: 'partName', header: 'Part', render: (r) => r.partName },
+    { key: 'drawing', header: 'Drawing', exportValue: (r) => r.drawing || (r.isManual ? 'No part drawing' : ''), render: (r) => (
+      r.drawingUrl ? (
+        <a href={r.drawingUrl} target="_blank" rel="noopener noreferrer" className="text-crm-brand-700 hover:underline font-semibold truncate block max-w-[160px]" title={r.drawing}>
+          {r.drawing || 'Drawing'}
+        </a>
+      ) : r.isManual ? (
+        <span className="text-[10px] font-semibold text-amber-700">No drawing</span>
+      ) : '—'
+    ) },
     { key: 'material', header: 'Material', render: (r) => r.material || '—' },
     { key: 'cut', header: 'Cut', exportValue: (r) => `${r.cut} / ${r.quantity}`, render: (r) => (
       <div className="min-w-[110px]"><b>{r.cut}</b> of {r.quantity}<ProgressBar value={(r.cut / Math.max(1, r.quantity)) * 100} tone={r.status === 'cut' ? 'green' : 'brand'} /></div>) },

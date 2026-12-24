@@ -335,8 +335,10 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
   const projectNo = useProjectNo();
   const [ok, setOk] = useState<Set<number>>(new Set());
   const [open, setOpen] = useState<{ line: number; file: number } | null>(null);   // the drawing / image seen in a popup
+  const [remarks, setRemarks] = useState('');
   const [busy, setBusy] = useState(false);
   const all = lines.length > 0 && lines.every((l) => ok.has(l.id));
+  const canSubmit = all && remarks.trim().length >= 3;
   const plates: any[] = (work.uses || []).filter((u: any) => u.quantity > Number(f(u, 'returned_qty') || 0));
   const plate = plates[0];
   const label = String(f(work, 'project_name') || '').split(' · ');
@@ -360,9 +362,10 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
   };
 
   const approve = async () => {
+    if (!canSubmit) return;
     setBusy(true);
     try {
-      await api.post(`${NEST}/works/${work.id}/accept/`, { checked: true });
+      await api.post(`${NEST}/works/${work.id}/accept/`, { checked: true, remarks: remarks.trim() });
       toast.success(`${work.number} approved. Nesting can put the plate on the machine and start cutting.`);
       onClose(true);
     } catch (e: any) {
@@ -383,12 +386,22 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
       subtitle={`Asked by ${f(work, 'requested_by') || '—'}${f(work, 'requested_at') ? ` on ${new Date(f(work, 'requested_at')).toLocaleString('en-IN')}` : ''}`}
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-          <span className={`text-xs font-semibold ${all ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {all ? 'All parts checked. Approve to let cutting start.' : `Tick each part after checking it (${ok.size} of ${lines.length}).`}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <input
+              type="text"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="Approval remarks * (min 3 chars)"
+              aria-label="Approval remarks"
+              className="flex-1 min-w-[200px] max-w-sm h-8 px-2.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:border-crm-brand-700"
+            />
+            <span className={`text-[11px] font-semibold ${canSubmit ? 'text-emerald-700' : 'text-amber-700'}`}>
+              {!all ? `Tick each part (${ok.size}/${lines.length}).` : remarks.trim().length < 3 ? 'Enter remarks to approve.' : 'Ready to approve.'}
+            </span>
+          </div>
           <div className="flex gap-2">
             <button className={btnGhost} disabled={busy} onClick={() => { onClose(false); onReject(work); }}><X className="w-3.5 h-3.5" /> Reject</button>
-            <button className={btnPrimary} disabled={busy || !all} onClick={approve}><ShieldCheck className="w-3.5 h-3.5" /> Checked — Approve</button>
+            <button className={btnPrimary} disabled={busy || !canSubmit} onClick={approve}><ShieldCheck className="w-3.5 h-3.5" /> Checked — Approve</button>
           </div>
         </div>
       )}>
@@ -469,6 +482,107 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
           <FileView file={openFile} />
         </ERPModal>
       )}
+    </ERPModal>
+  );
+}
+
+/** Approval modal for manual / external cutting works (no part lines): requires checking drawing/specs + remarks. */
+export function ApproveManualWork({ work, onClose, onReject }: { work: any; onClose: (approved: boolean) => void; onReject: (w: any) => void }) {
+  const [checked, setChecked] = useState(false);
+  const [remarks, setRemarks] = useState('');
+  const [busy, setBusy] = useState(false);
+  const files: ShownFile[] = (f(work, 'drawing_files') || []).map((x: any) => ({ name: x.name || 'Drawing', url: x.url }));
+  const isInternal = f(work, 'project_type') !== 'external';
+  const missingInternalDrawing = isInternal && files.length === 0;
+  const canSubmit = checked && remarks.trim().length >= 3 && !missingInternalDrawing;
+
+  const approve = async () => {
+    if (!canSubmit) return;
+    setBusy(true);
+    try {
+      await api.post(`${NEST}/works/${work.id}/accept/`, { checked: true, remarks: remarks.trim() });
+      toast.success(`${work.number} approved. Cutting can now start.`);
+      onClose(true);
+    } catch (e: any) {
+      toast.error(errText(e));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <ERPModal
+      isOpen
+      onClose={() => onClose(false)}
+      size="2xl"
+      title={`Check & approve — ${work.number}`}
+      subtitle={`Asked by ${f(work, 'requested_by') || '—'} · ${f(work, 'task_name')} × ${work.quantity}`}
+      footer={(
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+          <button className={btnGhost} disabled={busy} onClick={() => { onClose(false); onReject(work); }}>
+            <X className="w-3.5 h-3.5" /> Reject
+          </button>
+          <button className={btnPrimary} disabled={busy || !canSubmit} onClick={approve}>
+            <ShieldCheck className="w-3.5 h-3.5" /> Approve cutting work
+          </button>
+        </div>
+      )}
+    >
+      <div className="space-y-3 text-xs">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+            <div className="text-[10px] font-bold uppercase text-slate-500">Project / Customer</div>
+            <div className="font-semibold text-slate-800 mt-0.5">{f(work, 'project_name') || f(work, 'customer_name') || '—'}</div>
+          </div>
+          <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+            <div className="text-[10px] font-bold uppercase text-slate-500">Material &amp; Qty</div>
+            <div className="font-semibold text-slate-800 mt-0.5">{f(work, 'material_note') || '—'} · {work.quantity} pcs</div>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
+          <div className="font-bold text-slate-700">Linked drawings / files</div>
+          {files.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {files.map((file, i) => (
+                <a key={i} href={file.url} target="_blank" rel="noopener noreferrer" download={file.name}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 font-semibold text-crm-brand-700">
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{file.name}</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className={`p-2 rounded-lg text-[11px] font-semibold ${missingInternalDrawing ? 'bg-rose-50 border border-rose-200 text-rose-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}`}>
+              {missingInternalDrawing
+                ? 'No drawing is uploaded on this internal design job. Upload a drawing on Design Jobs before approving.'
+                : 'External cutting work — no attached drawing file. Confirm customer job specs before approving.'}
+            </div>
+          )}
+        </div>
+
+        <label className="flex items-start gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => setChecked(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-emerald-600 cursor-pointer"
+          />
+          <span className="font-semibold text-slate-700">
+            I checked the drawing / material / quantity specifications for {work.number}.
+          </span>
+        </label>
+
+        <div>
+          <label className="block text-[11px] font-bold text-slate-700 mb-1">Approval remarks * (min 3 characters)</label>
+          <textarea
+            rows={2}
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            placeholder="e.g. Verified MS 5mm shell plate dimensions and plate allocation against drawing."
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-crm-brand-700"
+          />
+        </div>
+      </div>
     </ERPModal>
   );
 }

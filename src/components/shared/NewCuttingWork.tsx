@@ -40,13 +40,45 @@ function PartCuttingWork({ part, onClose }: { part: any; onClose: () => void }) 
 function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: () => void }) {
   const { customers } = useERP();
   const [designs, setDesigns] = useState<any[] | null>(null);
-  const [v, setV] = useState({ projectType: 'internal', designJobId: designId, customerName: '', projectName: '', taskName: '', quantity: '', materialNote: '', requiredDate: '', remarks: '' });
+  const [v, setV] = useState({ projectType: 'internal', designJobId: designId, customerName: '', projectName: '', taskName: '', quantity: '1', materialNote: '', requiredDate: '', remarks: '' });
   const set = (k: keyof typeof v, value: string) => setV((p) => ({ ...p, [k]: value }));
   useEffect(() => { nestGet('designs/').then((d) => setDesigns(d?.items || [])).catch(() => setDesigns([])); }, []);
   const [sheets, setSheets] = useState<any[] | null>(null);
   const [sheetId, setSheetId] = useState('');
   const [sheetCount, setSheetCount] = useState('1');
   useEffect(() => { nestGet('sheets/').then((d) => setSheets(d?.items || [])).catch(() => setSheets([])); }, []);
+
+  // Pull title, quantity, target date, and material hint from the selected project's design job
+  const fillFromDesign = (id: string, list?: any[]) => {
+    const src = list || designs || [];
+    const d = src.find((x) => String(x.id) === String(id));
+    if (!d) {
+      set('designJobId', id);
+      return;
+    }
+    const rawRemarks = String(d.remarks || '');
+    const matMatch = rawRemarks.match(/(?:SS\s*\d{3}|MS|CS|GI|AL)[^,;\n]{0,20}(?:\d+(?:\.\d+)?\s*mm)?/i);
+    const qty = Number(f(d, 'quantity') || 0);
+    const due = String(f(d, 'delivery_date') || '').slice(0, 10);
+    const title = String(f(d, 'drawing_title') || f(d, 'product_name') || '').trim();
+    setV((p) => ({
+      ...p,
+      designJobId: String(d.id),
+      taskName: title || p.taskName,
+      quantity: qty > 0 ? String(qty) : (p.quantity && p.quantity !== '0' ? p.quantity : '1'),
+      requiredDate: due || p.requiredDate,
+      materialNote: matMatch ? matMatch[0].trim() : p.materialNote,
+    }));
+  };
+
+  useEffect(() => {
+    if (!designs || !designs.length) return;
+    if (designId) {
+      fillFromDesign(designId, designs);
+    } else if (!v.designJobId && v.projectType === 'internal' && designs.length === 1) {
+      fillFromDesign(String(designs[0].id), designs);
+    }
+  }, [designs, designId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // whose work it is decides which store sheets may be used (customer's own material first)
   const design = (designs || []).find((d) => String(d.id) === String(v.designJobId));
@@ -67,7 +99,7 @@ function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: 
   const note = sheetRuleNote(customer, choice.own, choice.held);
   return (
     <FormModal title="New cutting work" onClose={onClose}
-      onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 0, ...(sheetId ? { sheetId, sheets: sheetCount || 1 } : {}) })}>
+      onSave={() => api.post(`${NEST}/works/`, { ...v, quantity: v.quantity || 1, ...(sheetId ? { sheetId, sheets: sheetCount || 1 } : {}) })}>
       <Field label="Project type *">
         <select className={inputCls} value={v.projectType} onChange={(e) => { setSheetId(''); setV((p) => ({ ...p, projectType: e.target.value, designJobId: '', customerName: '', projectName: '' })); }}>
           <option value="internal">Internal project</option>
@@ -77,10 +109,25 @@ function ProjectCuttingWork({ designId, onClose }: { designId: string; onClose: 
       {v.projectType === 'internal' ? (
         <div>
           <span className={labelCls}>Project (design uploaded) *</span>
-          <SearchableSelect placeholder="Type to search a project" value={v.designJobId} options={options} onChange={(id) => set('designJobId', id)} />
-          {designs && !designs.length && <p className="text-[11px] text-amber-700 mt-1">No design is uploaded yet.</p>}
-          {designId && designs && !!f(designs.find((d) => d.id === designId), 'files')?.length && (
-            <p className="text-[11px] text-slate-500 mt-1">{designs.find((d) => d.id === designId)!.files.map((x: any) => x.name).join(', ')}</p>
+          <SearchableSelect placeholder="Type to search a project" value={v.designJobId} options={options} onChange={(id) => fillFromDesign(id)} />
+          {designs && !designs.length && <p className="text-[11px] text-amber-700 mt-1">No design with an uploaded drawing yet. Upload a drawing on Design Jobs first.</p>}
+          {design && (
+            <div className="text-[11px] text-slate-600 mt-1 space-y-0.5">
+              <div>
+                <b>{f(design, 'design_job_number')}</b>
+                {f(design, 'designer') ? ` · Designer: ${f(design, 'designer')}` : ''}
+                {f(design, 'delivery_date') ? ` · Due: ${String(f(design, 'delivery_date')).slice(0, 10)}` : ''}
+                {Number(f(design, 'parts_count') || 0) > 0 && ` · ${f(design, 'parts_count')} part(s)`}
+              </div>
+              {!!f(design, 'files')?.length && (
+                <div className="text-slate-500 truncate" title={design.files.map((x: any) => x.name).join(', ')}>
+                  Files: {design.files.map((x: any) => x.name).join(', ')}
+                </div>
+              )}
+              {Number(f(design, 'parts_count') || 0) > 0 && (
+                <div className="text-sky-700 font-semibold">Tip: this project has part drawings — cut them from the Projects tab so part no. &amp; drawings flow to Production.</div>
+              )}
+            </div>
           )}
         </div>
       ) : (

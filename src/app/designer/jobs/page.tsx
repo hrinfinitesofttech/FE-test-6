@@ -47,6 +47,10 @@ interface UploadedDesignFile {
   file?: File;
 }
 
+const PLACEHOLDER_DESIGNERS = new Set(['', 'unassigned', 'design team', 'design dept', 'design department']);
+const isPlaceholderDesigner = (name?: string) => PLACEHOLDER_DESIGNERS.has(String(name || '').trim().toLowerCase());
+const hasUploadedDrawing = (job: DesignJob) => Boolean(job.drawingFileName || (job.attachments && job.attachments.length > 0));
+
 export default function DesignJobsPage() {
   const [mounted, setMounted] = useState(false);
   const {
@@ -209,8 +213,8 @@ export default function DesignJobsPage() {
             productName: plan.productName || 'Process Equipment',
             quantity: 1,
             deliveryDate: plan.deliveryDate || task.endDate || '',
-            designManager: task.assignedPersons?.[0] || 'Design Dept',
-            assignedDesigner: task.assignedPersons && task.assignedPersons.length > 0 ? task.assignedPersons.join(', ') : 'Design Team',
+            designManager: task.assignedPersons?.[0] && !isPlaceholderDesigner(task.assignedPersons[0]) ? task.assignedPersons[0] : 'Unassigned',
+            assignedDesigner: task.assignedPersons && task.assignedPersons.length > 0 ? task.assignedPersons.join(', ') : 'Unassigned',
             priority: 'high',
             requiredDate: task.endDate || plan.deliveryDate || '',
             startDate: task.startDate || '',
@@ -262,22 +266,54 @@ export default function DesignJobsPage() {
     });
   }, [allMergedJobs, statusFilter]);
 
-  // Handle Complete Work
-  const handleCompleteWork = async (job: DesignJob) => {
-    const by = currentUser?.name || job.assignedDesigner || 'Designer';
-    let target = job;
-    // A job that is still only a planning task has to be saved before it can be completed
-    if (!isSavedDesignJob(job.id)) {
-      try {
-        target = await createDesignJobFromPlan({ ...job, status: 'approved', completedDate: new Date().toISOString().split('T')[0], completedBy: by });
-      } catch (err: any) {
-        toast.error(err?.data?.error || err?.message || 'The job could not be saved');
-        return;
+  // Assign a named designer directly from the Design Jobs table
+  const handleAssignDesigner = async (job: DesignJob, designerName: string) => {
+    const clean = designerName.trim();
+    if (!clean) return;
+    try {
+      if (isSavedDesignJob(job.id)) {
+        updateDesignJob(job.id, { assignedDesigner: clean });
+      } else {
+        await createDesignJobFromPlan({ ...job, assignedDesigner: clean, status: 'assigned' });
       }
+      toast.success(`Assigned ${job.designJobNumber} to ${clean}.`);
+    } catch (err: any) {
+      toast.error(err?.data?.error || err?.message || 'Could not assign designer');
     }
-    completeDesignJob(target.id, by, 'Design completed and approved', target);
-    setNotificationMsg(`Design Job "${job.designJobNumber}" for ${job.productName} marked as Completed successfully!`);
-    setTimeout(() => setNotificationMsg(''), 6000);
+  };
+
+  // Handle Complete Work (requires a named designer, uploaded drawing, and confirmation)
+  const handleCompleteWork = (job: DesignJob) => {
+    if (isPlaceholderDesigner(job.assignedDesigner)) {
+      toast.warning('Assign a Designer First', `Assign a named designer to ${job.designJobNumber} before marking it Completed.`);
+      return;
+    }
+    if (!hasUploadedDrawing(job)) {
+      toast.warning('Upload Drawing First', `Upload a drawing file for ${job.designJobNumber} before marking it Completed.`);
+      return;
+    }
+    toast.confirm({
+      title: 'Mark Design Job Completed?',
+      message: `Complete ${job.designJobNumber} (${job.productName}) assigned to ${job.assignedDesigner} with drawing "${job.drawingFileName || job.attachments?.[0]?.name || 'attached'}"?`,
+      confirmText: 'Mark Completed',
+      cancelText: 'Cancel',
+      onConfirm: async () => {
+        const by = currentUser?.name || job.assignedDesigner || 'Designer';
+        let target = job;
+        // A job that is still only a planning task has to be saved before it can be completed
+        if (!isSavedDesignJob(job.id)) {
+          try {
+            target = await createDesignJobFromPlan({ ...job, status: 'approved', completedDate: new Date().toISOString().split('T')[0], completedBy: by });
+          } catch (err: any) {
+            toast.error(err?.data?.error || err?.message || 'The job could not be saved');
+            return;
+          }
+        }
+        completeDesignJob(target.id, by, 'Design completed and approved', target);
+        setNotificationMsg(`Design Job "${job.designJobNumber}" for ${job.productName} marked as Completed successfully!`);
+        setTimeout(() => setNotificationMsg(''), 6000);
+      },
+    });
   };
 
   // Open Upload Modal
@@ -303,6 +339,16 @@ export default function DesignJobsPage() {
   // Save Uploaded Design
   const handleSaveUploadDesign = async (andComplete = false) => {
     if (!uploadingJob) return;
+    if (andComplete) {
+      if (isPlaceholderDesigner(uploadingJob.assignedDesigner)) {
+        toast.warning('Assign a Designer First', `Assign a named designer to ${uploadingJob.designJobNumber} before completing it.`);
+        return;
+      }
+      if (!modalUploadFiles.length && !hasUploadedDrawing(uploadingJob)) {
+        toast.warning('Drawing Required', 'Attach at least one drawing file before marking this job Completed.');
+        return;
+      }
+    }
 
     setIsSaving(true);
     try {
@@ -473,17 +519,42 @@ export default function DesignJobsPage() {
       key: 'assignedDesigner',
       header: 'Assigned Designer',
       cell: (job) => {
-        const designer = job.assignedDesigner || 'Unassigned';
+        const raw = job.assignedDesigner || '';
+        const unassigned = isPlaceholderDesigner(raw);
+        const displayName = unassigned ? 'Unassigned' : raw;
+        const isCompleted =
+          job.status === 'approved' ||
+          job.status === 'released_to_production' ||
+          job.status === 'bom_approved' ||
+          Boolean(job.completedDate);
+        const designerOptions = employees.map((e) => e.name).filter(Boolean);
         return (
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-crm-brand-100 text-crm-brand-800 flex items-center justify-center text-xs font-bold border border-crm-brand-200 flex-shrink-0">
-              {designer.charAt(0).toUpperCase()}
+          <div className="flex items-center gap-2 min-w-[155px]">
+            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border flex-shrink-0 ${unassigned ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-crm-brand-100 text-crm-brand-800 border-crm-brand-200'}`}>
+              {unassigned ? '!' : displayName.charAt(0).toUpperCase()}
             </div>
-            <div>
-              <span className="text-xs font-semibold text-slate-800 block truncate max-w-[130px]" title={designer}>
-                {designer}
+            <div className="min-w-0 flex-1">
+              {isCompleted ? (
+                <span className="text-xs font-semibold text-slate-800 block truncate max-w-[130px]" title={displayName}>
+                  {displayName}
+                </span>
+              ) : (
+                <select
+                  aria-label={`Assign designer for ${job.designJobNumber}`}
+                  value={unassigned ? '' : raw}
+                  onChange={(e) => handleAssignDesigner(job, e.target.value)}
+                  className={`w-full max-w-[145px] px-1.5 py-0.5 rounded-md border text-[11px] font-semibold bg-white cursor-pointer focus:outline-none ${unassigned ? 'border-amber-300 text-amber-800 bg-amber-50' : 'border-slate-200 text-slate-800'}`}
+                >
+                  <option value="">Unassigned — pick designer</option>
+                  {!unassigned && !designerOptions.includes(raw) && <option value={raw}>{raw}</option>}
+                  {designerOptions.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+              <span className={`text-[10px] block ${unassigned ? 'text-amber-700 font-medium' : 'text-slate-500'}`}>
+                {unassigned ? 'Assign a designer' : 'Engineering'}
               </span>
-              <span className="text-[10px] text-slate-500 block">Engineering</span>
             </div>
           </div>
         );

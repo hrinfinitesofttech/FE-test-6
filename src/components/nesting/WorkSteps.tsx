@@ -86,9 +86,10 @@ export function workFacts(w: any, canApprove: boolean, perms: any) {
   const platesOut = uses.some((u) => u.quantity > Number(f(u, 'returned_qty') || 0));
   const running = !!f(w, 'running_since');
   const approved = w.status === 'accepted' || w.status === 'cutting';
-  const decide = (f(w, 'can_decide') ?? canApprove) && w.status === 'requested';
+  const isSelf = !!f(w, 'is_self_request');
+  const decide = !isSelf && (f(w, 'can_decide') ?? canApprove) && w.status === 'requested';
   return {
-    platesOut, running, approved, decide,
+    platesOut, running, approved, decide, isSelf,
     canStart: approved && platesOut && !running && perms.edit !== false,
     canEnd: running && perms.edit !== false,
   };
@@ -100,7 +101,7 @@ export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReje
   onCheck?: (w: any) => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const { decide, canStart, canEnd, running } = workFacts(work, canApprove, perms);
+  const { decide, isSelf, canStart, canEnd, running } = workFacts(work, canApprove, perms);
   const act = async (action: string, done: string) => {
     setBusy(true);
     if (await nestPost(`works/${work.id}/${action}/`, {}, done)) reload();
@@ -108,12 +109,21 @@ export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReje
   };
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {isSelf && work.status === 'requested' && (
+        <span className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap">
+          Awaiting another approver
+        </span>
+      )}
       {decide && (
         <>
-          {(work.lines || []).length > 0 && onCheck
-            // design parts: the drawings and images are checked first
-            ? <button className={btnPrimary} disabled={busy} onClick={() => onCheck(work)}><ShieldCheck className="w-3.5 h-3.5" /> Check &amp; approve</button>
-            : <button className={btnPrimary} disabled={busy} onClick={() => act('accept', `${work.number} approved`)}><Check className="w-3.5 h-3.5" /> Approve</button>}
+          <button
+            className={btnPrimary}
+            disabled={busy || !onCheck}
+            onClick={() => onCheck?.(work)}
+            title="Review drawing / specifications and add approval remarks"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" /> Check &amp; approve
+          </button>
           <button className={btnGhost} disabled={busy} onClick={() => onReject(work)}><X className="w-3.5 h-3.5" /> Reject</button>
         </>
       )}

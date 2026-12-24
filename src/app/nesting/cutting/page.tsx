@@ -20,7 +20,7 @@ import { EndCutting, FlowGuide, RejectWork, RunTimer, StepKey, WorkStepButtons }
 import { useProjectNo, UtfNo } from '../../../components/list/utfColumn';
 import { groupByProject, isNewPart, partStatus, SELECTABLE } from '../../../components/shared/partStatus';
 import { usePoll } from '../../../lib/usePoll';
-import { CheckDrawings, PartFiles, PartFilesCell } from '../../../components/nesting/PartFiles';
+import { ApproveManualWork, CheckDrawings, PartFiles, PartFilesCell } from '../../../components/nesting/PartFiles';
 
 const viewable = (name: string, url = '') => /\.(dxf|png|jpe?g|webp)$/i.test(name) || url.startsWith('data:image');
 const VIEWS: [string, string][] = [['open', 'Work to do'], ['done', 'Fully cut'], ['all', 'All projects']];
@@ -190,7 +190,11 @@ export default function CuttingWorkPage() {
         <PartFiles part={filesFor.part} mode={filesFor.mode} canAdd={perms.create !== false || perms.edit !== false}
           title={current ? `${utfOf(current)} · ${current.product}` : ''} onClose={() => setFilesFor(null)} onChanged={load} />
       )}
-      {checking && <CheckDrawings work={checking} onReject={setRejecting} onClose={(done) => { setChecking(null); if (done) load(); }} />}
+      {checking && ((checking.lines || []).length > 0 ? (
+        <CheckDrawings work={checking} onReject={setRejecting} onClose={(done) => { setChecking(null); if (done) load(); }} />
+      ) : (
+        <ApproveManualWork work={checking} onReject={setRejecting} onClose={(done) => { setChecking(null); if (done) load(); }} />
+      ))}
 
       {sending && current && <SendForApproval group={current} parts={sending} sheets={sheets} approver={approverName}
         onClose={(sent) => { setSending(null); if (sent) load(); }} />}
