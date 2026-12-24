@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useERP } from '../../context/ERPContext';
 import { formatDateTime } from '../../lib/utils';
 import { DepartmentType, NotificationItem } from '../../types/erp';
+import { isAdminUser } from '../../lib/isAdmin';
+import { canOpenNotificationLink, canSeeNotification, canSeeNotificationDepartment } from '../../lib/routeAccess';
 import {
   Bell,
   CheckCircle2,
@@ -62,6 +64,7 @@ const MONTH_NAMES = [
 
 export default function NotificationsPage() {
   const {
+    currentUser,
     notifications,
     markNotificationRead,
     markAllNotificationsRead,
@@ -69,6 +72,31 @@ export default function NotificationsPage() {
     clearAllNotifications,
     sendNotification,
   } = useERP();
+
+  const isAdmin = isAdminUser(currentUser);
+  const visibleNotifications = useMemo(
+    () => notifications.filter((n) => canSeeNotification(n, currentUser)),
+    [notifications, currentUser]
+  );
+
+  const deptFilterOptions = useMemo(
+    () =>
+      [
+        { value: 'crm', label: 'CRM & Sales' },
+        { value: 'projects', label: 'Projects' },
+        { value: 'engineering', label: 'Engineering & CAD' },
+        { value: 'nesting', label: 'Nesting & Cutting' },
+        { value: 'purchase', label: 'Purchase & RFQ' },
+        { value: 'store', label: 'Store & Warehouse' },
+        { value: 'production', label: 'Production' },
+        { value: 'quality', label: 'Quality (QC)' },
+        { value: 'maintenance', label: 'Maintenance' },
+        { value: 'accounts', label: 'Accounts & Finance' },
+        { value: 'hr', label: 'HR & Payroll' },
+        { value: 'management', label: 'Foundation & Admin' },
+      ].filter((opt) => canSeeNotificationDepartment(opt.value, currentUser)),
+    [currentUser]
+  );
 
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
@@ -111,7 +139,7 @@ export default function NotificationsPage() {
   // Extract all unique years present in notifications
   const availableYears = useMemo(() => {
     const years = new Set<string>();
-    notifications.forEach((n) => {
+    visibleNotifications.forEach((n) => {
       if (n.timestamp) {
         const y = new Date(n.timestamp).getFullYear().toString();
         if (y && !isNaN(Number(y))) years.add(y);
@@ -121,11 +149,11 @@ export default function NotificationsPage() {
     years.add('2026');
     years.add('2025');
     return Array.from(years).sort((a, b) => Number(b) - Number(a));
-  }, [notifications]);
+  }, [visibleNotifications]);
 
   // Filtered Notifications
   const filteredNotifications = useMemo(() => {
-    return notifications.filter((notif) => {
+    return visibleNotifications.filter((notif) => {
       const date = new Date(notif.timestamp);
       const notifYear = date.getFullYear().toString();
       const notifMonth = String(date.getMonth() + 1).padStart(2, '0');
@@ -158,7 +186,7 @@ export default function NotificationsPage() {
 
       return true;
     });
-  }, [notifications, selectedYear, selectedMonth, selectedDept, selectedType, selectedStatus, searchQuery]);
+  }, [visibleNotifications, selectedYear, selectedMonth, selectedDept, selectedType, selectedStatus, searchQuery]);
 
   // Group notifications by Month-Year for Timeline and Archive summaries
   const groupedByMonth = useMemo(() => {
@@ -180,10 +208,10 @@ export default function NotificationsPage() {
     return Object.entries(groups).sort(([a], [b]) => b.localeCompare(a));
   }, [filteredNotifications]);
 
-  // Archive stats summary per year & month across entire database
+  // Archive stats summary per year & month across visible notifications
   const monthlyStats = useMemo(() => {
     const map = new Map<string, { year: string; month: string; monthName: string; total: number; unread: number; highPriority: number }>();
-    notifications.forEach((n) => {
+    visibleNotifications.forEach((n) => {
       const d = new Date(n.timestamp);
       const y = d.getFullYear().toString();
       const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -200,12 +228,12 @@ export default function NotificationsPage() {
     });
 
     return Array.from(map.entries()).sort(([a], [b]) => b.localeCompare(a));
-  }, [notifications]);
+  }, [visibleNotifications]);
 
   // Total counts
-  const unreadTotal = notifications.filter((n) => !n.isRead).length;
-  const highPriorityTotal = notifications.filter((n) => n.priority === 'high').length;
-  const currentYearTotal = notifications.filter((n) => new Date(n.timestamp).getFullYear() === 2026).length;
+  const unreadTotal = visibleNotifications.filter((n) => !n.isRead).length;
+  const highPriorityTotal = visibleNotifications.filter((n) => n.priority === 'high').length;
+  const currentYearTotal = visibleNotifications.filter((n) => new Date(n.timestamp).getFullYear() === 2026).length;
 
   const handleCreateBroadcast = (e: React.FormEvent) => {
     e.preventDefault();
@@ -298,13 +326,15 @@ export default function NotificationsPage() {
             <span>Test Audio</span>
           </button>
 
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="px-3.5 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-crm-brand-700 font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Create Alert</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-[color:var(--crm-brand-600)] text-white hover:bg-crm-brand-700 font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Create Alert</span>
+            </button>
+          )}
 
           <button
             onClick={markAllNotificationsRead}
@@ -333,7 +363,7 @@ export default function NotificationsPage() {
             <span className="font-semibold">Total Saved</span>
             <Archive className="w-4 h-4 text-[color:var(--crm-brand-600)]" />
           </div>
-          <div className="text-xl font-black text-slate-900 mt-1">{notifications.length}</div>
+          <div className="text-xl font-black text-slate-900 mt-1">{visibleNotifications.length}</div>
           <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-0.5">Persisted in local database</div>
         </div>
 
@@ -424,16 +454,12 @@ export default function NotificationsPage() {
               onChange={(e) => setSelectedDept(e.target.value)}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[color:var(--crm-border-default)] bg-[color:var(--crm-bg-app)] font-bold text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[color:var(--crm-brand-600)] cursor-pointer w-full md:w-auto uppercase"
             >
-              <option value="ALL">All Departments</option>
-              <option value="crm">CRM & Sales</option>
-              <option value="engineering">Engineering & CAD</option>
-              <option value="store">Store & Warehouse</option>
-              <option value="production">Production</option>
-              <option value="quality">Quality (QC)</option>
-              <option value="maintenance">Maintenance</option>
-              <option value="accounts">Accounts & Finance</option>
-              <option value="hr">HR & Payroll</option>
-              <option value="management">Foundation & Admin</option>
+              <option value="ALL">{isAdmin ? 'All Departments' : 'All Allowed'}</option>
+              {deptFilterOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -447,9 +473,9 @@ export default function NotificationsPage() {
             {(
               [
                 { id: 'ALL', label: `All (${filteredNotifications.length})` },
-                { id: 'UNREAD', label: `Unread (${notifications.filter((n) => !n.isRead).length})` },
-                { id: 'READ', label: `Read (${notifications.filter((n) => n.isRead).length})` },
-                { id: 'HIGH_PRIORITY', label: `High Priority (${notifications.filter((n) => n.priority === 'high').length})` },
+                { id: 'UNREAD', label: `Unread (${visibleNotifications.filter((n) => !n.isRead).length})` },
+                { id: 'READ', label: `Read (${visibleNotifications.filter((n) => n.isRead).length})` },
+                { id: 'HIGH_PRIORITY', label: `High Priority (${visibleNotifications.filter((n) => n.priority === 'high').length})` },
               ] as const
             ).map((tab) => (
               <button
@@ -697,7 +723,7 @@ export default function NotificationsPage() {
 
                       {/* Action buttons */}
                       <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
-                        {notif.linkUrl && (
+                        {notif.linkUrl && canOpenNotificationLink(notif.linkUrl, currentUser) && (
                           <Link
                             href={notif.linkUrl}
                             onClick={() => markNotificationRead(notif.id)}
@@ -716,13 +742,15 @@ export default function NotificationsPage() {
                           <CheckCheck className={`w-3.5 h-3.5 ${notif.isRead ? 'text-slate-300' : 'text-emerald-600'}`} />
                         </button>
 
-                        <button
-                          onClick={() => deleteNotification(notif.id)}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-[color:var(--crm-border-default)] hover:bg-red-50 hover:border-red-200 text-[color:var(--crm-text-secondary)] hover:text-red-600 transition"
-                          title="Delete notification"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {isAdmin && (
+                          <button
+                            onClick={() => deleteNotification(notif.id)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-[color:var(--crm-border-default)] hover:bg-red-50 hover:border-red-200 text-[color:var(--crm-text-secondary)] hover:text-red-600 transition"
+                            title="Delete notification"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

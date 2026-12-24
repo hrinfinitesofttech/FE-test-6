@@ -33,6 +33,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import { formatDateTime } from '../../lib/utils';
+import { canOpenNotificationLink, canSeeNotification } from '../../lib/routeAccess';
 import { AppearanceMenu } from './AppearanceMenu';
 import { ApprovalsMenu } from './ApprovalsMenu';
 import { AccountMenu } from './AccountMenu';
@@ -86,7 +87,8 @@ export function Topbar() {
     setVoiceEnabled(next);
   };
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const visibleNotifications = notifications.filter((n) => canSeeNotification(n, currentUser));
+  const unreadCount = visibleNotifications.filter((n) => !n.isRead).length;
   const { items: approvals } = useApprovals();
 
   // A tap / click anywhere outside the panel (or Esc) closes it
@@ -108,7 +110,7 @@ export function Topbar() {
   const handleNotifClick = (notif: any) => {
     markNotificationRead(notif.id);
     setShowNotificationMenu(false);
-    if (notif.linkUrl) {
+    if (notif.linkUrl && canOpenNotificationLink(notif.linkUrl, currentUser)) {
       router.push(notif.linkUrl);
     }
   };
@@ -166,7 +168,7 @@ export function Topbar() {
                 <div className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-crm-brand-700" />
                   <span className="font-bold text-[color:var(--crm-text-primary)]">
-                    Notifications {unreadCount > 0 ? `(${unreadCount} new)` : `(${notifications.length})`}
+                    Notifications {unreadCount > 0 ? `(${unreadCount} new)` : `(${visibleNotifications.length})`}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -234,13 +236,13 @@ export function Topbar() {
 
               {/* Notification List */}
               <div className="max-h-52 overflow-y-auto divide-y divide-[#DDE1EC]">
-                {notifications.length === 0 ? (
+                {visibleNotifications.length === 0 ? (
                   <div className="p-8 text-center text-slate-400">
                     <Bell className="w-6 h-6 mx-auto mb-2 text-slate-300" />
                     <p className="font-semibold text-xs">No notifications yet</p>
                   </div>
                 ) : (
-                  notifications.slice(0, 6).map((notif) => {
+                  visibleNotifications.slice(0, 6).map((notif) => {
                     const cleanTitle = (notif.title || '')
                       .replace(/^[\s\p{Emoji}\u200d\uFE0F✓✕⚠️🚨🚀📦⚙️🛍️📝📋✅❌♻️🚛📄💰💸🔊]+/gu, '')
                       .trim();
@@ -316,7 +318,7 @@ export function Topbar() {
                   onClick={() => setShowNotificationMenu(false)}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-crm-brand-700 hover:text-crm-brand-800 transition"
                 >
-                  <span>View All Notifications ({notifications.length})</span>
+                  <span>View All Notifications ({visibleNotifications.length})</span>
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>

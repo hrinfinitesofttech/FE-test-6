@@ -1,4 +1,5 @@
-import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath } from './pageRegistry';
+import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath, moduleHasAnyPage } from './pageRegistry';
+import { isAdminUser } from './isAdmin';
 
 export function isRouteAllowed(pathname: string, currentUser: any): boolean {
   if (pathname?.startsWith('/modules/')) {
@@ -143,4 +144,72 @@ export function isRouteAllowed(pathname: string, currentUser: any): boolean {
   // Fallback to department check if assignedModules is undefined
   const deptName = (currentUser?.department || currentUser?.departmentName || '').toLowerCase();
   return deptName.includes(requiredModule);
+}
+
+const NOTIF_DEPT_TO_MODULE: Record<string, { moduleId: string; path: string }> = {
+  crm: { moduleId: 'crm', path: '/crm' },
+  sales: { moduleId: 'crm', path: '/crm' },
+  project: { moduleId: 'projects', path: '/projects/list' },
+  projects: { moduleId: 'projects', path: '/projects/list' },
+  planning: { moduleId: 'projects', path: '/projects/planning' },
+  design: { moduleId: 'designer', path: '/designer' },
+  designer: { moduleId: 'designer', path: '/designer' },
+  engineering: { moduleId: 'designer', path: '/designer' },
+  cad: { moduleId: 'designer', path: '/designer' },
+  bom: { moduleId: 'designer', path: '/designer/bom' },
+  nesting: { moduleId: 'nesting', path: '/nesting' },
+  purchase: { moduleId: 'purchase', path: '/purchase/dashboard' },
+  rfq: { moduleId: 'purchase', path: '/purchase/requests' },
+  procurement: { moduleId: 'purchase', path: '/purchase/dashboard' },
+  store: { moduleId: 'store', path: '/store/dashboard' },
+  inventory: { moduleId: 'store', path: '/store/dashboard' },
+  warehouse: { moduleId: 'store', path: '/store/dashboard' },
+  production: { moduleId: 'production', path: '/production/dashboard' },
+  shopfloor: { moduleId: 'production', path: '/production/dashboard' },
+  dispatch: { moduleId: 'production', path: '/production/dispatch' },
+  quality: { moduleId: 'production', path: '/production/completion' },
+  qc: { moduleId: 'production', path: '/production/completion' },
+  maintenance: { moduleId: 'maintenance', path: '/maintenance/dashboard' },
+  service: { moduleId: 'maintenance', path: '/maintenance/dashboard' },
+  accounts: { moduleId: 'accounting', path: '/accounting/dashboard' },
+  accounting: { moduleId: 'accounting', path: '/accounting/dashboard' },
+  finance: { moduleId: 'accounting', path: '/accounting/dashboard' },
+  hr: { moduleId: 'hr', path: '/hr/dashboard' },
+  payroll: { moduleId: 'hr', path: '/hr/dashboard' },
+  integration: { moduleId: 'integration', path: '/integration/management-dashboard' },
+  testing: { moduleId: 'testing', path: '/testing/uat-hub' },
+};
+
+const ADMIN_ONLY_NOTIF_DEPTS = new Set(['management', 'admin', 'foundation', 'settings']);
+
+function stripUrlQuery(linkUrl?: string): string {
+  return String(linkUrl || '').trim().split('?')[0].split('#')[0];
+}
+
+export function canOpenNotificationLink(linkUrl: string | undefined, currentUser: any): boolean {
+  const path = stripUrlQuery(linkUrl);
+  if (!path || !path.startsWith('/')) return false;
+  return isRouteAllowed(path, currentUser);
+}
+
+export function canSeeNotificationDepartment(dept: string | undefined, currentUser: any): boolean {
+  if (isAdminUser(currentUser) || isTrueSuperAdmin(currentUser)) return true;
+  const clean = String(dept || '').toLowerCase().trim();
+  if (!clean || clean === 'all') return true;
+  if (ADMIN_ONLY_NOTIF_DEPTS.has(clean)) return false;
+  const target = NOTIF_DEPT_TO_MODULE[clean];
+  if (!target) return false;
+  if (getPageGrants(currentUser)) return moduleHasAnyPage(currentUser, target.moduleId);
+  return isRouteAllowed(target.path, currentUser);
+}
+
+export function canSeeNotification(notif: { department?: string; linkUrl?: string }, currentUser: any): boolean {
+  if (isAdminUser(currentUser) || isTrueSuperAdmin(currentUser)) return true;
+  const dept = String(notif?.department || '').toLowerCase().trim();
+  if (!canSeeNotificationDepartment(dept, currentUser)) return false;
+  // For company-wide notices, hide ones whose target link points to a restricted route.
+  if ((!dept || dept === 'all') && notif?.linkUrl) {
+    return canOpenNotificationLink(notif.linkUrl, currentUser);
+  }
+  return true;
 }
