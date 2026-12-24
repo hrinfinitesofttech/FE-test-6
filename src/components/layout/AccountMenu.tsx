@@ -4,14 +4,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { HelpCircle, LogOut, Settings, User } from 'lucide-react';
 import { useERP } from '@/context/ERPContext';
+import { isRouteAllowed } from '@/lib/routeAccess';
 
-/** Avatar dropdown: My profile · Account settings · Help · Sign out. Keys: ↑ ↓ move, Esc closes and returns focus to the trigger. */
+/** Avatar dropdown: My profile · Company settings (if allowed) · Help · Sign out. Keys: ↑ ↓ move, Esc closes and returns focus to the trigger. */
 export function AccountMenu() {
   const { currentUser, logout } = useERP();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
+  const menuItems = [
+    { href: '/profile', label: 'My profile', Icon: User },
+    { href: '/settings/company', label: 'Company settings', Icon: Settings },
+    { href: '/notifications', label: 'Help and support', Icon: HelpCircle },
+  ].filter((item) => isRouteAllowed(item.href, currentUser));
+  itemRefs.current = [];
 
   const fullName =
     currentUser?.name || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.username || 'User';
@@ -91,11 +98,7 @@ export function AccountMenu() {
             </div>
           </div>
           <div role="separator" className="h-px bg-[color:var(--line)] my-1.5" />
-          {[
-            { href: '/profile', label: 'My profile', Icon: User },
-            { href: '/settings/company', label: 'Account settings', Icon: Settings },
-            { href: '/notifications', label: 'Help and support', Icon: HelpCircle },
-          ].map(({ href, label, Icon }, i) => (
+          {menuItems.map(({ href, label, Icon }, i) => (
             <Link
               key={href}
               href={href}
@@ -115,7 +118,7 @@ export function AccountMenu() {
             href="/login"
             role="menuitem"
             ref={(el) => {
-              itemRefs.current[3] = el;
+              itemRefs.current[menuItems.length] = el;
             }}
             onClick={() => {
               logout();
