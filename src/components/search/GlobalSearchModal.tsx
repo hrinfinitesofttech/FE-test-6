@@ -1,6 +1,7 @@
 'use client';
 
 import { isAdminUser } from '@/lib/isAdmin';
+import { isRouteAllowed } from '@/lib/routeAccess';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useERP } from '../../context/ERPContext';
@@ -871,6 +872,7 @@ function UploadCloudIcon(props: any) {
 export function GlobalSearch() {
   const router = useRouter();
   const {
+    currentUser,
     isSearchOpen,
     setIsSearchOpen,
     jobs,
@@ -883,7 +885,7 @@ export function GlobalSearch() {
     itemMasters,
     employees,
   } = useERP();
-  const showAmounts = isAdminUser(useERP().currentUser); // project amounts: admins only
+  const showAmounts = isAdminUser(currentUser); // project amounts: admins only
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
@@ -912,10 +914,11 @@ export function GlobalSearch() {
   const cleanQuery = query.trim().toLowerCase();
   const showResults = isSearchOpen && cleanQuery !== '';
 
-  // 1. Filter Pages
+  // 1. Filter Pages (only show pages this user is allowed to open)
   const matchedPages = useMemo(() => {
+    if (!cleanQuery) return [];
     return ERP_PAGES_MASTER.filter((page) => {
-      if (!cleanQuery) return false;
+      if (!isRouteAllowed(page.path, currentUser)) return false;
       return (
         page.title.toLowerCase().includes(cleanQuery) ||
         page.path.toLowerCase().includes(cleanQuery) ||
@@ -925,9 +928,9 @@ export function GlobalSearch() {
     }).sort(
       (a, b) => Number(b.title.toLowerCase().includes(cleanQuery)) - Number(a.title.toLowerCase().includes(cleanQuery))
     );
-  }, [cleanQuery]);
+  }, [cleanQuery, currentUser]);
 
-  // 2. Filter Live Records
+  // 2. Filter Live Records (only show records whose target route this user can open)
   const matchedRecords = useMemo(() => {
     if (!cleanQuery) return [];
     const results: Array<{
@@ -940,8 +943,20 @@ export function GlobalSearch() {
       action: () => void;
     }> = [];
 
+    const canJobs =
+      isRouteAllowed('/projects/list', currentUser) ||
+      isRouteAllowed('/integration/job-360', currentUser) ||
+      isRouteAllowed('/crm/customer-po', currentUser);
+    const canLeads = isRouteAllowed('/crm/leads', currentUser);
+    const canCustomers = isRouteAllowed('/crm/customers', currentUser);
+    const canItems = isRouteAllowed('/store/items', currentUser);
+    const canEmployees = isRouteAllowed('/hr/employees', currentUser);
+    const canQuotations = isRouteAllowed('/crm/quotations', currentUser);
+    const canSalesOrders = isRouteAllowed('/crm/customer-po', currentUser) || isRouteAllowed('/projects/list', currentUser);
+    const canPurchaseOrders = isRouteAllowed('/purchase/po', currentUser);
+
     // Filter Jobs
-    jobs.forEach((j) => {
+    if (canJobs) jobs.forEach((j) => {
       if (
         j.jobNumber?.toLowerCase().includes(cleanQuery) ||
         j.customerName?.toLowerCase().includes(cleanQuery) ||
@@ -963,7 +978,7 @@ export function GlobalSearch() {
     });
 
     // Filter Leads
-    leads.forEach((l) => {
+    if (canLeads) leads.forEach((l) => {
       if (
         l.leadNo?.toLowerCase().includes(cleanQuery) ||
         l.companyName?.toLowerCase().includes(cleanQuery) ||
@@ -986,7 +1001,7 @@ export function GlobalSearch() {
     });
 
     // Filter Customers
-    customers.forEach((c) => {
+    if (canCustomers) customers.forEach((c) => {
       if (
         c.customerCode?.toLowerCase().includes(cleanQuery) ||
         c.companyName?.toLowerCase().includes(cleanQuery) ||
@@ -1007,7 +1022,7 @@ export function GlobalSearch() {
     });
 
     // Filter Items
-    itemMasters?.forEach((it) => {
+    if (canItems) itemMasters?.forEach((it) => {
       if (
         it.itemCode?.toLowerCase().includes(cleanQuery) ||
         it.itemName?.toLowerCase().includes(cleanQuery) ||
@@ -1027,7 +1042,7 @@ export function GlobalSearch() {
     });
 
     // Filter Employees
-    employees?.forEach((emp) => {
+    if (canEmployees) employees?.forEach((emp) => {
       const name = emp.name || (emp as any).employeeName || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
       const code = (emp as any).employeeCode || (emp as any).employeeId || emp.id;
       if (
@@ -1052,7 +1067,7 @@ export function GlobalSearch() {
     // Filter Quotations, Sales Orders and Purchase Orders
     const has = (...values: unknown[]) => values.some((v) => String(v ?? '').toLowerCase().includes(cleanQuery));
 
-    quotations?.forEach((q) => {
+    if (canQuotations) quotations?.forEach((q) => {
       if (has(q.quotationNumber, q.customerName, q.contactPerson, q.latestSummary?.machineProduct)) {
         results.push({
           id: `qt-${q.id}`,
@@ -1066,7 +1081,7 @@ export function GlobalSearch() {
       }
     });
 
-    salesOrders?.forEach((so) => {
+    if (canSalesOrders) salesOrders?.forEach((so) => {
       if (has(so.salesOrderNumber, so.customerName, so.customerPoNumber, so.jobNumber)) {
         results.push({
           id: `so-${so.id}`,
@@ -1080,7 +1095,7 @@ export function GlobalSearch() {
       }
     });
 
-    purchaseOrders?.forEach((po) => {
+    if (canPurchaseOrders) purchaseOrders?.forEach((po) => {
       if (has(po.poNumber, po.supplierName, po.jobNumber, po.prNumber)) {
         results.push({
           id: `po-${po.id}`,
@@ -1095,7 +1110,7 @@ export function GlobalSearch() {
     });
 
     return results;
-  }, [cleanQuery, jobs, leads, customers, itemMasters, employees, quotations, salesOrders, purchaseOrders, openJobModal, router]);
+  }, [cleanQuery, currentUser, showAmounts, jobs, leads, customers, itemMasters, employees, quotations, salesOrders, purchaseOrders, openJobModal, router]);
 
   const shownRecords = matchedRecords.slice(0, 15);
   const shownPages = matchedPages.slice(0, 8);
