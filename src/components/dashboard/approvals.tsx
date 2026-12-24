@@ -13,12 +13,14 @@ const CHANGED = 'uma-approvals-changed';
 /** What is waiting for the signed-in user's decision (the server decides whose list it is). */
 export function useApprovals() {
   const [items, setItems] = useState<any[]>([]);
+  const [history, setHistory] = useState<any[]>([]);
   const [isApprover, setIsApprover] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const data: any = await request<any>('/approvals-inbox/', { method: 'GET' }, true);
       setItems(data?.items || []);
+      setHistory(data?.history || []);
       setIsApprover(!!f(data, 'is_approver'));
     } catch {
       /* stays hidden if the server cannot be reached */
@@ -31,7 +33,7 @@ export function useApprovals() {
     return () => window.removeEventListener(CHANGED, load);
   }, [load]);
 
-  return { items, isApprover, load };
+  return { items, history, isApprover, load };
 }
 
 /** One request with Accept / Reject. The reject reason is typed in the row itself. */

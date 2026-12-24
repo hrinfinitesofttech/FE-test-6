@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { HelpCircle, LogOut, Settings, User } from 'lucide-react';
 import { useERP } from '@/context/ERPContext';
+import { isTrueSuperAdmin } from '@/lib/pageRegistry';
 import { isRouteAllowed } from '@/lib/routeAccess';
 
 /** Avatar dropdown: My profile · Company settings (if allowed) · Help · Sign out. Keys: ↑ ↓ move, Esc closes and returns focus to the trigger. */
@@ -22,8 +23,10 @@ export function AccountMenu() {
 
   const fullName =
     currentUser?.name || `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.username || 'User';
-  // under the name: the department the person belongs to (the role only when no department is set)
-  const role = (currentUser as any)?.departmentName || (currentUser as any)?.department || currentUser?.roleName || currentUser?.role || '';
+  // under the name: Super Admin for true super admins, otherwise the department (role only when no department is set)
+  const role = isTrueSuperAdmin(currentUser)
+    ? 'Super Admin'
+    : (currentUser as any)?.departmentName || (currentUser as any)?.department || currentUser?.roleName || currentUser?.role || '';
   const initials = ((currentUser?.firstName?.[0] || currentUser?.username?.[0] || 'U') + (currentUser?.lastName?.[0] || '')).toUpperCase();
 
   useEffect(() => {

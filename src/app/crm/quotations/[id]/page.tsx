@@ -171,8 +171,19 @@ export default function QuotationDetailPage() {
   // the server knows this person's chosen approver; the department rule is the fallback
   const isApprover: boolean = (quotation as any)?.canIApprove ?? canApproveQuotation(currentUser);
   const isApproved = isRevisionApproved(currentRev);
+  const isRejected = currentRev.status === 'rejected';
+  const canCreatePo = isApproved && !isRejected;
+  const rejectionReason = String(
+    (currentRev as any)?.rejectionReason ||
+    (currentRev as any)?.rejection_reason ||
+    (quotation as any)?.rejectionReason ||
+    (quotation as any)?.rejection_reason ||
+    ''
+  ).trim();
   const canSend = isApproved || isApprover;
-  const blockedTitle = 'Waiting for approval: this quotation cannot be sent yet';
+  const blockedTitle = isRejected
+    ? 'Rejected quotation: revise and get approval before proceeding'
+    : 'Waiting for approval: this quotation cannot be sent yet';
   const draftTotals = computeQuotationTotals(draftItems);
 
   const startEdit = () => {
@@ -330,6 +341,7 @@ export default function QuotationDetailPage() {
   };
 
   const handleCustomerAccept = () => {
+    if (!canCreatePo) return;
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'accepted');
     setShowPoModal(true);
   };
@@ -543,16 +555,24 @@ export default function QuotationDetailPage() {
               )}
             </button>
 
-            {/* 2. Customer PO (Directly Available) */}
+            {/* 2. Customer PO (Only allowed once approved and not rejected) */}
             <button
               onClick={() => {
+                if (!canCreatePo) return;
                 if (currentRev.status !== 'accepted') {
                   updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'accepted');
                 }
                 setShowPoModal(true);
               }}
-              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm text-xs cursor-pointer transition active:scale-95"
-              title="Record Customer Purchase Order (PO)"
+              disabled={!canCreatePo}
+              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg font-bold flex items-center gap-1.5 shadow-sm text-xs cursor-pointer transition active:scale-95"
+              title={
+                canCreatePo
+                  ? 'Record Customer Purchase Order (PO)'
+                  : isRejected
+                  ? 'Cannot create a Customer PO for a rejected quotation'
+                  : 'Approve this quotation before creating a Customer PO'
+              }
             >
               <FileCheck2 className="w-3.5 h-3.5" />
               <span>Customer PO</span>
@@ -614,12 +634,14 @@ export default function QuotationDetailPage() {
         </div>
       </div>
 
-      <div data-testid="approval-strip" className={`print:hidden rounded-xl border p-3 flex items-center justify-between gap-3 flex-wrap text-xs font-semibold ${isApproved ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+      <div data-testid="approval-strip" className={`print:hidden rounded-xl border p-3 flex items-center justify-between gap-3 flex-wrap text-xs font-semibold ${isApproved ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : isRejected ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
         <span>
           {isApproved
             ? `Approved by ${currentRev.approvedBy}. This quotation can be sent to the customer.`
-            : currentRev.status === 'rejected'
-              ? 'Rejected. Make the changes and ask for approval again.'
+            : isRejected
+              ? rejectionReason
+                ? `Rejected — Reason: "${rejectionReason}". Make the changes and ask for approval again.`
+                : 'Rejected. Make the changes and ask for approval again.'
               : isApprover
                 ? 'Not approved yet: your staff cannot send this quotation until you approve it.'
                 : currentRev.status === 'internal_review'

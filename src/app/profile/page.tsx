@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useERP } from '../../context/ERPContext';
 import { toast } from '../../context/ToastContext';
+import { isTrueSuperAdmin } from '../../lib/pageRegistry';
 import { User, Lock, Mail, Phone, MapPin, Building, Shield, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const getUserMobile = (u: any) =>
@@ -72,6 +73,15 @@ export default function ProfilePage() {
     setTimeout(() => setPassMsg(''), 3000);
   };
 
+  const isSuper = isTrueSuperAdmin(currentUser);
+  const roleBadge =
+    isSuper && !/admin/i.test(currentUser.roleName || '')
+      ? 'SUPER ADMIN'
+      : (currentUser.roleName || (isSuper ? 'Super Admin' : 'Staff')).toUpperCase();
+  const profileSubtitle = isSuper
+    ? currentUser.designation || 'System Administrator'
+    : [currentUser.designation, currentUser.departmentName].filter(Boolean).join(' • ');
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 text-xs pb-10">
       {/* Top Header */}
@@ -88,10 +98,10 @@ export default function ProfilePage() {
               {currentUser.firstName} {currentUser.lastName}
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-mono font-bold text-[10px] border border-amber-300">
-              {currentUser.roleName?.toUpperCase()}
+              {roleBadge}
             </span>
           </div>
-          <p className="text-[color:var(--crm-text-secondary)]">{currentUser.designation} • {currentUser.departmentName}</p>
+          <p className="text-[color:var(--crm-text-secondary)]">{profileSubtitle}</p>
           <div className="flex items-center justify-center sm:justify-start gap-4 text-[color:var(--crm-text-secondary)] text-[11px] pt-1">
             <span>Employee ID: <strong className="font-mono text-slate-700 dark:text-[color:var(--crm-text-secondary)]">{currentUser.id}</strong></span>
             <span>Username: <strong className="font-mono text-slate-700 dark:text-[color:var(--crm-text-secondary)]">{currentUser.username}</strong></span>
