@@ -7566,10 +7566,18 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     logAction('CREATE', 'CRM', 'Customer PO', poId, `Received Customer PO ${newPO.poNumber} for ₹${newPO.poAmount}`);
     sendNotification({
       title: 'Customer PO Received',
-      message: `${newPO.poNumber} from ${newPO.customerName} received. Create Sales Order to initiate manufacturing.`,
+      message: `${newPO.poNumber} from ${newPO.customerName} received. Confirm & accept the PO to start the project.`,
       type: 'success',
       department: 'crm',
       linkUrl: '/crm/customer-po',
+      priority: 'high',
+    });
+    sendNotification({
+      title: 'New Customer PO Awaiting Confirmation',
+      message: `${newPO.poNumber} from ${newPO.customerName} (₹${Number(newPO.poAmount || 0).toLocaleString('en-IN')}) has been logged by CRM. Once confirmed, create a project to begin planning.`,
+      type: 'info',
+      department: 'project',
+      linkUrl: '/projects/list',
       priority: 'high',
     });
     const poPayload = {
@@ -8444,7 +8452,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       message: `Project ${prjNo} (${jobNo}) for ${poCustName} created from PO ${po.poNumber}. Ready for Project Planning.`,
       type: 'success',
       department: 'project',
-      linkUrl: '/projects',
+      linkUrl: '/projects/list',
       priority: 'high',
     });
 

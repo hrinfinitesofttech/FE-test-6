@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { ArrowRight, Search } from 'lucide-react';
 import { useERP } from '@/context/ERPContext';
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin } from '@/lib/pageRegistry';
+import { isAdminUser } from '@/lib/isAdmin';
 import { pageIcon, moduleIcon } from '@/lib/moduleIcons';
 
 /** Landing page of a module: one card per page the signed-in user may open. Built from the page registry. */
@@ -14,14 +15,22 @@ export default function ModuleLandingPage() {
   const { currentUser } = useERP();
   const [q, setQ] = useState('');
   const mod = PAGE_REGISTRY.find((m) => m.id === params?.moduleId);
+  const strict = !!getPageGrants(currentUser) && !isTrueSuperAdmin(currentUser);
+  const missingAdminSettings = mod?.id === 'settings' && strict && !mod.pages.some((p) => canViewPageHref(currentUser, p.href));
 
   const pages = useMemo(() => {
     if (!mod) return [];
-    const strict = !!getPageGrants(currentUser) && !isTrueSuperAdmin(currentUser);
     const needle = q.trim().toLowerCase();
     const visible = mod.pages.filter((p) => !strict || canViewPageHref(currentUser, p.href));
-    return visible.filter((p) => !needle || p.label.toLowerCase().includes(needle));
-  }, [mod, currentUser, q]);
+    const extras =
+      mod.id === 'settings' && isAdminUser(currentUser)
+        ? [
+            { key: 'settings.approval-setup', label: 'Approval Setup', href: '/settings/approval-setup' },
+            { key: 'settings.notifications', label: 'Notifications', href: '/notifications' },
+          ]
+        : [];
+    return [...extras, ...visible].filter((p) => !needle || p.label.toLowerCase().includes(needle));
+  }, [mod, currentUser, q, strict]);
 
   if (!mod) {
     return (
@@ -56,6 +65,12 @@ export default function ModuleLandingPage() {
           />
         </div>
       </div>
+
+      {missingAdminSettings && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          Company Profile, Users, Departments, Numbering Series, and Audit Logs are not enabled on your Access tab. A Super Admin can grant them in <strong>Users &amp; Employees → Access</strong>.
+        </div>
+      )}
 
       {pages.length === 0 ? (
         <p className="py-12 text-center text-sm text-[color:var(--muted)]">No pages found.</p>

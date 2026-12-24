@@ -10,6 +10,7 @@ import { ERPListPageLayout, ERPColumn } from '@/components/ui/ERPListPageLayout'
 import { CustomerPO } from '@/types/crm';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { toast } from '@/context/ToastContext';
+import { isRouteAllowed } from '@/lib/routeAccess';
 import { uploadDesignFile } from '@/lib/designFiles';
 import { API_BASE_URL } from '@/lib/apiClient';
 
@@ -40,7 +41,77 @@ import { NumInput } from '@/components/ui/NumInput';
 
 export default function CustomerPOPage() {
   const router = useRouter();
-  const { customerPOs, updateCustomerPO, deleteCustomerPO, quotations, customers } = useERP();
+  const {
+    customerPOs,
+    projectJobs,
+    updateCustomerPO,
+    deleteCustomerPO,
+    createProjectFromCustomerPO,
+    sendNotification,
+    currentUser,
+  } = useERP();
+  const canOpenProjects = isRouteAllowed('/projects/list', currentUser);
+
+  const hasLinkedProject = (po: CustomerPO) => {
+    if ((po.status || '').toLowerCase() === 'project_created') return true;
+    const poNum = (po.poNumber || '').trim().toLowerCase();
+    return projectJobs.some(
+      (prj) =>
+        (poNum && (prj.customerPoNumber || '').trim().toLowerCase() === poNum) ||
+        (prj as any).customerPoId === po.id
+    );
+  };
+
+  const handleConfirmPO = (po: CustomerPO) => {
+    const val = formatCurrency(Number(po.poAmount || (po as any).po_value || (po as any).poValue || 0));
+    toast.confirm({
+      title: 'Confirm & Accept Customer PO',
+      message: `Confirm and accept ${po.poNumber} from ${po.customerName} (${val})? This marks it verified and notifies the Project Management team.`,
+      confirmText: 'Confirm & Accept',
+      cancelText: 'Cancel',
+      onConfirm: async () => {
+        try {
+          await updateCustomerPO(po.id, { status: 'verified' });
+          setViewingPO((prev) => (prev && prev.id === po.id ? { ...prev, status: 'verified' } : prev));
+          sendNotification({
+            title: 'Customer PO Verified & Accepted',
+            message: `${po.poNumber} from ${po.customerName} (${val}) is confirmed and ready to start a project.`,
+            type: 'success',
+            department: 'project',
+            linkUrl: '/projects/list',
+            priority: 'high',
+          });
+          toast.success('Customer PO Confirmed', `${po.poNumber} marked Verified & Accepted. Project team notified.`);
+        } catch {
+          toast.error('Failed to confirm Customer PO');
+        }
+      },
+    });
+  };
+
+  const handleCreateProject = (po: CustomerPO) => {
+    toast.confirm({
+      title: 'Create Project from Customer PO',
+      message: `Create a project with 16 planning stages and tasks for ${po.poNumber} (${po.customerName}) and notify the Project Management team?`,
+      confirmText: 'Create Project',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        try {
+          const prj = createProjectFromCustomerPO(po.id);
+          setViewingPO((prev) => (prev && prev.id === po.id ? { ...prev, status: 'project_created' } : prev));
+          toast.success(
+            'Project Created',
+            `${prj.projectNumber} (${prj.jobNumber}) created with 16 planning stages. Project team notified.`
+          );
+          if (canOpenProjects) {
+            router.push('/projects/list');
+          }
+        } catch (err: any) {
+          toast.error(err?.message || 'Failed to create project from Customer PO');
+        }
+      },
+    });
+  };
 
   // Modals state
   const [viewingPO, setViewingPO] = useState<CustomerPO | null>(null);
@@ -236,6 +307,14 @@ export default function CustomerPOPage() {
   // Normalize status helper
   const getStatusBadge = (status?: string) => {
     const s = (status || 'received').toLowerCase();
+    if (s === 'project_created') {
+      return (
+        <span className="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-800 border border-indigo-300 inline-flex items-center gap-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
+          Project Created
+        </span>
+      );
+    }
     if (s === 'verified' || s === 'sales_order_created' || s === 'converted_to_so') {
       return (
         <span className="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
@@ -346,7 +425,42 @@ export default function CustomerPOPage() {
     {
       key: 'status',
       header: 'STATUS',
-      cell: (po) => getStatusBadge(po.status),
+      cell: (po) => {
+        const s = (po.status || 'received').toLowerCase();
+        const linked = hasLinkedProject(po);
+        return (
+          <div className="flex flex-col items-start gap-1">
+            {getStatusBadge(linked && s !== 'cancelled' && s !== 'completed' ? 'project_created' : po.status)}
+            {s === 'received' && !linked ? (
+              <button
+                type="button"
+                onClick={() => handleConfirmPO(po)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition cursor-pointer"
+              >
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Confirm &amp; Accept</span>
+              </button>
+            ) : !linked && !['cancelled', 'completed'].includes(s) ? (
+              <button
+                type="button"
+                onClick={() => handleCreateProject(po)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[10px] font-semibold transition cursor-pointer"
+              >
+                <Briefcase className="w-3 h-3" />
+                <span>Create Project</span>
+              </button>
+            ) : linked && canOpenProjects ? (
+              <Link
+                href="/projects/list"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-semibold transition"
+              >
+                <span>Open Projects</span>
+                <ArrowUpRight className="w-3 h-3" />
+              </Link>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       key: 'actions',
@@ -603,22 +717,54 @@ export default function CustomerPOPage() {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3 border-t border-stone-200 bg-stone-50 flex justify-between items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  const po = viewingPO;
-                  setViewingPO(null);
-                  handleOpenEdit(po);
-                }}
-                className="px-4 py-2 rounded-xl bg-white border border-stone-300 text-stone-700 hover:bg-stone-100 font-semibold text-xs transition inline-flex items-center gap-1.5"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-blue-600" /> Edit PO
-              </button>
+            <div className="px-6 py-3 border-t border-stone-200 bg-stone-50 flex flex-wrap justify-between items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const po = viewingPO;
+                    setViewingPO(null);
+                    handleOpenEdit(po);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-white border border-stone-300 text-stone-700 hover:bg-stone-100 font-semibold text-xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-blue-600" /> Edit PO
+                </button>
+                {(viewingPO.status || 'received').toLowerCase() === 'received' && !hasLinkedProject(viewingPO) && (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmPO(viewingPO)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Confirm &amp; Accept
+                  </button>
+                )}
+                {(viewingPO.status || 'received').toLowerCase() !== 'received' &&
+                  !hasLinkedProject(viewingPO) &&
+                  !['cancelled', 'completed'].includes((viewingPO.status || '').toLowerCase()) && (
+                    <button
+                      type="button"
+                      onClick={() => handleCreateProject(viewingPO)}
+                      className="px-4 py-2 rounded-xl bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-semibold text-xs transition inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Briefcase className="w-3.5 h-3.5" /> Create Project
+                    </button>
+                  )}
+                {hasLinkedProject(viewingPO) && canOpenProjects && (
+                  <Link
+                    href="/projects/list"
+                    onClick={() => setViewingPO(null)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition inline-flex items-center gap-1.5"
+                  >
+                    <span>Open Projects</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setViewingPO(null)}
-                className="px-4 py-2 rounded-xl bg-crm-brand-700 text-white hover:bg-crm-brand-800 font-semibold text-xs transition"
+                className="px-4 py-2 rounded-xl bg-stone-800 text-white hover:bg-stone-900 font-semibold text-xs transition cursor-pointer"
               >
                 Close
               </button>
@@ -702,6 +848,7 @@ export default function CustomerPOPage() {
                   >
                     <option value="received">Received (Under Review)</option>
                     <option value="verified">Verified &amp; Accepted</option>
+                    <option value="project_created">Project Created</option>
                     <option value="in_planning">In Planning &amp; Design</option>
                     <option value="in_production">In Production</option>
                     <option value="completed">Completed</option>

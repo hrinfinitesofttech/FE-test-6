@@ -1,14 +1,19 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ClipboardCheck, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { ClipboardCheck, ExternalLink, RefreshCw } from 'lucide-react';
 import { ApprovalRow, useApprovals } from '../dashboard/approvals';
+import { useERP } from '../../context/ERPContext';
+import { isRouteAllowed } from '../../lib/routeAccess';
 
 /** App-bar button with every request waiting for the signed-in user; only approvers see it. */
 export function ApprovalsMenu() {
+  const { currentUser } = useERP();
   const { items, isApprover, load } = useApprovals();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const canOpenCenter = isRouteAllowed('/integration/approval-center', currentUser);
 
   // A tap / click anywhere outside the panel (or Esc) closes it
   useEffect(() => {
@@ -51,9 +56,21 @@ export function ApprovalsMenu() {
               <div className="font-bold text-[color:var(--crm-text-primary)]">My Approvals ({items.length})</div>
               {items.length > 0 && <div className="text-[11px] text-slate-500">{Object.entries(byType).map(([k, n]) => `${k} ${n}`).join(' · ')}</div>}
             </div>
-            <button type="button" onClick={load} title="Refresh" aria-label="Refresh approvals" className="p-1.5 rounded-lg hover:bg-white cursor-pointer flex-shrink-0">
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              {canOpenCenter && (
+                <Link
+                  href="/integration/approval-center"
+                  onClick={() => setOpen(false)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-crm-brand-700 hover:bg-white transition"
+                >
+                  <span>Approval Center</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              )}
+              <button type="button" onClick={load} title="Refresh" aria-label="Refresh approvals" className="p-1.5 rounded-lg hover:bg-white cursor-pointer flex-shrink-0">
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
           <div className="max-h-[65vh] overflow-y-auto divide-y divide-slate-100">
             {items.length ? items.map((item) => <ApprovalRow key={item.key} item={item} />)

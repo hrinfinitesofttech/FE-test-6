@@ -1,14 +1,36 @@
 import { PAGE_REGISTRY, canViewPageHref, getPageGrants, isTrueSuperAdmin, isUniversalPath, moduleHasAnyPage } from './pageRegistry';
 import { isAdminUser } from './isAdmin';
 
+function isApproverUser(currentUser: any): boolean {
+  if (!currentUser) return false;
+  if (isAdminUser(currentUser) || isTrueSuperAdmin(currentUser)) return true;
+  const rt = String(currentUser?.roleType || currentUser?.role_type || '').toLowerCase();
+  return (
+    rt === 'department_manager' ||
+    Boolean(
+      currentUser?.canApproveLeaves ||
+      currentUser?.can_approve_leaves ||
+      currentUser?.canManageAttendance ||
+      currentUser?.can_manage_attendance
+    )
+  );
+}
+
 export function isRouteAllowed(pathname: string, currentUser: any): boolean {
   if (pathname?.startsWith('/modules/')) {
-    const mod = PAGE_REGISTRY.find((m) => m.id === pathname.split('/')[2]);
+    const modId = pathname.split('/')[2];
+    if (modId === 'settings' && isAdminUser(currentUser)) return true;
+    const mod = PAGE_REGISTRY.find((m) => m.id === modId);
     return !mod || mod.pages.some((p) => isRouteAllowed(p.href, currentUser));
   }
 
   if (!pathname || pathname === '/login' || pathname === '/forgot-password') {
     return true;
+  }
+
+  // Anyone who can decide approvals in the bell can open the server-scoped Approval Center.
+  if (pathname === '/integration/approval-center' || pathname.startsWith('/integration/approval-center/')) {
+    if (isApproverUser(currentUser)) return true;
   }
 
   // Page-level access (configured in Users & Employees → Access tab): strict allow-list.

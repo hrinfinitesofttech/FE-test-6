@@ -342,7 +342,6 @@ export default function QuotationDetailPage() {
 
   const handleCustomerAccept = () => {
     if (!canCreatePo) return;
-    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'accepted');
     setShowPoModal(true);
   };
 
@@ -362,6 +361,8 @@ export default function QuotationDetailPage() {
       status: 'received',
       remarks: withPeriod(remarks || `Customer accepted quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) and issued formal purchase order.`, poStart, poEnd),
     });
+    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'accepted');
+    toast.success('Customer PO Registered', `PO ${cleanPoNumber} logged & Project team notified. Confirm the PO to start a project.`);
     setShowPoModal(false);
     router.push('/crm/customer-po');
   };

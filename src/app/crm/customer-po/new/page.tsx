@@ -184,7 +184,7 @@ function CustomerPOFormContent() {
       );
     }
 
-    toast.success('Customer PO Created', `PO ${poNumber.trim()} registered successfully.`);
+    toast.success('Customer PO Created', `PO ${poNumber.trim()} registered & Project team notified. Confirm the PO to start a project.`);
     router.push('/crm/customer-po');
   };
 

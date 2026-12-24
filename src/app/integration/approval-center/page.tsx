@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
 import { ApprovalRow, useApprovals } from '../../../components/dashboard/approvals';
+import { isAdminUser } from '../../../lib/isAdmin';
 import {
   CheckSquare,
   CheckCircle2,
@@ -22,12 +23,15 @@ export default function ApprovalCenterPage() {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectRemarks, setRejectRemarks] = useState<string>('');
 
+  const isAdmin = isAdminUser(currentUser);
+
   const legacyPending = useMemo(() => {
+    if (!isAdmin) return [];
     const inboxRefs = new Set(inboxPending.map((i) => String(i.ref || '').trim()).filter(Boolean));
     return centralApprovals.filter(
       (a) => a.status === 'Pending' && !inboxRefs.has(String(a.recordNumber || '').trim())
     );
-  }, [centralApprovals, inboxPending]);
+  }, [centralApprovals, inboxPending, isAdmin]);
 
   const mergedHistory = useMemo(() => {
     const seen = new Set<string>();
@@ -63,26 +67,28 @@ export default function ApprovalCenterPage() {
       });
     }
 
-    for (const a of centralApprovals) {
-      if (a.status !== 'Approved' && a.status !== 'Rejected') continue;
-      const sig = `${a.status}|${String(a.recordNumber || a.id).trim()}`;
-      if (seen.has(sig)) continue;
-      seen.add(sig);
-      out.push({
-        key: `legacy-${a.id}`,
-        status: a.status,
-        category: String(a.category || 'Approval'),
-        title: String(a.title || a.recordNumber || ''),
-        ref: String(a.recordNumber || ''),
-        detail: a.amount ? `₹ ${Number(a.amount).toLocaleString('en-IN')}` : String(a.relatedJobNumber || ''),
-        requester: [a.requesterName, a.requesterRole ? `(${a.requesterRole})` : ''].filter(Boolean).join(' '),
-        date: String(a.requestDate || ''),
-        reason: String(a.remarks || ''),
-      });
+    if (isAdmin) {
+      for (const a of centralApprovals) {
+        if (a.status !== 'Approved' && a.status !== 'Rejected') continue;
+        const sig = `${a.status}|${String(a.recordNumber || a.id).trim()}`;
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        out.push({
+          key: `legacy-${a.id}`,
+          status: a.status,
+          category: String(a.category || 'Approval'),
+          title: String(a.title || a.recordNumber || ''),
+          ref: String(a.recordNumber || ''),
+          detail: a.amount ? `₹ ${Number(a.amount).toLocaleString('en-IN')}` : String(a.relatedJobNumber || ''),
+          requester: [a.requesterName, a.requesterRole ? `(${a.requesterRole})` : ''].filter(Boolean).join(' '),
+          date: String(a.requestDate || ''),
+          reason: String(a.remarks || ''),
+        });
+      }
     }
 
     return out;
-  }, [inboxHistory, centralApprovals]);
+  }, [inboxHistory, centralApprovals, isAdmin]);
 
   const approvedList = useMemo(() => mergedHistory.filter((h) => h.status === 'Approved'), [mergedHistory]);
   const rejectedList = useMemo(() => mergedHistory.filter((h) => h.status === 'Rejected'), [mergedHistory]);
