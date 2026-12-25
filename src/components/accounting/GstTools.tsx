@@ -3,8 +3,11 @@
 /** Free GST helpers: e-invoice file, e-way bill file, GSTIN / PAN check and the integration (API) settings. */
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileJson, PlugZap, QrCode, ShieldCheck, Truck, XCircle, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileJson, History, PlugZap, Printer, QrCode, RefreshCw, ShieldCheck, Truck, XCircle, Zap } from 'lucide-react';
 import { toast } from '../../context/ToastContext';
+import { printContent } from '@/lib/printUtils';
+import { formatIstDateTime } from '@/lib/amountInWords';
+import { EWayBillPrintView, TaxInvoicePrintView } from './GstDocumentPrint';
 import {
   DataTable, ErrorBox, FormModal, Loading, Stat, act, api, btn, btnPrimary, card, downloadJson, errText, fmtDate, inputCls, inr, today, useLoad,
 } from './FinKit';
@@ -84,6 +87,24 @@ export async function fetchFile(path: string, name: string, method: 'GET' | 'POS
   }
 }
 
+function PrintModal({ title, printId, fileTitle, onClose, loader, render }: { title: string; printId: string; fileTitle: string; onClose: () => void; loader: () => Promise<any>; render: (data: any) => React.ReactNode }) {
+  const { data, loading, error, reload } = useLoad(loader, [fileTitle]);
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 print:hidden">
+          <h2 className="font-extrabold text-sm">{title}</h2>
+          <span className="inline-flex gap-2">
+            {data && <button className={btnPrimary} onClick={() => printContent(printId, { title: fileTitle })}><Printer className="w-3.5 h-3.5" /> Print / Save PDF</button>}
+            <button className={btn} onClick={onClose}>Close</button>
+          </span>
+        </div>
+        {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={reload} /> : render(data)}
+      </div>
+    </div>
+  );
+}
+
 // ======================================================================================= e-invoice
 export function EInvoiceTab({ period }: { period: string }) {
   const { data, loading, error, reload } = useLoad(() => api.get(`/gst-tools/einvoice/?period=${period}`), [period]);
@@ -91,6 +112,7 @@ export function EInvoiceTab({ period }: { period: string }) {
   const [open, setOpen] = useState<string>('');
   const [busy, setBusy] = useState('');
   const [detail, setDetail] = useState('');
+  const [printInv, setPrintInv] = useState('');
   const [cancel, setCancel] = useState<any>(null);
   const [eway, setEway] = useState<any>(null);
   if (loading) return <Loading />;
@@ -100,7 +122,13 @@ export function EInvoiceTab({ period }: { period: string }) {
   const api_ = s.einvoiceMode === 'api';
   const generate = async (r: any) => {
     setBusy(r.invoiceNo);
-    const x = await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/generate/`, {}), (y: any) => `IRN generated for ${r.invoiceNo}${y.duplicate ? ' (already registered - fetched)' : ''}`);
+    const x = await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/generate/`, {}), (y: any) => `IRN generated for ${r.invoiceNo}${y.duplicate ? (y.reconciled ? ' (recovered after timeout)' : ' (already registered - fetched)') : ''}`);
+    setBusy('');
+    if (x) reload();
+  };
+  const reconcile = async (r: any) => {
+    setBusy(r.invoiceNo);
+    const x = await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/reconcile/`, {}), (y: any) => (y.found ? `IRN synced for ${r.invoiceNo} (${y.status})` : `No IRN found on IRP for ${r.invoiceNo}`));
     setBusy('');
     if (x) reload();
   };
@@ -117,15 +145,17 @@ export function EInvoiceTab({ period }: { period: string }) {
       <div className="flex justify-end"><button className={btnPrimary} disabled={!data.ready} onClick={() => fetchFile(`/gst-tools/einvoice-bulk/?period=${period}`, `einvoice-${period}.json`)}><Download className="w-3.5 h-3.5" /> Download file for all ready invoices ({data.ready})</button></div>
       <DataTable rows={rows.map((r) => ({ id: r.invoiceNo, ...r }))} empty="No invoices this month."
         cols={[{ key: 'invoiceNo', label: 'Invoice' }, { key: 'date', label: 'Date', render: (r) => fmtDate(r.date) }, { key: 'customer', label: 'Customer' }, { key: 'gstin', label: 'GSTIN' }, { key: 'value', label: 'Value', money: true },
-          { key: 'status', label: 'E-invoice', render: (r) => (r.status === 'Cancelled' ? <span className="text-rose-700 font-bold inline-flex items-center gap-1"><XCircle className="w-3 h-3" /> Cancelled</span> : r.irn ? <span className="text-emerald-700 font-bold inline-flex items-center gap-1" title={r.irn}><CheckCircle2 className="w-3 h-3" /> {r.irn.slice(0, 10)}…</span>
+          { key: 'status', label: 'E-invoice', render: (r) => (r.status === 'Cancelled' ? <span className="text-rose-700 font-bold inline-flex items-center gap-1"><XCircle className="w-3 h-3" /> Cancelled</span> : r.irn ? <span className="text-emerald-700 font-bold inline-flex items-center gap-1" title={r.irn}><CheckCircle2 className="w-3 h-3" /> {r.hasQr ? (s.sandbox ? 'Sandbox' : 'API') : 'Manual'} · {r.irn.slice(0, 8)}…</span>
             : r.problems.length ? <button className="text-rose-700 font-bold inline-flex items-center gap-1 cursor-pointer" onClick={() => setOpen(open === r.invoiceNo ? '' : r.invoiceNo)}><AlertTriangle className="w-3 h-3" /> {r.problems.length} to fix</button>
             : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
           { key: 'act', label: '', render: (r) => (!r.required ? null : (
-            <span className="inline-flex gap-1">
+            <span className="inline-flex flex-wrap gap-1">
               {!r.irn && api_ && <button className={btnPrimary} disabled={!!r.problems.length || !!busy} onClick={() => generate(r)}><Zap className="w-3 h-3" /> {busy === r.invoiceNo ? 'Generating…' : 'Generate IRN'}</button>}
+              {api_ && <button className={btn} disabled={!!busy} onClick={() => reconcile(r)} title="Check IRP status without generating a duplicate"><RefreshCw className="w-3 h-3" /> Check</button>}
               {!r.irn && <button className={btn} disabled={!!r.problems.length} onClick={() => fetchFile(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/json/`, `einvoice-${r.invoiceNo}.json`)}><FileJson className="w-3 h-3" /> JSON</button>}
               {!r.irn && !api_ && <button className={btnPrimary} onClick={() => setRec(r)}>Record IRN</button>}
               {r.irn && <button className={btn} onClick={() => setDetail(r.invoiceNo)}><QrCode className="w-3 h-3" /> IRN / QR</button>}
+              <button className={btn} onClick={() => setPrintInv(r.invoiceNo)}><Printer className="w-3 h-3" /> Print</button>
               {r.irn && r.status !== 'Cancelled' && api_ && s.ewayMode === 'api' && !r.ewayBillNo && <button className={btn} onClick={() => setEway(r)}><Truck className="w-3 h-3" /> E-way bill</button>}
               {r.irn && r.status !== 'Cancelled' && <button className={btn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
             </span>)) }]} />
@@ -137,6 +167,8 @@ export function EInvoiceTab({ period }: { period: string }) {
         fields={[{ key: 'irn', label: 'IRN (64 characters)', required: true, span: 2, hint: 'Copy it from the portal result / e-invoice PDF.' }, { key: 'ackNo', label: 'Ack No.' }, { key: 'ackDate', label: 'Ack date', type: 'date' }]}
         onSubmit={async (v) => { if (await act(() => api.post(`/gst-tools/einvoice/${encodeURIComponent(rec.invoiceNo)}/record/`, { irn: v.irn, ack_no: v.ackNo, ack_date: v.ackDate }), 'IRN saved on the invoice')) { setRec(null); reload(); } }} />}
       {detail && <EInvoiceDetail invoiceNo={detail} onClose={() => setDetail('')} />}
+      {printInv && <PrintModal title={`Tax Invoice / e-Invoice — ${printInv}`} printId="printable-sales-invoice" fileTitle={`Invoice_${printInv}`} onClose={() => setPrintInv('')}
+        loader={() => api.get(`/gst-tools/einvoice/${encodeURIComponent(printInv)}/document/`)} render={(doc) => <TaxInvoicePrintView doc={doc} />} />}
       {cancel && <FormModal title={`Cancel e-invoice - ${cancel.invoiceNo}`} initial={{ reason: '2', remark: '' }} submitLabel={api_ ? 'Cancel IRN on the portal' : 'Mark cancelled'} onClose={() => setCancel(null)}
         fields={[{ key: 'reason', label: 'Reason', type: 'select', options: CANCEL_REASONS, required: true }, { key: 'remark', label: 'Remark', required: true, span: 2,
           hint: api_ ? 'The portal allows cancelling only within 24 hours of the IRN. An active e-way bill must be cancelled first.' : 'Cancel it on the e-invoice portal first; this only marks it here.' }]}
@@ -153,14 +185,17 @@ export function EwayTab({ period }: { period: string }) {
   const [sel, setSel] = useState<string[]>([]);
   const [t, setT] = useState<any>({ mode: '1', vehicleNo: '', distanceKm: '', transporterId: '', transporterName: '' });
   const [rec, setRec] = useState<any>(null);
+  const [upd, setUpd] = useState<any>(null);
+  const [cancel, setCancel] = useState<any>(null);
+  const [printEwb, setPrintEwb] = useState('');
   if (loading) return <Loading />;
   if (error) return <ErrorBox msg={error} retry={reload} />;
   const rows = data.rows as any[];
-  const todo = rows.filter((r) => r.required && !r.ewayBillNo);
+  const todo = rows.filter((r) => r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled'));
   return (
     <div className="space-y-3">
       <div className={`${card} p-4 text-xs space-y-1`}>
-        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-way bill</b><Mode mode={data.mode} /></div>
+        <div className="flex flex-wrap items-center gap-2"><b className="text-sm">E-way bill</b><Mode mode={data.mode} sandbox={data.sandbox} /></div>
         {data.mode === 'api' && <p><b>API mode:</b> fill the vehicle details below and press <b>Generate</b> on an invoice that has an IRN. Invoices without an IRN still use the file.</p>}
         <p>Needed when the goods on the vehicle are worth more than <b>₹{inr(data.threshold)}</b>. {data.note}</p>
         <p><b>How (free):</b> tick the invoices on one vehicle, fill the vehicle details, download the file → e-way bill portal ({' '}<a className="underline text-blue-700" href={PORTAL.eway} target="_blank" rel="noreferrer">ewaybillgst.gov.in</a>) → Bulk Generation → upload → note the 12-digit numbers → click <b>Record</b>.</p>
@@ -173,20 +208,41 @@ export function EwayTab({ period }: { period: string }) {
         <button className={btnPrimary} disabled={!sel.length} onClick={() => fetchFile('/gst-tools/eway/json/', `eway-bill-${period}.json`, 'POST', { invoice_numbers: sel, transport: { mode: t.mode, vehicle_no: t.vehicleNo, distance_km: t.distanceKm, transporter_id: t.transporterId, transporter_name: t.transporterName } })}>
           <Download className="w-3.5 h-3.5" /> Download file ({sel.length})</button>
       </div>
-      <div className="grid grid-cols-3 gap-3"><Stat label="E-way bill needed, not recorded" value={todo.length} tone={todo.length ? 'warn' : 'good'} /><Stat label="Recorded" value={rows.filter((r) => r.ewayBillNo).length} tone="good" /><Stat label="Below limit" value={rows.filter((r) => !r.required).length} /></div>
+      <div className="grid grid-cols-3 gap-3"><Stat label="E-way bill needed, not active" value={todo.length} tone={todo.length ? 'warn' : 'good'} /><Stat label="Active / Recorded" value={rows.filter((r) => r.ewayBillNo && r.ewbStatus !== 'Cancelled').length} tone="good" /><Stat label="Below limit" value={rows.filter((r) => !r.required).length} /></div>
       <DataTable rows={rows.map((r) => ({ id: r.invoiceNo, ...r }))} empty="No invoices this month."
-        cols={[{ key: 'sel', label: '', render: (r) => (r.required && !r.ewayBillNo ? <input type="checkbox" aria-label={`Select ${r.invoiceNo}`} checked={sel.includes(r.invoiceNo)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.invoiceNo] : p.filter((x) => x !== r.invoiceNo)))} /> : null) },
+        cols={[{ key: 'sel', label: '', render: (r) => (r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') ? <input type="checkbox" aria-label={`Select ${r.invoiceNo}`} checked={sel.includes(r.invoiceNo)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.invoiceNo] : p.filter((x) => x !== r.invoiceNo)))} /> : null) },
           { key: 'invoiceNo', label: 'Invoice' }, { key: 'date', label: 'Date', render: (r) => fmtDate(r.date) }, { key: 'customer', label: 'Customer' }, { key: 'value', label: 'Value', money: true },
-          { key: 'status', label: 'E-way bill', render: (r) => (r.ewayBillNo ? <b className="text-emerald-700 font-mono">{r.ewayBillNo}</b> : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
-          { key: 'act', label: '', render: (r) => (r.required && !r.ewayBillNo ? (
-            <span className="inline-flex gap-1">
-              {data.mode === 'api' && r.irn && <button className={btnPrimary} onClick={async () => { if (await generateEway(r.invoiceNo, t)) reload(); }}><Truck className="w-3 h-3" /> Generate</button>}
-              <button className={btn} onClick={() => setRec(r)}>Record</button>
-            </span>) : null) }]} />
+          { key: 'irn', label: 'IRN', render: (r) => (r.irn ? <span className="text-emerald-700 font-bold text-[10px]">Ready</span> : <span className="text-slate-400 text-[10px]">—</span>) },
+          { key: 'status', label: 'E-way bill', render: (r) => (r.ewayBillNo ? (
+            <div className="space-y-0.5">
+              <b className={`font-mono block ${r.ewbStatus === 'Cancelled' ? 'text-rose-700 line-through' : 'text-emerald-700'}`}>{r.ewayBillNo}</b>
+              {r.mismatch && <span className="text-[10px] text-amber-800 inline-flex items-center gap-0.5" title={r.mismatch}><AlertTriangle className="w-3 h-3" /> Mismatch</span>}
+              {r.validUpto && r.ewbStatus !== 'Cancelled' && <span className="text-[10px] text-slate-500 block">Valid: {formatIstDateTime(r.validUpto)}</span>}
+            </div>
+          ) : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
+          { key: 'act', label: '', render: (r) => (
+            <span className="inline-flex flex-wrap gap-1">
+              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && data.mode === 'api' && r.irn && <button className={btnPrimary} onClick={async () => { if (await generateEway(r.invoiceNo, t)) reload(); }}><Truck className="w-3 h-3" /> Generate</button>}
+              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && <button className={btn} onClick={() => setRec(r)}>Record</button>}
+              {r.ewayBillNo && <button className={btn} onClick={() => setPrintEwb(r.ewayBillNo)}><Printer className="w-3 h-3" /> Print</button>}
+              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={btn} onClick={() => setUpd(r)}>Vehicle</button>}
+              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={btn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
+            </span>) }]} />
       {rec && <FormModal title={`Record e-way bill - ${rec.invoiceNo}`} initial={{ vehicleNo: t.vehicleNo, distanceKm: t.distanceKm, transporterName: t.transporterName, transporterId: t.transporterId }} submitLabel="Save" onClose={() => setRec(null)}
         fields={[{ key: 'ewayBillNo', label: 'E-way bill number (12 digits)', required: true, span: 2 }, { key: 'validUpto', label: 'Valid up to', type: 'date' }, { key: 'vehicleNo', label: 'Vehicle number' },
           { key: 'distanceKm', label: 'Distance (km)', type: 'number' }, { key: 'transporterName', label: 'Transporter' }, { key: 'transporterId', label: 'Transporter ID' }]}
         onSubmit={async (v) => { if (await act(() => api.post('/gst-tools/eway/record/', { invoice_number: rec.invoiceNo, eway_bill_no: v.ewayBillNo, valid_upto: v.validUpto || '', vehicle_no: v.vehicleNo, distance_km: v.distanceKm || 0, transporter_name: v.transporterName, transporter_id: v.transporterId }), 'E-way bill recorded on the invoice')) { setRec(null); reload(); } }} />}
+      {upd && <FormModal title={`Update Vehicle (Part-B) — ${upd.ewayBillNo}`} initial={{ vehicleNo: upd.vehicleNumber || '', distanceKm: upd.distanceKm || '', transporterName: upd.transporterName || '', transporterId: '', reason: '' }} submitLabel="Record Update" onClose={() => setUpd(null)}
+        fields={[{ key: 'vehicleNo', label: 'New Vehicle Number', placeholder: 'GJ06AX4471' }, { key: 'distanceKm', label: 'Distance (km)', type: 'number' },
+          { key: 'transporterName', label: 'Transporter Name' }, { key: 'transporterId', label: 'Transporter ID (GSTIN)' },
+          { key: 'reason', label: 'Reason for change', span: 2, hint: 'Also update Part-B on ewaybillgst.gov.in until TaxPro standalone EWB API docs are integrated.' }]}
+        onSubmit={async (v) => { if (await act(() => api.post(`/gst-tools/eway/${encodeURIComponent(upd.ewayBillNo)}/update-vehicle/`, { vehicle_no: v.vehicleNo, distance_km: v.distanceKm, transporter_name: v.transporterName, transporter_id: v.transporterId, reason: v.reason }), (x: any) => x.note || 'Vehicle updated')) { setUpd(null); reload(); } }} />}
+      {cancel && <FormModal title={`Cancel E-Way Bill — ${cancel.ewayBillNo}`} initial={{ remark: '', confirmPortalCancelled: false }} submitLabel="Mark Cancelled" onClose={() => setCancel(null)}
+        fields={[{ key: 'remark', label: 'Cancellation Remark', required: true, span: 2 },
+          { key: 'confirmPortalCancelled', label: 'Already cancelled on ewaybillgst.gov.in (needed if >24 hours old)', type: 'checkbox' }]}
+        onSubmit={async (v) => { if (await act(() => api.post(`/gst-tools/eway/${encodeURIComponent(cancel.ewayBillNo)}/cancel/`, { remark: v.remark, confirm_portal_cancelled: v.confirmPortalCancelled }), (x: any) => x.note || 'E-Way Bill cancelled')) { setCancel(null); reload(); } }} />}
+      {printEwb && <PrintModal title={`E-Way Bill Summary — ${printEwb}`} printId="printable-ewaybill-slip" fileTitle={`EWayBill_${printEwb}`} onClose={() => setPrintEwb('')}
+        loader={() => api.get(`/gst-tools/eway/${encodeURIComponent(printEwb)}/detail/`)} render={(d) => <EWayBillPrintView data={d} />} />}
     </div>
   );
 }
@@ -308,6 +364,38 @@ export function DataCheckTab() {
           cols={[{ key: 'area', label: 'Where' }, { key: 'who', label: 'Record' }, { key: 'problem', label: 'Problem' }, { key: 'fix', label: 'Fix', render: (r: any) => <Link className="text-blue-700 underline" href={r.fixUrl}>{r.fixLabel}</Link> }]} />
       )}
       <button className={btn} onClick={reload}>Check again</button>
+    </div>
+  );
+}
+
+// ======================================================================================= audit logs
+export function LogsTab() {
+  const { data, loading, error, reload } = useLoad(() => api.get('/gst-tools/logs/'), []);
+  if (loading) return <Loading />;
+  if (error) return <ErrorBox msg={error} retry={reload} />;
+  const rows = (data.logs || []) as any[];
+  return (
+    <div className="space-y-3">
+      <div className={`${card} p-4 text-xs flex flex-wrap items-center justify-between gap-2`}>
+        <div>
+          <h3 className="text-sm font-extrabold flex items-center gap-2"><History className="w-4 h-4" /> GST Compliance Audit Trail &amp; API Logs</h3>
+          <p className="text-slate-500">Every IRN, E-Way Bill, reconciliation, settings update, and API error (secrets and tokens are never logged).</p>
+        </div>
+        <button className={btn} onClick={reload}><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+      </div>
+      <DataTable rows={rows} empty="No GST compliance events logged yet."
+        cols={[
+          { key: 'timestamp', label: 'Time (IST)', render: (r) => <span className="font-mono text-[10px]">{formatIstDateTime(r.timestamp)}</span> },
+          { key: 'action', label: 'Action', render: (r) => (
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+              r.action === 'ERROR' || r.action === 'REJECT' ? 'bg-rose-50 text-rose-700' : r.action === 'APPROVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'
+            }`}>{r.action}</span>
+          ) },
+          { key: 'page', label: 'Area' },
+          { key: 'recordId', label: 'Document', render: (r) => <span className="font-mono font-bold">{r.recordId}</span> },
+          { key: 'userName', label: 'User' },
+          { key: 'notes', label: 'Details' },
+        ]} />
     </div>
   );
 }

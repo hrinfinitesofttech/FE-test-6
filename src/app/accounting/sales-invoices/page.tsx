@@ -8,9 +8,10 @@ import { useERP } from '../../../context/ERPContext';
 import { SalesInvoice } from '../../../types/accounting';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { printContent } from '@/lib/printUtils';
+import { TaxInvoicePrintView } from '@/components/accounting/GstDocumentPrint';
 import { request } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
-import { Receipt, Search, Plus, Filter, CheckCircle2, Clock, Eye, Download, FileSpreadsheet, Building, Users, Printer, X, Coins, Sparkles, Truck } from 'lucide-react';
+import { Receipt, Search, Plus, Filter, CheckCircle2, Clock, Eye, Download, FileSpreadsheet, Building, Users, Printer, X, Coins, Sparkles, Truck, ShieldCheck } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
@@ -22,6 +23,25 @@ function SalesInvoicesContent() {
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState<SalesInvoice | null>(null);
+  const [invoiceDoc, setInvoiceDoc] = useState<any | null>(null);
+  const [invoiceDocLoading, setInvoiceDocLoading] = useState(false);
+  const [invoiceDocError, setInvoiceDocError] = useState('');
+
+  const openInvoicePreview = async (inv: SalesInvoice) => {
+    setSelectedInvoiceForPrint(inv);
+    setInvoiceDoc(null);
+    setInvoiceDocError('');
+    setInvoiceDocLoading(true);
+    const invNo = inv.invoiceNumber || (inv as any).invoice_number || inv.id;
+    try {
+      const doc = await request<any>(`/accounting/gst-tools/einvoice/${encodeURIComponent(invNo)}/document/`, {}, true);
+      setInvoiceDoc(doc);
+    } catch (e: any) {
+      setInvoiceDocError(e?.data?.error || e?.message || 'Could not load complete GST invoice document.');
+    } finally {
+      setInvoiceDocLoading(false);
+    }
+  };
 
   // Form state
   const [selectedSoId, setSelectedSoId] = useState<string>('DIRECT_INVOICE');
@@ -246,7 +266,7 @@ function SalesInvoicesContent() {
       key: 'invoiceNumber',
       header: 'INVOICE NO',
       isCodeLink: true,
-      onCodeClick: (inv) => setSelectedInvoiceForPrint(inv),
+      onCodeClick: (inv) => openInvoicePreview(inv),
     },
     {
       key: 'invoiceDate',
@@ -329,6 +349,15 @@ function SalesInvoicesContent() {
           >
             {inv.paymentStatus || 'Unpaid'}
           </span>
+          {(inv as any).irn ? (
+            <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${(inv as any).einvoiceStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
+              {(inv as any).einvoiceStatus === 'Cancelled' ? 'IRN Cancelled' : 'IRN Ready'}
+            </span>
+          ) : (inv.customerGstin || (inv as any).customer_gstin) ? (
+            <span className="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              No IRN
+            </span>
+          ) : null}
         </div>
       ),
     },
@@ -360,6 +389,14 @@ function SalesInvoicesContent() {
             Receipt
           </button>
           <Link
+            href="/accounting/gst?tab=einvoice"
+            className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-bold rounded-lg transition shadow-xs flex items-center gap-1 cursor-pointer"
+            title="Manage E-Invoice (IRN & QR)"
+          >
+            <ShieldCheck className="w-3 h-3 text-indigo-700" />
+            {(inv as any).irn ? 'IRN' : 'E-Invoice'}
+          </Link>
+          <Link
             href={`/accounting/e-waybill?invoiceNo=${encodeURIComponent(inv.invoiceNumber || inv.id)}&customerName=${encodeURIComponent(inv.customerName)}&value=${encodeURIComponent(inv.grandTotal || 0)}`}
             className="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-bold rounded-lg transition shadow-xs flex items-center gap-1 cursor-pointer"
             title="Generate GST E-Way Bill"
@@ -369,7 +406,7 @@ function SalesInvoicesContent() {
           </Link>
           <button
             type="button"
-            onClick={() => setSelectedInvoiceForPrint(inv)}
+            onClick={() => openInvoicePreview(inv)}
             className="p-1.5 text-slate-500 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition cursor-pointer"
             title="View & Print Official GST Tax Invoice"
           >
@@ -672,40 +709,47 @@ function SalesInvoicesContent() {
         </div>
       )}
 
-      {/* VIEW & PRINT OFFICIAL GST TAX INVOICE MODAL */}
+      {/* VIEW & PRINT GST TAX INVOICE / E-INVOICE MODAL */}
       {selectedInvoiceForPrint && (
         <div
           className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => setSelectedInvoiceForPrint(null)}
         >
           <div
-            className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl max-w-3xl w-full p-6 sm:p-8 space-y-6 shadow-2xl max-h-[92vh] overflow-y-auto text-[color:var(--crm-text-primary)]"
+            className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl max-w-4xl w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto text-[color:var(--crm-text-primary)]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Action Bar (Hidden when printed) */}
-            <div className="flex items-center justify-between pb-4 border-b border-[color:var(--crm-border-default)] print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[color:var(--crm-border-default)] print:hidden">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-emerald-600" />
                 <h3 className="text-base font-bold text-[color:var(--crm-text-primary)]">
                   Tax Invoice Preview: <span className="font-mono text-emerald-700">{selectedInvoiceForPrint.invoiceNumber}</span>
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => printContent('printable-sales-invoice', { title: selectedInvoiceForPrint ? `Invoice_${selectedInvoiceForPrint.invoiceNumber}` : 'Tax_Invoice' })}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  disabled={!invoiceDoc}
+                  onClick={() => printContent('printable-sales-invoice', { title: `Invoice_${selectedInvoiceForPrint.invoiceNumber}` })}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Print Tax Invoice</span>
+                  <span>Print / Save PDF</span>
                 </button>
                 <Link
+                  href="/accounting/gst?tab=einvoice"
+                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{(selectedInvoiceForPrint as any).irn ? 'Manage IRN' : 'Generate E-Invoice'}</span>
+                </Link>
+                <Link
                   href={`/accounting/e-waybill?invoiceNo=${encodeURIComponent(selectedInvoiceForPrint.invoiceNumber || selectedInvoiceForPrint.id)}&customerName=${encodeURIComponent(selectedInvoiceForPrint.customerName)}&value=${encodeURIComponent(selectedInvoiceForPrint.grandTotal || 0)}`}
-                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                   title="Generate GST E-Way Bill for this Tax Invoice"
                 >
                   <Truck className="w-4 h-4" />
-                  <span>Generate E-Way Bill</span>
+                  <span>E-Way Bill</span>
                 </Link>
                 <button
                   type="button"
@@ -717,173 +761,15 @@ function SalesInvoicesContent() {
               </div>
             </div>
 
-            {/* Printable Invoice Document Body */}
-            <div id="printable-sales-invoice" className="space-y-6 font-sans">
-              {/* Header Letterhead */}
-              <div className="flex justify-between items-start border-b-2 border-emerald-800 pb-4">
-                <div className="flex items-start gap-3.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-12 h-12 object-contain shrink-0 mt-0.5" />
-                  <div>
-                    <h1 className="text-xl font-black text-crm-brand-700 uppercase tracking-tight">UMA TECHNO FAB PVT. LTD.</h1>
-                    <p className="text-[11px] text-[color:var(--crm-text-secondary)] font-medium leading-relaxed">
-                      Plot No. 42-45, GIDC Industrial Estate, Manjusar, Savli, Vadodara - 391775, Gujarat, India<br />
-                      GSTIN: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">24AAACU1234F1Z5</span> • PAN: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">AAACU1234F</span> • State Code: 24<br />
-                      Email: accounts@umatechnofab.com • Phone: +91 265 2984110
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="inline-block px-3 py-1 bg-emerald-800 text-white text-xs font-black uppercase rounded tracking-wider">
-                    TAX INVOICE
-                  </span>
-                  <div className="text-[11px] font-mono text-[color:var(--crm-text-secondary)] mt-1.5">
-                    Original for Recipient
-                  </div>
-                </div>
+            {invoiceDocLoading ? (
+              <UmaLoader variant="block" />
+            ) : invoiceDocError ? (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {invoiceDocError}
               </div>
-
-              {/* Invoice Meta Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[color:var(--crm-bg-app)] p-4 rounded-xl border border-[color:var(--crm-border-default)] text-xs">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[color:var(--crm-text-secondary)] block">Invoice Number</span>
-                  <span className="font-mono font-bold text-emerald-800 text-sm">{selectedInvoiceForPrint.invoiceNumber}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[color:var(--crm-text-secondary)] block">Invoice Date</span>
-                  <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{selectedInvoiceForPrint.invoiceDate}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[color:var(--crm-text-secondary)] block">Sales Order Ref</span>
-                  <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{selectedInvoiceForPrint.salesOrderNumber || 'SO-DIRECT'}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[color:var(--crm-text-secondary)] block">Due Date</span>
-                  <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{selectedInvoiceForPrint.dueDate || selectedInvoiceForPrint.invoiceDate}</span>
-                </div>
-              </div>
-
-              {/* Bill To & Ship To */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl border border-[color:var(--crm-border-default)] bg-white">
-                  <span className="text-[10px] uppercase font-bold text-emerald-800 block mb-1">Details of Receiver (Billed To)</span>
-                  <h4 className="font-bold text-[color:var(--crm-text-primary)] text-sm">{selectedInvoiceForPrint.customerName}</h4>
-                  <div className="text-[color:var(--crm-text-secondary)] text-[11px] space-y-0.5 mt-1">
-                    <p>Customer ID: <span className="font-mono">{selectedInvoiceForPrint.customerId || '—'}</span></p>
-                    <p>GSTIN: <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{(selectedInvoiceForPrint as any).customerGstin || '—'}</span></p>
-                    <p>Place of Supply: <span className="font-semibold">{selectedInvoiceForPrint.placeOfSupply || 'Gujarat (24)'}</span></p>
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl border border-[color:var(--crm-border-default)] bg-white">
-                  <span className="text-[10px] uppercase font-bold text-emerald-800 block mb-1">Dispatched From (Factory Site)</span>
-                  <h4 className="font-bold text-[color:var(--crm-text-primary)] text-sm">UMA Techno Fab Work Center 01</h4>
-                  <div className="text-[color:var(--crm-text-secondary)] text-[11px] space-y-0.5 mt-1">
-                    <p>Project Reference: <span className="font-mono font-semibold">{selectedInvoiceForPrint.projectId || selectedInvoiceForPrint.jobNumber || 'PROJECT MTO'}</span></p>
-                    <p>Payment Terms: 30 Days Net from Delivery</p>
-                    <p>Status: <span className="font-bold text-emerald-700">{selectedInvoiceForPrint.status}</span></p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Line Items Table */}
-              <div className="border border-[color:var(--crm-border-default)] rounded-xl overflow-hidden">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] uppercase text-[10px] font-bold border-b border-[color:var(--crm-border-default)]">
-                    <tr>
-                      <th className="p-2.5">#</th>
-                      <th className="p-2.5">Item Description</th>
-                      <th className="p-2.5">HSN/SAC</th>
-                      <th className="p-2.5 text-right">Qty</th>
-                      <th className="p-2.5 text-right">Rate (₹)</th>
-                      <th className="p-2.5 text-right">Taxable Value (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[color:var(--crm-border-default)]">
-                    {(selectedInvoiceForPrint.items && selectedInvoiceForPrint.items.length > 0
-                      ? selectedInvoiceForPrint.items
-                      : [
-                          {
-                            description: `As per invoice ${selectedInvoiceForPrint.invoiceNumber || ''}`.trim(),
-                            hsnSac: '',
-                            quantity: 1,
-                            rate: Number(selectedInvoiceForPrint.subTotal ?? (selectedInvoiceForPrint as any).taxable_amount ?? 0),
-                            amount: Number(selectedInvoiceForPrint.subTotal ?? (selectedInvoiceForPrint as any).taxable_amount ?? 0),
-                          },
-                        ]
-                    ).map((itm: any, idx: number) => (
-                      <tr key={idx} className="hover:bg-[#F4F6FA]/50">
-                        <td className="p-2.5 text-[color:var(--crm-text-secondary)] font-mono">{idx + 1}</td>
-                        <td className="p-2.5 font-semibold text-[color:var(--crm-text-primary)]">{itm.description || itm.item_description || itm.itemName || 'Engineering Equipment'}</td>
-                        <td className="p-2.5 font-mono text-[color:var(--crm-text-secondary)]">{itm.hsnSac || itm.hsn_sac || '—'}</td>
-                        <td className="p-2.5 text-right font-mono">{itm.quantity ?? itm.qty ?? 1}</td>
-                        <td className="p-2.5 text-right font-mono">₹{Number(itm.rate || itm.unitPrice || 0).toLocaleString('en-IN')}</td>
-                        <td className="p-2.5 text-right font-mono font-bold text-[color:var(--crm-text-primary)]">
-                          ₹{Number(itm.amount || (itm.quantity * itm.rate) || selectedInvoiceForPrint.subTotal || 0).toLocaleString('en-IN')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Tax & Total Summary */}
-              <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-                <div className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] text-xs flex-1 space-y-1">
-                  <span className="font-bold text-[color:var(--crm-text-primary)] block text-[11px]">Bank Remittance Details:</span>
-                  <p className="text-[11px] text-[color:var(--crm-text-secondary)]">Bank Name: <span className="font-semibold text-[color:var(--crm-text-primary)]">HDFC Bank Ltd</span></p>
-                  <p className="text-[11px] text-[color:var(--crm-text-secondary)]">A/C No: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">50200088991234</span> (Current)</p>
-                  <p className="text-[11px] text-[color:var(--crm-text-secondary)]">IFSC Code: <span className="font-mono font-bold text-[color:var(--crm-text-primary)]">HDFC0000288</span> (Vadodara Branch)</p>
-                </div>
-
-                <div className="w-full sm:w-72 bg-[color:var(--crm-bg-app)] p-4 rounded-xl border border-[color:var(--crm-border-default)] space-y-2 text-xs">
-                  <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
-                    <span>Taxable Subtotal:</span>
-                    <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">
-                      ₹{Number(selectedInvoiceForPrint.subTotal ?? (selectedInvoiceForPrint as any).taxable_amount ?? 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
-                    <span>CGST (9%):</span>
-                    <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">
-                      ₹{Number((selectedInvoiceForPrint as any).cgst_amount || selectedInvoiceForPrint.cgstAmount || 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
-                    <span>SGST (9%):</span>
-                    <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">
-                      ₹{Number((selectedInvoiceForPrint as any).sgst_amount || selectedInvoiceForPrint.sgstAmount || 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  {(Number((selectedInvoiceForPrint as any).igst_amount || selectedInvoiceForPrint.igstAmount || 0) > 0) && (
-                    <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
-                      <span>IGST (18%):</span>
-                      <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">
-                        ₹{Number((selectedInvoiceForPrint as any).igst_amount || selectedInvoiceForPrint.igstAmount || 0).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between pt-2 border-t border-[color:var(--crm-border-default)] text-sm">
-                    <span className="font-black text-emerald-950">Grand Total:</span>
-                    <span className="font-mono font-black text-emerald-800 text-base">
-                      ₹{Number(selectedInvoiceForPrint.grandTotal ?? (selectedInvoiceForPrint as any).grand_total ?? 0).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Authorized Signatory */}
-              <div className="pt-8 border-t border-[color:var(--crm-border-default)] flex justify-between items-end text-[11px] text-[color:var(--crm-text-secondary)]">
-                <div>
-                  <p>Declaration: Certified that all particulars are true and correct.</p>
-                  <p>Subject to Vadodara Jurisdiction.</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-[color:var(--crm-text-primary)]">For UMA TECHNO FAB PRIVATE LIMITED</p>
-                  <div className="h-10"></div>
-                  <p className="font-semibold text-[color:var(--crm-text-primary)]">Authorized Signatory</p>
-                </div>
-              </div>
-            </div>
+            ) : invoiceDoc ? (
+              <TaxInvoicePrintView doc={invoiceDoc} />
+            ) : null}
           </div>
         </div>
       )}

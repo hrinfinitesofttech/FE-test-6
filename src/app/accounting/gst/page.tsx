@@ -1,15 +1,20 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Download, FileJson, Scale, Upload } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
-import { ApiSettingsTab, DataCheckTab, EInvoiceTab, EwayTab, VerifyTab, fetchFile } from '../../../components/accounting/GstTools';
+import { ApiSettingsTab, DataCheckTab, EInvoiceTab, EwayTab, LogsTab, VerifyTab, fetchFile } from '../../../components/accounting/GstTools';
 import {
   CrudTable, DataTable, ErrorBox, FormModal, Loading, MonthPick, PageHeader, Stat, Tabs, act, api, asList, btn, btnPrimary, card, downloadCsv, downloadJson, fmtDate, inr, thisMonth, today, useLoad,
 } from '../../../components/accounting/FinKit';
 
-export default function GSTPage() {
-  const [tab, setTab] = useState('summary');
+const VALID_TABS = new Set(['summary', 'output', 'input', 'gstr1', 'gstr3b', 'recon', 'datacheck', 'einvoice', 'eway', 'verify', 'apiset', 'logs', 'payments', 'hsn', 'rates']);
+
+function GSTPageContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams?.get('tab') || 'summary';
+  const [tab, setTab] = useState(VALID_TABS.has(initialTab) ? initialTab : 'summary');
   const [period, setPeriod] = useState(thisMonth());
   return (
     <div className="p-4 md:p-6 space-y-4 text-[color:var(--crm-text-primary)]">
@@ -17,7 +22,7 @@ export default function GSTPage() {
         {['summary', 'output', 'input', 'gstr1', 'gstr3b', 'recon', 'einvoice', 'eway'].includes(tab) && <MonthPick value={period} onChange={setPeriod} />}
       </PageHeader>
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'summary', label: 'Dashboard & Payment' }, { key: 'output', label: 'Output Register' }, { key: 'input', label: 'Input Register (ITC)' }, { key: 'gstr1', label: 'GSTR-1' },
-        { key: 'gstr3b', label: 'GSTR-3B' }, { key: 'recon', label: 'GSTR-2B Reconciliation' }, { key: 'datacheck', label: 'Data Check' }, { key: 'einvoice', label: 'E-Invoice (IRN)' }, { key: 'eway', label: 'E-Way Bill' }, { key: 'verify', label: 'Verify GSTIN / PAN' }, { key: 'apiset', label: 'API Settings' }, { key: 'payments', label: 'GST Payments' }, { key: 'hsn', label: 'HSN / SAC Master' }, { key: 'rates', label: 'GST Rate Master' }]} />
+        { key: 'gstr3b', label: 'GSTR-3B' }, { key: 'recon', label: 'GSTR-2B Reconciliation' }, { key: 'datacheck', label: 'Data Check' }, { key: 'einvoice', label: 'E-Invoice (IRN)' }, { key: 'eway', label: 'E-Way Bill' }, { key: 'verify', label: 'Verify GSTIN / PAN' }, { key: 'apiset', label: 'API Settings' }, { key: 'logs', label: 'Audit Logs' }, { key: 'payments', label: 'GST Payments' }, { key: 'hsn', label: 'HSN / SAC Master' }, { key: 'rates', label: 'GST Rate Master' }]} />
       {tab === 'summary' && <Summary period={period} />}
       {tab === 'output' && <Register kind="gst-output-register" period={period} />}
       {tab === 'input' && <Register kind="gst-input-register" period={period} />}
@@ -29,6 +34,7 @@ export default function GSTPage() {
       {tab === 'eway' && <EwayTab period={period} />}
       {tab === 'verify' && <VerifyTab />}
       {tab === 'apiset' && <ApiSettingsTab />}
+      {tab === 'logs' && <LogsTab />}
       {tab === 'payments' && <Payments />}
       {tab === 'hsn' && (
         <CrudTable path="/hsn-codes" title="HSN / SAC" addLabel="Add" defaults={{ kind: 'Goods', gstRate: 18, status: 'Active' }}
@@ -198,4 +204,12 @@ function Payments() {
   if (error) return <ErrorBox msg={error} retry={reload} />;
   return <DataTable rows={data.rows.map((r: any) => ({ id: r.paymentNo, ...r }))} empty="No GST payments recorded yet." cols={[{ key: 'paymentNo', label: 'No.' }, { key: 'period', label: 'Period' }, { key: 'date', label: 'Paid on', render: (r: any) => fmtDate(r.date) },
     { key: 'itcUsed', label: 'ITC used', money: true }, { key: 'cash', label: 'Cash paid', money: true }, { key: 'challan', label: 'Challan' }, { key: 'bank', label: 'Bank' }]} />;
+}
+
+export default function GSTPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <GSTPageContent />
+    </Suspense>
+  );
 }

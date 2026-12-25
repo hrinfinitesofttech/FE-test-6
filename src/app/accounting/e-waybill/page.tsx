@@ -24,7 +24,9 @@ import {
   Loader2,
 } from 'lucide-react';
 import { printContent } from '@/lib/printUtils';
-import { api } from '@/lib/apiClient';
+import { formatIstDateTime } from '@/lib/amountInWords';
+import { EWayBillPrintView } from '@/components/accounting/GstDocumentPrint';
+import { api, request } from '@/lib/apiClient';
 import { toast } from '@/context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
 import { UmaLoader } from '@/components/common/UmaLoader';
@@ -59,6 +61,24 @@ function EWayBillPageContent() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBillForPrint, setSelectedBillForPrint] = useState<EWayBillRecord | null>(null);
+  const [ewbDetail, setEwbDetail] = useState<any | null>(null);
+  const [ewbDetailLoading, setEwbDetailLoading] = useState(false);
+  const [ewbDetailError, setEwbDetailError] = useState('');
+
+  const openEwbPrint = async (b: EWayBillRecord) => {
+    setSelectedBillForPrint(b);
+    setEwbDetail(null);
+    setEwbDetailError('');
+    setEwbDetailLoading(true);
+    try {
+      const res = await request<any>(`/accounting/gst-tools/eway/${encodeURIComponent(b.ewayBillNo)}/detail/`, {}, true);
+      setEwbDetail(res);
+    } catch (err: any) {
+      setEwbDetailError(err?.data?.error || err?.message || 'Could not load E-Way Bill details.');
+    } finally {
+      setEwbDetailLoading(false);
+    }
+  };
 
   // Form State
   const [docType, setDocType] = useState<'Invoice' | 'Challan'>('Invoice');
@@ -96,9 +116,9 @@ function EWayBillPageContent() {
         vehicleNumber: b.vehicleNumber || b.vehicle_number || '',
         distanceKm: Number(b.distanceKm || b.distance_km || 0),
         consignmentValue: Number(b.consignmentValue || b.consignment_value || 0),
-        validUpto: b.validUpto || b.valid_upto ? String(b.validUpto || b.valid_upto).split('T')[0] : new Date().toISOString().split('T')[0],
+        validUpto: b.validUpto || b.valid_upto ? String(b.validUpto || b.valid_upto) : '',
         status: b.status || 'Active',
-        generatedDate: b.validFrom || b.created_at ? String(b.validFrom || b.created_at).split('T')[0] : new Date().toISOString().split('T')[0],
+        generatedDate: b.validFrom || b.created_at ? String(b.validFrom || b.created_at) : '',
       }));
       setEwayBills(mapped);
     } catch (err) {
@@ -196,10 +216,10 @@ function EWayBillPageContent() {
     try {
       let no = ewb;
       if (docType === 'Invoice' && !ewb) {
-        const r: any = await api.post('/gst-tools/eway/generate/', { invoice_number: docNo, transport });
+        const r: any = await api.post('/accounting/gst-tools/eway/generate/', { invoice_number: docNo, transport });
         no = String(r?.ewayBillNo || r?.eway_bill_no || '');
       } else if (docType === 'Invoice') {
-        await api.post('/gst-tools/eway/record/', { eway_bill_no: ewb, invoice_number: docNo, ...transport });
+        await api.post('/accounting/gst-tools/eway/record/', { eway_bill_no: ewb, invoice_number: docNo, ...transport });
       } else {
         const days = Math.max(1, Math.ceil((Number(distanceKm) || 1) / 200));
         const valid = new Date();
@@ -429,7 +449,7 @@ function EWayBillPageContent() {
                       ₹{b.consignmentValue.toLocaleString('en-IN')}
                     </td>
                     <td className="py-3 px-4 font-sans text-slate-600 text-[11px]">
-                      {b.validUpto}
+                      {formatIstDateTime(b.validUpto)}
                     </td>
                     <td className="py-3 px-4 text-center font-sans">
                       <span
@@ -448,9 +468,9 @@ function EWayBillPageContent() {
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setSelectedBillForPrint(b)}
+                          onClick={() => openEwbPrint(b)}
                           className="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition flex items-center gap-1 cursor-pointer shadow-2xs"
-                          title="Print Official Slip"
+                          title="Print E-Way Bill Summary"
                         >
                           <Printer className="w-3.5 h-3.5 text-slate-500" />
                           <span>Print</span>
@@ -715,103 +735,48 @@ function EWayBillPageContent() {
 
       {/* VIEW / PRINT E-WAY BILL MODAL */}
       {selectedBillForPrint && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
-          <div className="bg-white border-2 border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 print:hidden">
+        <div
+          className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in duration-150"
+          onClick={() => setSelectedBillForPrint(null)}
+        >
+          <div
+            className="bg-white border border-slate-300 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto shadow-2xl p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 print:hidden">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-sky-600" />
-                <span className="font-bold text-slate-800 text-sm">Official Government of India E-Way Bill</span>
+                <span className="font-bold text-slate-800 text-sm">
+                  E-Way Bill Summary — <span className="font-mono text-sky-800">{selectedBillForPrint.ewayBillNo}</span>
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => printContent('printable-ewaybill-slip', { title: selectedBillForPrint ? `EWayBill_${selectedBillForPrint.ewayBillNo}` : 'EWayBill_Slip' })}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer"
+                  disabled={!ewbDetail}
+                  onClick={() => printContent('printable-ewaybill-slip', { title: `EWayBill_${selectedBillForPrint.ewayBillNo}` })}
+                  className="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print Slip</span>
+                  <span>Print / Save PDF</span>
                 </button>
                 <button
                   onClick={() => setSelectedBillForPrint(null)}
-                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Print Slip Layout */}
-            <div id="printable-ewaybill-slip" className="border border-slate-300 rounded-xl p-5 space-y-4 text-xs font-sans">
-              <div className="text-center border-b pb-3 border-slate-300">
-                <h2 className="text-base font-black uppercase tracking-wider text-slate-900 font-mono">
-                  GOVERNMENT OF INDIA — E-WAY BILL SYSTEM
-                </h2>
-                <div className="text-xs font-mono font-bold text-sky-800 mt-1">
-                  E-WAY BILL NO: {selectedBillForPrint.ewayBillNo}
-                </div>
-                <div className="text-[10px] text-slate-500 font-mono">
-                  GENERATED ON: {selectedBillForPrint.generatedDate} • VALID UPTO: {selectedBillForPrint.validUpto}
-                </div>
+            {ewbDetailLoading ? (
+              <UmaLoader variant="block" />
+            ) : ewbDetailError ? (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                {ewbDetailError}
               </div>
-
-              {/* Part A */}
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-800 uppercase text-[11px] bg-slate-100 px-2 py-1 rounded">
-                  PART - A: GOODS CONSIGNMENT DETAILS
-                </div>
-                <div className="grid grid-cols-2 gap-3 p-2 text-[11px]">
-                  <div className="flex items-start gap-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/uma-mark.png" alt="Uma Techno Fab" className="w-8 h-8 object-contain shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-slate-400 block font-semibold">FROM (SUPPLIER):</span>
-                      <strong className="text-slate-900">UMA TECHNO FAB PRIVATE LIMITED</strong>
-                      <div className="text-slate-600 font-mono">GSTIN: 24AAACU1234F1Z9</div>
-                      <div className="text-slate-500">Dispatch From: 382415 (Odhav GIDC)</div>
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-semibold">TO (RECIPIENT):</span>
-                    <strong className="text-slate-900">{selectedBillForPrint.customerName}</strong>
-                    <div className="text-slate-600 font-mono">GSTIN: {selectedBillForPrint.customerGstin}</div>
-                    <div className="text-slate-500">Ship To PIN: {selectedBillForPrint.deliveryPincode}</div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 px-2 text-[11px] font-mono bg-slate-50 p-2 rounded">
-                  <div>Doc No: <strong>{selectedBillForPrint.invoiceNumber}</strong></div>
-                  <div>Doc Date: <strong>{selectedBillForPrint.invoiceDate}</strong></div>
-                  <div>Value: <strong>₹{selectedBillForPrint.consignmentValue.toLocaleString('en-IN')}</strong></div>
-                </div>
-              </div>
-
-              {/* Part B */}
-              <div className="space-y-1.5">
-                <div className="font-bold text-slate-800 uppercase text-[11px] bg-slate-100 px-2 py-1 rounded">
-                  PART - B: VEHICLE &amp; TRANSPORTATION DETAILS
-                </div>
-                <div className="grid grid-cols-3 gap-3 p-2 text-[11px]">
-                  <div>
-                    <span className="text-slate-400 block font-semibold">TRANSPORTER:</span>
-                    <strong className="text-slate-900">{selectedBillForPrint.transporterName}</strong>
-                    <div className="font-mono text-slate-500">{selectedBillForPrint.transporterId}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-semibold">VEHICLE NO:</span>
-                    <strong className="text-slate-900 font-mono text-sm bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                      {selectedBillForPrint.vehicleNumber}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-semibold">APPROX DISTANCE:</span>
-                    <strong className="text-slate-900 font-mono">{selectedBillForPrint.distanceKm} KM</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-center pt-2 text-[10px] text-slate-400 border-t border-slate-200">
-                This document is computer generated under Rule 138 of the Central Goods and Services Tax Rules, 2017.
-              </div>
-            </div>
+            ) : ewbDetail ? (
+              <EWayBillPrintView data={ewbDetail} />
+            ) : null}
           </div>
         </div>
       )}
