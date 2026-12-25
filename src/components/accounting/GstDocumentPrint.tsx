@@ -32,7 +32,7 @@ export function TaxInvoicePrintView({ doc }: { doc: any }) {
       {/* Honest status banner (only shown when non-live / incomplete / cancelled) */}
       {(isCancelled || isSandbox || !hasIrn) && (
         <div
-          className={`px-3 py-2 rounded-lg border text-[11px] flex items-center gap-2 ${
+          className={`px-3 py-2 rounded-lg border text-[11px] flex items-start gap-2 whitespace-normal ${
             isCancelled
               ? 'bg-rose-50 border-rose-300 text-rose-800'
               : isSandbox
@@ -40,8 +40,8 @@ export function TaxInvoicePrintView({ doc }: { doc: any }) {
               : 'bg-slate-50 border-slate-300 text-slate-700'
           }`}
         >
-          {isCancelled ? <ShieldAlert className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-          <span>
+          {isCancelled ? <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />}
+          <span className="min-w-0 flex-1 whitespace-normal break-words leading-relaxed">
             {isCancelled
               ? 'CANCELLED E-INVOICE — Do not use this document for tax credit or goods movement.'
               : isSandbox
@@ -377,13 +377,13 @@ export function EWayBillPrintView({ data }: { data: any }) {
   return (
     <div id="printable-ewaybill-slip" className="bg-white text-slate-900 font-sans text-[11px] leading-snug space-y-3">
       {isCancelled && (
-        <div className="bg-rose-50 border border-rose-300 text-rose-800 px-3 py-2 rounded-lg font-bold">
+        <div className="bg-rose-50 border border-rose-300 text-rose-800 px-3 py-2 rounded-lg font-bold whitespace-normal break-words">
           CANCELLED E-WAY BILL — Do not use this slip for goods movement.
         </div>
       )}
       {mismatches.length > 0 && (
-        <div className="bg-amber-50 border border-amber-300 text-amber-900 px-3 py-2 rounded-lg space-y-0.5">
-          <div className="font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" /> Document mismatch detected</div>
+        <div className="bg-amber-50 border border-amber-300 text-amber-900 px-3 py-2 rounded-lg space-y-0.5 whitespace-normal break-words">
+          <div className="font-bold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0" /> Document mismatch detected</div>
           {mismatches.map((m, i) => <div key={i}>• {m}</div>)}
         </div>
       )}

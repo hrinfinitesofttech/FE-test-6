@@ -87,6 +87,9 @@ export async function fetchFile(path: string, name: string, method: 'GET' | 'POS
   }
 }
 
+const actBtn = 'px-2 py-1 rounded-lg border border-slate-200 text-[10px] font-bold hover:bg-slate-50 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
+const actBtnPrimary = 'px-2 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
+
 function PrintModal({ title, printId, fileTitle, onClose, loader, render }: { title: string; printId: string; fileTitle: string; onClose: () => void; loader: () => Promise<any>; render: (data: any) => React.ReactNode }) {
   const { data, loading, error, reload } = useLoad(loader, [fileTitle]);
   return (
@@ -150,14 +153,14 @@ export function EInvoiceTab({ period }: { period: string }) {
             : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
           { key: 'act', label: '', render: (r) => (!r.required ? null : (
             <span className="inline-flex flex-wrap gap-1">
-              {!r.irn && api_ && <button className={btnPrimary} disabled={!!r.problems.length || !!busy} onClick={() => generate(r)}><Zap className="w-3 h-3" /> {busy === r.invoiceNo ? 'Generating…' : 'Generate IRN'}</button>}
-              {api_ && <button className={btn} disabled={!!busy} onClick={() => reconcile(r)} title="Check IRP status without generating a duplicate"><RefreshCw className="w-3 h-3" /> Check</button>}
-              {!r.irn && <button className={btn} disabled={!!r.problems.length} onClick={() => fetchFile(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/json/`, `einvoice-${r.invoiceNo}.json`)}><FileJson className="w-3 h-3" /> JSON</button>}
-              {!r.irn && !api_ && <button className={btnPrimary} onClick={() => setRec(r)}>Record IRN</button>}
-              {r.irn && <button className={btn} onClick={() => setDetail(r.invoiceNo)}><QrCode className="w-3 h-3" /> IRN / QR</button>}
-              <button className={btn} onClick={() => setPrintInv(r.invoiceNo)}><Printer className="w-3 h-3" /> Print</button>
-              {r.irn && r.status !== 'Cancelled' && api_ && s.ewayMode === 'api' && !r.ewayBillNo && <button className={btn} onClick={() => setEway(r)}><Truck className="w-3 h-3" /> E-way bill</button>}
-              {r.irn && r.status !== 'Cancelled' && <button className={btn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
+              {!r.irn && api_ && <button className={actBtnPrimary} disabled={!!r.problems.length || !!busy} onClick={() => generate(r)}><Zap className="w-3 h-3" /> {busy === r.invoiceNo ? 'Generating…' : 'Generate IRN'}</button>}
+              {api_ && <button className={actBtn} disabled={!!busy} onClick={() => reconcile(r)} title="Check IRP status without generating a duplicate"><RefreshCw className="w-3 h-3" /> Check</button>}
+              {!r.irn && <button className={actBtn} disabled={!!r.problems.length} onClick={() => fetchFile(`/gst-tools/einvoice/${encodeURIComponent(r.invoiceNo)}/json/`, `einvoice-${r.invoiceNo}.json`)}><FileJson className="w-3 h-3" /> JSON</button>}
+              {!r.irn && !api_ && <button className={actBtnPrimary} onClick={() => setRec(r)}>Record IRN</button>}
+              {r.irn && <button className={actBtn} onClick={() => setDetail(r.invoiceNo)}><QrCode className="w-3 h-3" /> IRN / QR</button>}
+              <button className={actBtn} onClick={() => setPrintInv(r.invoiceNo)}><Printer className="w-3 h-3" /> Print</button>
+              {r.irn && r.status !== 'Cancelled' && api_ && s.ewayMode === 'api' && !r.ewayBillNo && <button className={actBtn} onClick={() => setEway(r)}><Truck className="w-3 h-3" /> E-way bill</button>}
+              {r.irn && r.status !== 'Cancelled' && <button className={actBtn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
             </span>)) }]} />
       {open && (
         <div className={`${card} p-3 text-xs bg-rose-50 border-rose-200`}><b>{open} - fix these first:</b>
@@ -222,11 +225,11 @@ export function EwayTab({ period }: { period: string }) {
           ) : <span className={r.required ? 'text-amber-700 font-bold' : 'text-slate-400'}>{r.status}</span>) },
           { key: 'act', label: '', render: (r) => (
             <span className="inline-flex flex-wrap gap-1">
-              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && data.mode === 'api' && r.irn && <button className={btnPrimary} onClick={async () => { if (await generateEway(r.invoiceNo, t)) reload(); }}><Truck className="w-3 h-3" /> Generate</button>}
-              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && <button className={btn} onClick={() => setRec(r)}>Record</button>}
-              {r.ewayBillNo && <button className={btn} onClick={() => setPrintEwb(r.ewayBillNo)}><Printer className="w-3 h-3" /> Print</button>}
-              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={btn} onClick={() => setUpd(r)}>Vehicle</button>}
-              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={btn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
+              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && data.mode === 'api' && r.irn && <button className={actBtnPrimary} onClick={async () => { if (await generateEway(r.invoiceNo, t)) reload(); }}><Truck className="w-3 h-3" /> Generate</button>}
+              {r.required && (!r.ewayBillNo || r.ewbStatus === 'Cancelled') && <button className={actBtn} onClick={() => setRec(r)}>Record</button>}
+              {r.ewayBillNo && <button className={actBtn} onClick={() => setPrintEwb(r.ewayBillNo)}><Printer className="w-3 h-3" /> Print</button>}
+              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={actBtn} onClick={() => setUpd(r)}>Vehicle</button>}
+              {r.ewayBillNo && r.ewbStatus !== 'Cancelled' && <button className={actBtn} onClick={() => setCancel(r)}><XCircle className="w-3 h-3" /> Cancel</button>}
             </span>) }]} />
       {rec && <FormModal title={`Record e-way bill - ${rec.invoiceNo}`} initial={{ vehicleNo: t.vehicleNo, distanceKm: t.distanceKm, transporterName: t.transporterName, transporterId: t.transporterId }} submitLabel="Save" onClose={() => setRec(null)}
         fields={[{ key: 'ewayBillNo', label: 'E-way bill number (12 digits)', required: true, span: 2 }, { key: 'validUpto', label: 'Valid up to', type: 'date' }, { key: 'vehicleNo', label: 'Vehicle number' },
