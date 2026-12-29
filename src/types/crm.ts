@@ -209,6 +209,8 @@ export interface Lead {
   createdDate: string;
   createdAt?: string;
   created_at?: string;
+  createdBy?: string;
+  approvedBy?: string;
   convertedCustomerId?: string;
   convertedEnquiryId?: string;
   convertedOpportunityId?: string;

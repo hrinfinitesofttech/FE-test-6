@@ -22,6 +22,7 @@ import { printContent } from '@/lib/printUtils';
 import { Breadcrumbs } from '../layout/Breadcrumbs';
 import { nodeText, SplitView, ViewToggle, useListView, type SplitColumn } from '../glass/SplitView';
 import { UmaLoader } from '@/components/common/UmaLoader';
+import { ActorAvatars, extractActors, formatActorsExport } from './ActorAvatars';
 
 export interface ListColumn<T> {
   key: string;
@@ -230,7 +231,35 @@ export function ListFrame<T extends Record<string, any>>({
     return () => document.removeEventListener('mousedown', onDown);
   }, [showColumns]);
 
-  const visible = columns.filter((c) => !hiddenCols[c.key]);
+  const effectiveColumns = useMemo<ListColumn<T>[]>(() => {
+    const alreadyHasActor = columns.some(
+      (c) => c.key === '__actors' || /^by$/i.test((c.header || '').trim())
+    );
+    if (alreadyHasActor) return columns;
+    const hasActorData = data.some((row) => extractActors(row).length > 0);
+    if (!hasActorData) return columns;
+
+    const actorCol: ListColumn<T> = {
+      key: '__actors',
+      header: 'By',
+      className: 'w-[76px] text-center',
+      exportValue: (row) => formatActorsExport(row),
+      render: (row) => <ActorAvatars row={row} />,
+    };
+
+    const actionsIdx = columns.findIndex(
+      (c) =>
+        c.isActions ||
+        /^actions?$/i.test((c.header || '').trim()) ||
+        /^(__)?actions?$/i.test(c.key)
+    );
+    if (actionsIdx >= 0) {
+      return [...columns.slice(0, actionsIdx), actorCol, ...columns.slice(actionsIdx)];
+    }
+    return [...columns, actorCol];
+  }, [columns, data]);
+
+  const visible = effectiveColumns.filter((c) => !hiddenCols[c.key]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -247,7 +276,7 @@ export function ListFrame<T extends Record<string, any>>({
 
   const sorted = (() => {
     if (!sort) return filtered;
-    const col = columns.find((c) => c.key === sort.key);
+    const col = effectiveColumns.find((c) => c.key === sort.key);
     if (!col) return filtered;
     return filtered
       .map((row, i) => ({ row, v: rawValue(col, row, i) }))
@@ -353,7 +382,7 @@ export function ListFrame<T extends Record<string, any>>({
             <div className="erp-popover absolute right-0 top-full mt-2 w-60 p-2 z-40">
               <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Columns</div>
               <div className="max-h-72 overflow-y-auto">
-                {columns
+                {effectiveColumns
                   .filter((c) => !c.isActions)
                   .map((c) => (
                     <label key={c.key} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg cursor-pointer text-[13px] hover:bg-crm-brand-50">

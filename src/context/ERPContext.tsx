@@ -1551,6 +1551,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         nextFollowUpDate: item.nextFollowUpDate || item.next_follow_up_date || '',
         remarks: item.remarks || '',
         createdDate: item.createdDate || item.created_date || new Date().toISOString().split('T')[0],
+        createdBy: item.createdBy || item.created_by || undefined,
+        approvedBy: item.approvedBy || item.approved_by || undefined,
         convertedCustomerId: item.convertedCustomerId || item.converted_customer_id || undefined,
         convertedEnquiryId: item.convertedEnquiryId || item.converted_enquiry_id || undefined,
         convertedOpportunityId: item.convertedOpportunityId || item.converted_opportunity_id || undefined,
