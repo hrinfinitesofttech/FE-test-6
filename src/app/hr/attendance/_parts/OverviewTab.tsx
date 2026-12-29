@@ -2,7 +2,7 @@
 
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo } from 'react';
-import { Users, CheckCircle2, UserX, Clock, AlertTriangle, CalendarDays, AlertCircle, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { Users, CheckCircle2, UserX, Clock, AlertTriangle, CalendarDays, AlertCircle, ChevronLeft, ChevronRight, ArrowRight, RefreshCw } from 'lucide-react';
 import { DailyData, DailyEmployeeRow, card, btn, inputCls, fmtDate, shiftDay, localISO, Loading, StatusBadge } from './shared';
 
 interface Props {
@@ -14,6 +14,10 @@ interface Props {
   mappingsSummary: any;
   unmappedCount: number;
   pendingRegs: number;
+  canSync?: boolean;
+  syncing?: boolean;
+  lastSyncNote?: { tone: 'ok' | 'warn' | 'err'; text: string } | null;
+  onSyncNow?: () => void;
   openDaily: (status: string) => void;
   openTab: (t: 'unmapped' | 'regularizations') => void;
   openEmployee: (id: string) => void;
@@ -52,7 +56,7 @@ function AttentionList({ title, tone, rows, onOpen, onAll, empty }: { title: str
   );
 }
 
-export default function OverviewTab({ daily, loading, date, setDate, machineStatus, mappingsSummary, unmappedCount, pendingRegs, openDaily, openTab, openEmployee }: Props) {
+export default function OverviewTab({ daily, loading, date, setDate, machineStatus, mappingsSummary, unmappedCount, pendingRegs, canSync, syncing, lastSyncNote, onSyncNow, openDaily, openTab, openEmployee }: Props) {
   const today = localISO();
   const isOffDay = daily.employees.length > 0 && daily.employees.every((e) => OFF.includes(e.status));
   const offLabel = daily.employees.find((e) => OFF.includes(e.status))?.status;
@@ -86,6 +90,8 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
   ];
 
   const lastSync = machineStatus?.lastSyncTime ? new Date(machineStatus.lastSyncTime).toLocaleString('en-IN') : null;
+  const syncStats = machineStatus?.lastSyncStats || null;
+  const lastErr = machineStatus?.lastError || '';
   const mapped = mappingsSummary?.mappedEmployees;
   const totalActive = mappingsSummary?.totalActiveEmployees;
 
@@ -100,8 +106,45 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
           <span className="text-xs font-bold text-slate-700 ml-1">{fmtDate(date)}</span>
           {isOffDay && <StatusBadge status={offLabel || 'Weekly Off'} />}
         </div>
-        <div className="text-xs text-slate-500">
-          Last biometric sync: <b className="text-slate-800">{lastSync || 'Not synced yet'}</b>
+        <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+          <span>
+            Last biometric sync: <b className="text-slate-800">{lastSync || 'Not synced yet'}</b>
+          </span>
+          {lastSyncNote && (
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+              lastSyncNote.tone === 'ok' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              : lastSyncNote.tone === 'warn' ? 'bg-amber-50 text-amber-800 border border-amber-200'
+              : 'bg-rose-50 text-rose-700 border border-rose-200'
+            }`}>
+              {lastSyncNote.text}
+            </span>
+          )}
+          {!lastSyncNote && lastErr && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 max-w-[260px] truncate" title={lastErr}>
+              Sync error: {lastErr}
+            </span>
+          )}
+          {!lastSyncNote && !lastErr && syncStats && typeof syncStats.p === 'number' && (
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+              syncStats.p === 0 && syncStats.in === 0
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-slate-50 text-slate-600 border-slate-200'
+            }`}>
+              {syncStats.p} punch{syncStats.p === 1 ? '' : 'es'} / {syncStats.in ?? 0} rows
+            </span>
+          )}
+          {canSync && onSyncNow && (
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={!!syncing}
+              className="px-3 py-1.5 text-xs font-bold rounded-xl bg-amber-700 hover:bg-amber-800 text-white transition cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60 shadow-xs"
+              title="Pull latest biometric punches from eTimeOffice right now"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Syncing…' : 'Sync Now'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -170,6 +213,7 @@ export default function OverviewTab({ daily, loading, date, setDate, machineStat
                 {[
                   ['Connection', machineStatus ? (machineStatus.configured === false ? 'Not configured' : 'Configured') : 'Unknown', machineStatus?.configured === false ? 'text-rose-600' : 'text-emerald-700'],
                   ['Last sync', lastSync || 'Never', 'text-slate-800'],
+                  ['Last fetched', syncStats && typeof syncStats.p === 'number' ? `${syncStats.in ?? 0} rows / ${syncStats.p} punches` : '—', syncStats?.p === 0 && syncStats?.in === 0 ? 'text-amber-700' : 'text-slate-800'],
                   ['Raw punch logs', machineStatus?.totalLogs ?? '—', 'text-slate-800'],
                   ['Mapped staff', mapped !== undefined && totalActive !== undefined ? `${mapped} / ${totalActive}` : '—', 'text-slate-800'],
                   ['Unmapped punches', `${unmappedCount} pending`, unmappedCount ? 'text-rose-600' : 'text-emerald-700'],

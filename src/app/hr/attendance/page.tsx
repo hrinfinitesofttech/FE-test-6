@@ -7,7 +7,7 @@ import { useERP } from '../../../context/ERPContext';
 import { api } from '../../../lib/apiClient';
 import { toast } from '../../../context/ToastContext';
 import {
-  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, errText,
+  DailyData, MonthlyData, ErrorBanner, localISO, localMonth, shiftDay, errText,
 } from './_parts/shared';
 import OverviewTab from './_parts/OverviewTab';
 import EmployeesTab from './_parts/EmployeesTab';
@@ -53,6 +53,8 @@ export default function AttendancePage() {
   const [errDaily, setErrDaily] = useState('');
   const [errMonthly, setErrMonthly] = useState('');
   const [importing, setImporting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncNote, setLastSyncNote] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null);
 
   // guards against out-of-order responses when the user flips dates quickly
   const dailySeq = useRef(0);
@@ -86,11 +88,11 @@ export default function AttendancePage() {
     finally { setLoadingRegs(false); }
   }, []);
 
-  const loadBio = useCallback(async () => {
+  const loadBio = useCallback(async (fresh = false) => {
     setLoadingBio(true);
     try {
       const [status, summary, logs] = await Promise.allSettled([
-        api.hr.punchMachine.status(), api.hr.biometricMappings.summary(), api.hr.punchMachine.logs({ unmapped: true }),
+        api.hr.punchMachine.status(fresh), api.hr.biometricMappings.summary(), api.hr.punchMachine.logs({ unmapped: true }),
       ]);
       if (status.status === 'fulfilled') setMachineStatus(status.value);
       if (summary.status === 'fulfilled') setMappingsSummary(summary.value);
@@ -98,29 +100,78 @@ export default function AttendancePage() {
     } finally { setLoadingBio(false); }
   }, []);
 
-  useEffect(() => { loadDaily(date); }, [date, loadDaily]);
-  // Live punches, no buttons: ask the server for new punches and re-read the screen every 30 seconds,
-  // and at once when the user comes back to this tab.
+  useEffect(() => { loadDaily(date, true); }, [date, loadDaily]);
+  // Live punches: ask the server for new punches and re-read the screen every 30 seconds,
+  // and immediately re-poll shortly after a background pull starts so new punches appear within seconds.
   useEffect(() => {
     let stopped = false;
-    const tick = async () => {
-      if (document.hidden) return;
-      try { await api.hr.punchMachine.autoSync(); } catch { /* the sheet still shows what is saved */ }
+    const followUps: ReturnType<typeof setTimeout>[] = [];
+    const clearFollowUps = () => { while (followUps.length) clearTimeout(followUps.pop()!); };
+    const reload = async () => {
       if (stopped) return;
       loadDaily(date, true);
       if (tab === 'monthly') loadMonthly(month, true);
       try { const s = await api.hr.punchMachine.status(true); if (!stopped) setMachineStatus(s); } catch { /* admins only */ }
     };
+    const tick = async () => {
+      if (document.hidden) return;
+      let syncRes: any = null;
+      try { syncRes = await api.hr.punchMachine.autoSync(); } catch { /* the sheet still shows what is saved */ }
+      await reload();
+      if (!stopped && (syncRes?.started || syncRes?.running)) {
+        clearFollowUps();
+        followUps.push(setTimeout(reload, 4000));
+        followUps.push(setTimeout(reload, 12000));
+      }
+    };
     tick();
     const id = setInterval(tick, LIVE_EVERY_MS);
     document.addEventListener('visibilitychange', tick);
-    return () => { stopped = true; clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+    return () => { stopped = true; clearFollowUps(); clearInterval(id); document.removeEventListener('visibilitychange', tick); };
   }, [date, month, tab, loadDaily, loadMonthly]);
   useEffect(() => { if (tab === 'monthly') loadMonthly(month); }, [tab, month, loadMonthly]);
   useEffect(() => { loadRegs(); loadBio(); }, [loadRegs, loadBio]);
 
   const openEmployee = useCallback((id: string) => { if (id) router.push(`/hr/attendance/employee/${encodeURIComponent(id)}`); }, [router]);
-  const refreshAll = useCallback(() => { loadDaily(date); loadBio(); loadRegs(); if (tab === 'monthly') loadMonthly(month); }, [date, month, tab, loadDaily, loadBio, loadRegs, loadMonthly]);
+  const refreshAll = useCallback(() => { loadDaily(date, true); loadBio(true); loadRegs(); if (tab === 'monthly') loadMonthly(month, true); }, [date, month, tab, loadDaily, loadBio, loadRegs, loadMonthly]);
+
+  const syncBiometricNow = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setLastSyncNote(null);
+    try {
+      const r: any = await api.hr.punchMachine.sync({
+        sync_mode: 'date_range',
+        from_date: shiftDay(date, -1),
+        to_date: date,
+      });
+      if (r?.success) {
+        if (r.empty) {
+          const msg = r.warning || '0 rows returned from eTimeOffice — check device upload.';
+          setLastSyncNote({ tone: 'warn', text: '0 rows from machine' });
+          toast.warning(msg);
+        } else {
+          const p = r.punchesFetched ?? r.punches_fetched ?? 0;
+          const upd = r.attendanceProcessed ?? r.attendance_processed ?? 0;
+          setLastSyncNote({ tone: 'ok', text: `${p} punches (${upd} updated)` });
+          toast.success(r.message || `Synced ${p} punches`);
+        }
+        await Promise.all([loadDaily(date, true), loadBio(true)]);
+        if (tab === 'monthly') await loadMonthly(month, true);
+      } else {
+        const msg = r?.error || 'Biometric sync failed';
+        setLastSyncNote({ tone: r?.busy ? 'warn' : 'err', text: msg });
+        if (r?.busy) toast.warning(msg); else toast.error(msg);
+        await loadBio(true);
+      }
+    } catch (e) {
+      const msg = errText(e, 'Biometric sync failed');
+      setLastSyncNote({ tone: 'err', text: msg });
+      toast.error(msg);
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing, date, month, tab, loadDaily, loadBio, loadMonthly]);
 
   const importMachineStaff = async () => {
     setImporting(true);
@@ -172,6 +223,7 @@ export default function AttendancePage() {
       {tab === 'overview' && (
         <OverviewTab daily={daily} loading={loadingDaily} date={date} setDate={setDate} machineStatus={machineStatus} mappingsSummary={mappingsSummary}
           unmappedCount={unmapped.length} pendingRegs={pendingRegs}
+          canSync={isAdmin} syncing={syncing} lastSyncNote={lastSyncNote} onSyncNow={syncBiometricNow}
           openDaily={(s) => { setDailyStatus(s); setTab('daily'); }} openTab={setTab} openEmployee={openEmployee} />
       )}
       {tab === 'employees' && (

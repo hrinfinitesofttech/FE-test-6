@@ -910,7 +910,7 @@ export function invalidateApiCache(endpointPrefix?: string) {
  * (POST/PUT/PATCH/DELETE) is allowed only if the CURRENT page grants the matching action.
  * UX layer only — real enforcement must also exist on the server.
  */
-const WRITE_GUARD_EXEMPT = ['/auth/', '/audit', '/notification', '/attendance-records/check', '/activity', '/my'];
+const WRITE_GUARD_EXEMPT = ['/auth/', '/audit', '/notification', '/attendance-records/check', '/activity', '/my', '/hr/punch-machine/auto-sync'];
 function assertPageActionAllowed(endpoint: string, method: string) {
   if (typeof window === 'undefined') return;
   try {
@@ -2230,7 +2230,7 @@ export const api = {
       // GET sync status
       status: (fresh = false) => request<any>('/hr/punch-machine/sync/', {}, fresh),
       // POST trigger sync
-      sync: (data?: { sync_mode?: 'incremental' | 'date_range' | 'simulated' | 'historical_raw'; from_date?: string; to_date?: string; dry_run?: boolean; action?: string }) =>
+      sync: (data?: { sync_mode?: 'incremental' | 'date_range' | 'simulated' | 'historical_raw'; from_date?: string; to_date?: string; dry_run?: boolean; clean?: boolean; action?: string }) =>
         request<any>('/hr/punch-machine/sync/', { method: 'POST', body: JSON.stringify(data || {}) }),
       // Import all machine employees
       importMachineEmployees: () =>
