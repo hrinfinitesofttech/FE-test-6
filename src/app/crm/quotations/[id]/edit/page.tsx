@@ -64,15 +64,16 @@ function EditQuotationContent() {
   const loadRevision = (q: NonNullable<typeof quotation>, wanted: string) => {
     const rev = q.revisions.find((r) => r.revisionNumber === wanted) || q.revisions[q.revisions.length - 1];
     if (!rev) return;
+    const rAny: any = rev;
     setRevNo(rev.revisionNumber);
     setItems((rev.items || []).map(toFormItem));
-    setTechnicalSpecs(rev.technicalSpecs || '');
-    setScopeOfSupply(rev.scopeOfSupply || '');
-    setExclusions(rev.exclusions || '');
-    setPaymentTerms(rev.paymentTerms || '');
-    setDeliveryTime(rev.deliveryTime || '');
-    setWarranty(rev.warranty || '');
-    const terms = String(rev.termsAndConditions || '')
+    setTechnicalSpecs(rAny.technicalSpecs ?? rAny.technical_specs ?? '');
+    setScopeOfSupply(rAny.scopeOfSupply ?? rAny.scope_of_supply ?? '');
+    setExclusions(rAny.exclusions ?? '');
+    setPaymentTerms(rAny.paymentTerms ?? rAny.payment_terms ?? '');
+    setDeliveryTime(rAny.deliveryTime ?? rAny.delivery_time ?? '');
+    setWarranty(rAny.warranty ?? '');
+    const terms = String(rAny.termsAndConditions ?? rAny.terms_and_conditions ?? '')
       .split('\n')
       .map((t) => t.trim())
       .filter(Boolean);

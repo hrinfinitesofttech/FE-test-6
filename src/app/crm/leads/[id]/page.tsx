@@ -1,7 +1,7 @@
 'use client';
 
 import { DateInput } from '@/components/ui/DateInput';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useERP } from '../../../../context/ERPContext';
@@ -48,35 +48,52 @@ export default function LeadDetailPage() {
       : [];
 
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
-  const leadId = decodeURIComponent(String(rawId || '')).trim();
+  let leadId = '';
+  try {
+    leadId = decodeURIComponent(String(rawId || '')).trim();
+  } catch {
+    leadId = String(rawId || '').trim();
+  }
 
-  // 1. Context search
-  let lead = leads.find(
-    (l) =>
-      l.id?.toLowerCase() === leadId.toLowerCase() ||
-      l.leadNo?.toLowerCase() === leadId.toLowerCase() ||
-      String(l.id) === leadId ||
-      String(l.leadNo) === leadId
-  );
+  const safeStr = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+  const safeLower = (v: unknown) => safeStr(v).toLowerCase();
+  const safeList = <T,>(v: T[] | undefined | null): T[] => (Array.isArray(v) ? v : []);
 
-  // 2. Immediate localStorage fallback if context update is in-flight
-  if (!lead && typeof window !== 'undefined') {
+  const [mounted, setMounted] = useState(false);
+  const [fallbackLead, setFallbackLead] = useState<Lead | undefined>(undefined);
+
+  useEffect(() => {
+    setMounted(true);
     try {
       const stored = localStorage.getItem('UMA_ERP_leads');
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          lead = parsed.find(
+          const hit = parsed.find(
             (l: any) =>
-              l.id?.toLowerCase() === leadId.toLowerCase() ||
-              l.leadNo?.toLowerCase() === leadId.toLowerCase() ||
-              String(l.id) === leadId ||
-              String(l.leadNo) === leadId
+              l &&
+              (safeLower(l.id) === leadId.toLowerCase() ||
+                safeLower(l.leadNo) === leadId.toLowerCase() ||
+                safeStr(l.id) === leadId ||
+                safeStr(l.leadNo) === leadId)
           );
+          if (hit) setFallbackLead(hit);
         }
       }
     } catch (_) {}
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leadId]);
+
+  // 1. Context search, 2. Client-only localStorage fallback (avoids React hydration mismatch)
+  const lead =
+    safeList(leads).find(
+      (l) =>
+        l &&
+        (safeLower(l.id) === leadId.toLowerCase() ||
+          safeLower(l.leadNo) === leadId.toLowerCase() ||
+          safeStr(l.id) === leadId ||
+          safeStr(l.leadNo) === leadId)
+    ) || (mounted ? fallbackLead : undefined);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const [activeTab, setActiveTab] = useState<'timeline' | 'enquiries' | 'followups' | 'visits' | 'quotations' | 'specs'>('timeline');
@@ -110,43 +127,48 @@ export default function LeadDetailPage() {
     );
   }
 
-  const relatedEnquiries = enquiries.filter(
+  const relatedEnquiries = safeList(enquiries).filter(
     (e) =>
-      e.leadId === lead.id ||
-      e.leadId === lead.leadNo ||
-      e.id === lead.convertedEnquiryId ||
-      (e.customerName && lead.companyName && lead.companyName !== 'Valued Customer' && e.customerName.toLowerCase() === lead.companyName.toLowerCase()) ||
-      (lead.mobile && ((e as any).mobile || (e as any).contactMobile) && lead.mobile === ((e as any).mobile || (e as any).contactMobile))
+      e &&
+      (safeStr(e.leadId) === safeStr(lead.id) ||
+        safeStr(e.leadId) === safeStr(lead.leadNo) ||
+        safeStr(e.id) === safeStr(lead.convertedEnquiryId) ||
+        (e.customerName && lead.companyName && lead.companyName !== 'Valued Customer' && safeLower(e.customerName) === safeLower(lead.companyName)) ||
+        (lead.mobile && ((e as any).mobile || (e as any).contactMobile) && safeStr(lead.mobile) === safeStr((e as any).mobile || (e as any).contactMobile)))
   );
-  const relatedFollowUps = followUps.filter(
+  const relatedFollowUps = safeList(followUps).filter(
     (f) =>
-      f.leadOrCustomerId === lead.id ||
-      f.leadOrCustomerId === lead.leadNo ||
-      (lead.leadNo && f.leadOrCustomerName && f.leadOrCustomerName.includes(lead.leadNo)) ||
-      (lead.companyName && lead.companyName !== 'Valued Customer' && f.leadOrCustomerName && f.leadOrCustomerName.toLowerCase().includes(lead.companyName.toLowerCase()))
+      f &&
+      (safeStr(f.leadOrCustomerId) === safeStr(lead.id) ||
+        safeStr(f.leadOrCustomerId) === safeStr(lead.leadNo) ||
+        (lead.leadNo && f.leadOrCustomerName && safeStr(f.leadOrCustomerName).includes(safeStr(lead.leadNo))) ||
+        (lead.companyName && lead.companyName !== 'Valued Customer' && f.leadOrCustomerName && safeLower(f.leadOrCustomerName).includes(safeLower(lead.companyName))))
   );
-  const relatedVisits = siteVisits.filter(
+  const relatedVisits = safeList(siteVisits).filter(
     (v) =>
-      v.customerId === lead.convertedCustomerId ||
-      v.customerId === lead.id ||
-      v.customerId === lead.leadNo ||
-      (lead.companyName && lead.companyName !== 'Valued Customer' && v.customerName && v.customerName.toLowerCase().includes(lead.companyName.toLowerCase()))
+      v &&
+      (safeStr(v.customerId) === safeStr(lead.convertedCustomerId) ||
+        safeStr(v.customerId) === safeStr(lead.id) ||
+        safeStr(v.customerId) === safeStr(lead.leadNo) ||
+        (lead.companyName && lead.companyName !== 'Valued Customer' && v.customerName && safeLower(v.customerName).includes(safeLower(lead.companyName))))
   );
-  const relatedQuotations = quotations.filter(
+  const relatedQuotations = safeList(quotations).filter(
     (q) =>
-      q.leadId === lead.id ||
-      q.leadId === lead.leadNo ||
-      (lead.convertedEnquiryId && q.enquiryId === lead.convertedEnquiryId) ||
-      (q.customerName && lead.companyName && lead.companyName !== 'Valued Customer' && q.customerName.toLowerCase().includes(lead.companyName.toLowerCase())) ||
-      (lead.mobile && (q as any).mobile && lead.mobile === (q as any).mobile)
+      q &&
+      (safeStr(q.leadId) === safeStr(lead.id) ||
+        safeStr(q.leadId) === safeStr(lead.leadNo) ||
+        (lead.convertedEnquiryId && safeStr(q.enquiryId) === safeStr(lead.convertedEnquiryId)) ||
+        (q.customerName && lead.companyName && lead.companyName !== 'Valued Customer' && safeLower(q.customerName).includes(safeLower(lead.companyName))) ||
+        (lead.mobile && (q as any).mobile && safeStr(lead.mobile) === safeStr((q as any).mobile)))
   );
 
-  const linkedCustomer = (customers || []).find(
+  const linkedCustomer = safeList(customers).find(
     (c) =>
-      c.id === lead.convertedCustomerId ||
-      (c as any).linkedLeadId === lead.id ||
-      (c as any).linkedLeadId === lead.leadNo ||
-      (c.companyName && lead.companyName && lead.companyName !== 'Valued Customer' && c.companyName.toLowerCase() === lead.companyName.toLowerCase())
+      c &&
+      (safeStr(c.id) === safeStr(lead.convertedCustomerId) ||
+        safeStr((c as any).linkedLeadId) === safeStr(lead.id) ||
+        safeStr((c as any).linkedLeadId) === safeStr(lead.leadNo) ||
+        (c.companyName && lead.companyName && lead.companyName !== 'Valued Customer' && safeLower(c.companyName) === safeLower(lead.companyName)))
   );
 
   // Auto-resolve real company name & contact person from linked Quotations / Enquiries if lead has placeholder
@@ -268,8 +290,8 @@ export default function LeadDetailPage() {
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editFormData.companyName || !editFormData.contactPerson || !editFormData.mobile) {
-      toast.warning('Required Fields Missing', 'Please fill all required fields (Company Name, Contact Person, 10-digit Mobile).');
+    if (!editFormData.companyName || !editFormData.contactPerson) {
+      toast.warning('Required Fields Missing', 'Please fill required fields (Company Name and Contact Person).');
       return;
     }
 
@@ -368,11 +390,11 @@ export default function LeadDetailPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono font-bold text-sm bg-crm-brand-700 text-white px-2.5 py-0.5 rounded-lg shadow-sm">
-                {lead.leadNo && !lead.leadNo.includes('__') && lead.leadNo.length <= 25 ? lead.leadNo : (lead.id && !lead.id.includes('__') && lead.id.length <= 25 ? lead.id : 'LEAD-REF')}
+                {lead.leadNo && !safeStr(lead.leadNo).includes('__') && safeStr(lead.leadNo).length <= 25 ? safeStr(lead.leadNo) : (lead.id && !safeStr(lead.id).includes('__') && safeStr(lead.id).length <= 25 ? safeStr(lead.id) : 'LEAD-REF')}
               </span>
               <StatusBadge status={lead.status as any} />
               <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[color:var(--crm-bg-app)] font-mono text-[10px] uppercase font-bold text-slate-600 dark:text-[color:var(--crm-text-secondary)]">
-                Source: {lead.source?.replace('_', ' ')}
+                Source: {safeStr(lead.source).replace(/_/g, ' ') || '—'}
               </span>
               {lead.exhibitionName && (
                 <Link
@@ -481,8 +503,8 @@ export default function LeadDetailPage() {
           <div>
             <span className="text-[color:var(--crm-text-secondary)] block">Phone & WhatsApp</span>
             <span className="font-bold text-slate-800 dark:text-[color:var(--crm-text-secondary)]">{resolvedMobile || lead.mobile || '-'}</span>
-            {(lead.additionalContacts || []).map((n) => (
-              <span key={n} className="block font-bold text-slate-800 dark:text-[color:var(--crm-text-secondary)]">{n}</span>
+            {safeList(lead.additionalContacts).map((n, idx) => (
+              <span key={`${safeStr(n)}-${idx}`} className="block font-bold text-slate-800 dark:text-[color:var(--crm-text-secondary)]">{safeStr(n)}</span>
             ))}
             <span className="text-[color:var(--crm-text-secondary)] block">{resolvedEmail || lead.email || '-'}</span>
           </div>
@@ -494,7 +516,7 @@ export default function LeadDetailPage() {
           <div>
             <span className="text-[color:var(--crm-text-secondary)] block">Sales Engineer</span>
             <span className="font-bold text-crm-brand-700">{lead.assignedSalesPersonName}</span>
-            <span className="text-[color:var(--crm-text-secondary)] block">Priority: {lead.priority?.toUpperCase()}</span>
+            <span className="text-[color:var(--crm-text-secondary)] block">Priority: {safeStr(lead.priority).toUpperCase() || 'MEDIUM'}</span>
           </div>
         </div>
 
@@ -664,7 +686,7 @@ export default function LeadDetailPage() {
                 <div key={f.id} className="p-3 bg-slate-50 dark:bg-[#F4F6FA]/60 rounded-xl border flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-800 dark:text-[color:var(--crm-text-secondary)] block">{f.purpose}</span>
-                    <span className="text-[10px] text-[color:var(--crm-text-secondary)] block">Date: {f.date} at {f.time} • Type: {f.type?.toUpperCase()}</span>
+                    <span className="text-[10px] text-[color:var(--crm-text-secondary)] block">Date: {f.date} at {f.time} • Type: {safeStr(f.type).toUpperCase()}</span>
                   </div>
                   <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
                     {f.status}
@@ -697,7 +719,7 @@ export default function LeadDetailPage() {
                     <span className="text-[color:var(--crm-text-secondary)] text-[10px]">{q.latestSummary?.machineProduct || 'Process Equipment'}</span>
                   </div>
                   <div className="text-right">
-                    <span className="font-bold text-emerald-600 block">{formatCurrency(q.latestSummary?.grandTotal || (q.revisions && q.revisions[q.revisions.length - 1]?.grandTotal) || 0)}</span>
+                    <span className="font-bold text-emerald-600 block">{formatCurrency(q.latestSummary?.grandTotal || (Array.isArray(q.revisions) && q.revisions[q.revisions.length - 1]?.grandTotal) || 0)}</span>
                     <span className="text-[10px] uppercase font-bold text-crm-brand-700">{q.latestSummary?.status || 'draft'}</span>
                   </div>
                 </div>
@@ -862,16 +884,15 @@ export default function LeadDetailPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
-                      Number (Mobile Contact) <span className="text-rose-500">*</span>
+                      Number (Mobile Contact) <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                     </label>
                     <div className="flex">
                       <input
                         type="text"
-                        required
                         maxLength={10}
                         value={editFormData.mobile || ''}
                         onChange={(e) => handleEditChange('mobile', e.target.value)}
-                        placeholder="9825012345"
+                        placeholder="9825012345 (optional)"
                         className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                       />
                       <AddContactButton
@@ -889,14 +910,13 @@ export default function LeadDetailPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
-                    Email Address <span className="text-rose-500">*</span>
+                    Email Address <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                   </label>
                   <input
                     type="email"
-                    required
                     value={editFormData.email || ''}
                     onChange={(e) => handleEditChange('email', e.target.value)}
-                    placeholder="name@company.com"
+                    placeholder="name@company.com (optional)"
                     className="w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)]"
                   />
                 </div>

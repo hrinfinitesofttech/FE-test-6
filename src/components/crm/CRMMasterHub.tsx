@@ -608,11 +608,10 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
-                    Mobile Number <span className="text-rose-500">*</span>
+                    Mobile Number <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                   </label>
                   <input
                     type="text"
-                    required
                     maxLength={10}
                     value={editLeadData.mobile || ''}
                     onChange={(e) => {
@@ -620,22 +619,21 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                       setEditLeadData((prev) => ({ ...prev, mobile: clean }));
                     }}
                     className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl font-mono focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="10-digit mobile"
+                    placeholder="10-digit mobile (optional)"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
-                  Email Address <span className="text-rose-500">*</span>
+                  Email Address <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                 </label>
                 <input
                   type="email"
-                  required
                   value={editLeadData.email || ''}
                   onChange={(e) => setEditLeadData((prev) => ({ ...prev, email: e.target.value }))}
                   className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  placeholder="name@company.com"
+                  placeholder="name@company.com (optional)"
                 />
               </div>
 

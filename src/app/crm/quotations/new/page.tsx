@@ -1063,6 +1063,87 @@ function QuotationFormContent() {
             </div>
           </div>
 
+          {/* SCOPE & COMMERCIAL TERMS */}
+          <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
+            <h3 className="font-bold text-sm text-[color:var(--crm-text-primary)]">
+              Scope & Commercial Terms
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Scope of Supply
+                </label>
+                <textarea
+                  rows={2}
+                  value={scopeOfSupply}
+                  onChange={(e) => setScopeOfSupply(e.target.value)}
+                  placeholder="Design, fabrication, inspection, testing and supply scope..."
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Technical Specifications
+                </label>
+                <textarea
+                  rows={3}
+                  value={technicalSpecs}
+                  onChange={(e) => setTechnicalSpecs(e.target.value)}
+                  placeholder="Capacity, MOC, dimensions, operating conditions..."
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+              <div>
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Exclusions
+                </label>
+                <textarea
+                  rows={2}
+                  value={exclusions}
+                  onChange={(e) => setExclusions(e.target.value)}
+                  placeholder="e.g. Unloading, civil foundation, site cabling..."
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+              <div>
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Payment Terms
+                </label>
+                <textarea
+                  rows={2}
+                  value={paymentTerms}
+                  onChange={(e) => setPaymentTerms(e.target.value)}
+                  placeholder="e.g. 30% advance, 70% before dispatch / NEFT"
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+              <div>
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Delivery Time
+                </label>
+                <input
+                  type="text"
+                  value={deliveryTime}
+                  onChange={(e) => setDeliveryTime(e.target.value)}
+                  placeholder="e.g. 6 to 8 weeks / By 2026-12-09"
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+              <div>
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
+                  Warranty
+                </label>
+                <input
+                  type="text"
+                  value={warranty}
+                  onChange={(e) => setWarranty(e.target.value)}
+                  placeholder="e.g. 12 months from commissioning"
+                  className="w-full px-3.5 py-2 bg-white border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-700"
+                />
+              </div>
+            </div>
+          </div>
+
           {/* TERMS & CONDITIONS (Image 3) */}
           <div className="space-y-3 pt-3 border-t border-[color:var(--crm-border-default)]">
             <div className="flex items-center justify-between">

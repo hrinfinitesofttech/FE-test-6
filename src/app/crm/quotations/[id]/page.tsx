@@ -278,15 +278,20 @@ export default function QuotationDetailPage() {
     try {
       // Dispatch email via Django backend SMTP endpoint with active revision details
       const quoAny = quotation as any;
+      const revAny = currentRev as any;
       const enrichedQuotation = {
         ...quotation,
         contactEmail: recipient,
         currentRevision: currentRev?.revisionNumber || quotation.currentRevision || 'Rev-00',
         items: currentRev?.items || quoAny.items || [],
-        subtotal: currentRev?.subTotal ?? (currentRev as any)?.subtotal ?? quoAny.subtotal ?? 0,
+        subtotal: currentRev?.subTotal ?? revAny?.subtotal ?? quoAny.subtotal ?? 0,
         taxAmount: currentRev?.taxAmount ?? quoAny.taxAmount ?? 0,
         grandTotal: currentRev?.grandTotal ?? quoAny.grandTotal ?? 0,
         machineProduct: currentRev?.items?.[0]?.productName || quoAny.machineProduct || '',
+        exclusions: revAny?.exclusions ?? '',
+        paymentTerms: revAny?.paymentTerms ?? revAny?.payment_terms ?? '',
+        deliveryTime: revAny?.deliveryTime ?? revAny?.delivery_time ?? '',
+        warranty: revAny?.warranty ?? '',
       };
 
       // Ensure quotation record in context and DB is permanently saved with this email
@@ -877,6 +882,38 @@ export default function QuotationDetailPage() {
             </tfoot>
           </table>
         </div>
+          );
+        })()}
+
+        {/* Commercial Terms (mirrors PDF) */}
+        {(() => {
+          const revAny = currentRev as any;
+          const exclusionsVal = String(revAny?.exclusions || '').trim();
+          const paymentTermsVal = String(revAny?.paymentTerms || revAny?.payment_terms || '').trim();
+          const deliveryTimeVal = String(revAny?.deliveryTime || revAny?.delivery_time || '').trim();
+          const warrantyVal = String(revAny?.warranty || '').trim();
+          return (
+            <div className="space-y-1.5 text-[11px]">
+              <h3 className="font-bold text-[13px] uppercase text-[#174373]">Commercial Terms</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 bg-[#F4F6FA] border border-[#D8DDEA] divide-y sm:divide-y-0">
+                <div className="p-2.5 sm:border-b sm:border-r border-[#D8DDEA]">
+                  <span className="block font-bold uppercase text-[10px] text-[#174373] mb-0.5">Exclusions</span>
+                  <span className="block text-slate-800 whitespace-pre-line break-words leading-snug">{exclusionsVal || '—'}</span>
+                </div>
+                <div className="p-2.5 sm:border-b border-[#D8DDEA]">
+                  <span className="block font-bold uppercase text-[10px] text-[#174373] mb-0.5">Payment Terms</span>
+                  <span className="block text-slate-800 whitespace-pre-line break-words leading-snug">{paymentTermsVal || '—'}</span>
+                </div>
+                <div className="p-2.5 sm:border-r border-[#D8DDEA]">
+                  <span className="block font-bold uppercase text-[10px] text-[#174373] mb-0.5">Delivery Time</span>
+                  <span className="block text-slate-800 whitespace-pre-line break-words leading-snug">{deliveryTimeVal || '—'}</span>
+                </div>
+                <div className="p-2.5">
+                  <span className="block font-bold uppercase text-[10px] text-[#174373] mb-0.5">Warranty</span>
+                  <span className="block text-slate-800 whitespace-pre-line break-words leading-snug">{warrantyVal || '—'}</span>
+                </div>
+              </div>
+            </div>
           );
         })()}
 

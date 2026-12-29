@@ -72,13 +72,13 @@ function NewLeadForm() {
         if (!value || value.trim().length < 2) return 'Person Name (Contact Person) is required.';
         return '';
       case 'mobile': {
-        if (!value || value.trim() === '') return 'Number (Mobile Contact) is required.';
+        if (!value || value.trim() === '') return '';
         const clean = value.replace(/\D/g, '');
         if (clean.length !== 10) return 'Mobile contact must be exactly 10 digits.';
         return '';
       }
       case 'email':
-        if (!value || value.trim() === '') return 'Email Address is required.';
+        if (!value || value.trim() === '') return '';
         if (!emailRegex.test(value.trim())) return 'Invalid email format (e.g. name@company.com).';
         return '';
       case 'address':
@@ -302,7 +302,7 @@ function NewLeadForm() {
               {/* Field 3: Number (Mobile Contact) */}
               <div>
                 <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
-                  Number (Mobile Contact) <span className="text-rose-500">*</span>
+                  Number (Mobile Contact) <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                 </label>
                 <div className="relative flex">
                   <span className="inline-flex items-center px-3 rounded-l-xl border border-r-0 border-[color:var(--crm-border-default)] bg-[#E5E9F1] text-[color:var(--crm-text-secondary)] font-mono font-bold text-xs">
@@ -310,12 +310,11 @@ function NewLeadForm() {
                   </span>
                   <input
                     type="text"
-                    required
                     maxLength={10}
                     value={formData.mobile}
                     onChange={(e) => handleInputChange('mobile', e.target.value)}
                     onBlur={() => handleBlur('mobile')}
-                    placeholder="9825012345"
+                    placeholder="9825012345 (optional)"
                     className={`w-full px-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-r-xl text-xs font-mono font-bold text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.mobile && errors.mobile
                         ? 'border-rose-400 bg-rose-50/20'
@@ -336,7 +335,7 @@ function NewLeadForm() {
               {/* Field 4: Email Address */}
               <div>
                 <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
-                  Email Address <span className="text-rose-500">*</span>
+                  Email Address <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[color:var(--crm-text-tertiary)]">
@@ -344,11 +343,10 @@ function NewLeadForm() {
                   </div>
                   <input
                     type="email"
-                    required
                     value={formData.email}
                     onChange={(e) => handleInputChange('email', e.target.value)}
                     onBlur={() => handleBlur('email')}
-                    placeholder="name@company.com"
+                    placeholder="name@company.com (optional)"
                     className={`w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 transition ${
                       touched.email && errors.email
                         ? 'border-rose-400 bg-rose-50/20'
