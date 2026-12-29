@@ -1,13 +1,14 @@
 'use client';
 
 import { DateInput } from '@/components/ui/DateInput';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, FilePlus2, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
-import { accountsApi, inr, errMsg } from '../../../lib/accountsApi';
+import { accountsApi, downloadCSV, inr, errMsg } from '../../../lib/accountsApi';
 import { PageHeader, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Field } from '../../../components/accounting/AccUI';
 import { NumInput } from '@/components/ui/NumInput';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 
 type Line = { ledger_id: string; debit: string; credit: string; narration: string };
 const TYPES = ['Payment', 'Receipt', 'Journal', 'Contra'] as const;
@@ -26,6 +27,19 @@ export default function VoucherEntryPage() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
   const [notice, setNotice] = useState<{ voucherNo: string; type: string; amount: number; message: string } | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detailedView, setDetailedView] = useState(false);
+  const dateRef = useRef<HTMLInputElement>(null);
+
+  // Pick up ?type=Contra|Payment|Receipt|Journal when navigated by Tally keys (F4–F7)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const t = new URLSearchParams(window.location.search).get('type');
+    if (t) {
+      const match = TYPES.find((x) => x.toLowerCase() === t.toLowerCase());
+      if (match) setType(match);
+    }
+  }, []);
 
   const ledgers = useMemo(() => data?.ledgers || [], [data]);
   const ledgerById = useMemo(() => new Map(ledgers.map((l) => [String(l.id), l])), [ledgers]);
@@ -149,6 +163,143 @@ export default function VoucherEntryPage() {
     } catch (e) { toast.error(errMsg(e)); }
   };
 
+  const duplicateVoucher = (v: any) => {
+    const vType = (TYPES.includes(v.voucher_type) ? v.voucher_type : 'Journal') as (typeof TYPES)[number];
+    const vLines: any[] = v.lines || [];
+    setEditing(null);
+    setType(vType);
+    setDate(today());
+    setReference(v.reference ? `${v.reference}-COPY` : '');
+    setNarration(v.narration || '');
+    if (vType === 'Payment' || vType === 'Receipt') {
+      const bankIdx = vLines.findIndex((ln) =>
+        cashBankIds.has(String(ln.ledger_id)) &&
+        (vType === 'Payment' ? Number(ln.credit) > 0 : Number(ln.debit) > 0)
+      );
+      if (bankIdx >= 0) {
+        setAccount(String(vLines[bankIdx].ledger_id));
+        const rest = vLines.filter((_, idx) => idx !== bankIdx).map((ln) => ({
+          ledger_id: String(ln.ledger_id || ''),
+          debit: String(vType === 'Payment' ? (ln.debit || '') : (ln.credit || '')),
+          credit: '',
+          narration: ln.narration || '',
+        }));
+        setLines(rest.length >= 2 ? rest : [...rest, blank()]);
+      } else {
+        setAccount('');
+        setLines(vLines.length >= 2 ? vLines.map((ln) => ({ ledger_id: String(ln.ledger_id || ''), debit: String(ln.debit || ln.credit || ''), credit: '', narration: ln.narration || '' })) : [blank(), blank()]);
+      }
+    } else {
+      setAccount('');
+      setLines(vLines.length >= 2
+        ? vLines.map((ln) => ({ ledger_id: String(ln.ledger_id || ''), debit: String(Number(ln.debit) > 0 ? ln.debit : ''), credit: String(Number(ln.credit) > 0 ? ln.credit : ''), narration: ln.narration || '' }))
+        : [blank(), blank()]);
+    }
+    toast.info(`Duplicated ${v.voucher_no} — review & press Ctrl+A to post.`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const getTargetVoucher = () => {
+    const list: any[] = data?.vouchers || [];
+    const editable = list.filter((v) => !String(v.voucher_no).startsWith('DEP-') && String(v.status || '').toLowerCase() !== 'reversed' && !String(v.narration || '').startsWith('Reversal of '));
+    if (selectedId) {
+      const hit = editable.find((v) => v.id === selectedId);
+      if (hit) return hit;
+    }
+    return editable[0] || null;
+  };
+
+  const exportVouchersCsv = () => {
+    const list: any[] = data?.vouchers || [];
+    downloadCSV('vouchers.csv', [['Voucher', 'Type', 'Date', 'Status', 'Narration', 'Amount'], ...list.map((v) => [v.voucher_no, v.voucher_type, v.voucher_date, v.status || 'Posted', v.narration || '', v.total_amount || 0])]);
+  };
+
+  useTallyAction((d: { action: string; payload?: any }) => {
+    switch (d.action) {
+      case 'switch-type': {
+        const next = TYPES.find((x) => x.toLowerCase() === String(d.payload || '').toLowerCase());
+        if (next) {
+          if (editing) {
+            toast.warning('Finish or cancel edit (Alt+X) before switching voucher type.');
+          } else {
+            onType(next);
+            toast.info(`Switched to ${next} voucher`);
+          }
+          return true;
+        }
+        return false;
+      }
+      case 'change-date':
+        if (d.payload) { setDate(String(d.payload)); return true; }
+        dateRef.current?.focus();
+        return true;
+      case 'save':
+        submit();
+        return true;
+      case 'add':
+        reset();
+        toast.info('Ready for new voucher (Alt+A).');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return true;
+      case 'insert':
+        setLines((ls) => [...ls, blank()]);
+        toast.info('Added voucher line (Alt+I).');
+        return true;
+      case 'change-mode': {
+        if (editing) { toast.warning('Cancel edit before changing voucher mode.'); return true; }
+        const idx = TYPES.indexOf(type);
+        const next = TYPES[(idx + 1) % TYPES.length];
+        onType(next);
+        toast.info(`Mode: ${next} voucher (Ctrl+H)`);
+        return true;
+      }
+      case 'alter': {
+        const target = getTargetVoucher();
+        if (target) startEdit(target);
+        else toast.info('No editable voucher found.');
+        return true;
+      }
+      case 'duplicate': {
+        const target = getTargetVoucher();
+        if (target) duplicateVoucher(target);
+        else toast.info('No voucher found to duplicate.');
+        return true;
+      }
+      case 'delete': {
+        const target = getTargetVoucher();
+        if (target) reverse(target);
+        else toast.info('No reversible voucher found.');
+        return true;
+      }
+      case 'cancel':
+        if (editing) { reset(); toast.info('Edit cancelled.'); return true; }
+        {
+          const target = getTargetVoucher();
+          if (target) reverse(target);
+          else toast.info('Nothing to cancel.');
+        }
+        return true;
+      case 'toggle-detail':
+        setDetailedView((v) => {
+          toast.info(!v ? 'Detailed view ON (Alt+F1)' : 'Condensed view ON (Alt+F1)');
+          return !v;
+        });
+        return true;
+      case 'detail-on':
+        setDetailedView(true);
+        toast.info('Detailed view ON (Alt+F5)');
+        return true;
+      case 'export':
+        exportVouchersCsv();
+        return true;
+      case 'print':
+        window.print();
+        return true;
+      default:
+        return false;
+    }
+  });
+
   const LedgerSelect = ({ value, onChange, list }: { value: string; onChange: (v: string) => void; list: any[] }) => (
     <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value)} aria-label="Ledger">
       <option value="">Select ledger…</option>
@@ -191,7 +342,7 @@ export default function VoucherEntryPage() {
               )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <Field label="Date"><DateInput className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+              <Field label="Date (F2)"><DateInput ref={dateRef as any} data-tally-date className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
               <Field label="Reference / Cheque / UTR"><input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
               {simple && <Field label={type === 'Payment' ? 'Paid from (Cash / Bank) *' : 'Received in (Cash / Bank) *'}><LedgerSelect value={account} onChange={setAccount} list={cashBank} /></Field>}
             </div>
@@ -244,11 +395,14 @@ export default function VoucherEntryPage() {
             )}
 
             <Field label="Narration"><textarea className={inputCls} rows={2} value={narration} onChange={(e) => setNarration(e.target.value)} /></Field>
-            <button className={btnPrimary} onClick={submit} disabled={busy}>{busy ? 'Posting…' : editing ? `Save & update ${editing.voucher_no}` : `Post ${type} voucher`}</button>
+            <button data-tally-save className={btnPrimary} onClick={submit} disabled={busy}>{busy ? 'Posting…' : editing ? `Save & update ${editing.voucher_no} (Ctrl+A)` : `Post ${type} voucher (Ctrl+A)`}</button>
           </div>
 
           <div className={card}>
-            <div className="px-4 py-3 border-b border-[color:var(--crm-border-default)] text-xs font-bold">Recent vouchers</div>
+            <div className="px-4 py-3 border-b border-[color:var(--crm-border-default)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold">Recent vouchers <span className="font-normal text-[color:var(--crm-text-secondary)]">· Click row to select (Ctrl+Enter Edit, Alt+2 Duplicate, Alt+D Reverse)</span></span>
+              <button className={btnGhost} onClick={() => setDetailedView((v) => !v)}>{detailedView ? 'Condensed (Alt+F1)' : 'Detailed (Alt+F1)'}</button>
+            </div>
             <table className="w-full">
               <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Date</th><th className={th}>Status</th><th className={th}>Narration</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}>Actions</th></tr></thead>
               <tbody>
@@ -256,8 +410,10 @@ export default function VoucherEntryPage() {
                   const isSys = String(v.voucher_no).startsWith('DEP-');
                   const isReversed = String(v.status || '').toLowerCase() === 'reversed';
                   const isReversal = String(v.narration || '').startsWith('Reversal of ');
+                  const isSelected = selectedId === v.id;
                   return (
-                    <tr key={v.id} className="border-t border-[color:var(--crm-border-default)]/50">
+                    <React.Fragment key={v.id}>
+                    <tr onClick={() => setSelectedId(v.id)} className={`border-t border-[color:var(--crm-border-default)]/50 cursor-pointer ${isSelected ? 'bg-amber-50/70' : 'hover:bg-slate-50/60'}`}>
                       <td className={`${td} font-mono`}>{v.voucher_no}</td>
                       <td className={td}>{v.voucher_type}</td>
                       <td className={td}>{v.voucher_date}</td>
@@ -281,6 +437,23 @@ export default function VoucherEntryPage() {
                         ) : <span className="text-[10px] text-slate-400">Audit locked</span>}
                       </td>
                     </tr>
+                    {detailedView && Array.isArray(v.lines) && v.lines.length > 0 && (
+                      <tr className="bg-slate-50/70">
+                        <td colSpan={7} className="px-6 py-2 text-[11px]">
+                          <div className="space-y-0.5">
+                            {v.lines.map((ln: any, li: number) => (
+                              <div key={li} className="flex items-center justify-between gap-4 border-b border-slate-200/50 last:border-b-0 py-0.5">
+                                <span className="font-medium text-slate-700">{ln.ledger_name || ledgerById.get(String(ln.ledger_id))?.name || `Ledger #${ln.ledger_id}`}</span>
+                                <span className="text-slate-500 flex-1 truncate">{ln.narration}</span>
+                                <span className="font-mono w-24 text-right text-emerald-700">{Number(ln.debit) > 0 ? `Dr ₹${inr(ln.debit, false)}` : ''}</span>
+                                <span className="font-mono w-24 text-right text-amber-700">{Number(ln.credit) > 0 ? `Cr ₹${inr(ln.credit, false)}` : ''}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   );
                 })}
                 {!data?.vouchers?.length && <tr><td colSpan={7} className={`${td} text-center text-[color:var(--crm-text-secondary)]`}>No manual vouchers yet.</td></tr>}

@@ -18,6 +18,7 @@ import { useGlassTheme, readStoredTheme, GlassAmbientBackground } from '../theme
 import { Breadcrumbs } from './Breadcrumbs';
 import { Tooltips } from './Tooltips';
 import { UmaLoader } from '@/components/common/UmaLoader';
+import { TallyShortcuts } from '../accounting/TallyShortcuts';
 
 export { isRouteAllowed };
 
@@ -203,6 +204,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* 360° Job Traceability Modal Dialog */}
       <JobTraceabilityModal />
+      {/* Tally Prime Accounting Keyboard Shortcuts */}
+      <TallyShortcuts />
     </div>
   );
 }

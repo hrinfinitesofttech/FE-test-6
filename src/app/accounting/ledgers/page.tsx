@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Plus, Database, RefreshCw } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg, downloadCSV } from '../../../lib/accountsApi';
 import { PageHeader, CsvBtn, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Modal, Field } from '../../../components/accounting/AccUI';
 import { NumInput } from '@/components/ui/NumInput';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 
 const empty = { id: 0, name: '', group: '', opening_balance: '0', opening_type: 'Dr', status: 'Active', gstin: '', pan: '', credit_days: 0, credit_limit: '0', cost_centre: '', address: '' };
 
@@ -16,10 +17,23 @@ export default function LedgerMasterPage() {
   const [grp, setGrp] = useState('');
   const [form, setForm] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const groups = data?.groups || [];
+  const groups = useMemo(() => data?.groups || [], [data]);
   const rows = useMemo(() => (data?.ledgers || []).filter((l) =>
     (!grp || String(l.group) === grp) && (!q || l.name.toLowerCase().includes(q.toLowerCase()))), [data, q, grp]);
+
+  // Open New Ledger modal automatically when launched via Alt+C (?new=1)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !groups.length) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('new') === '1') {
+      sp.delete('new');
+      const nextUrl = `${window.location.pathname}${sp.toString() ? `?${sp.toString()}` : ''}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
+      setForm({ ...empty, group: groups[0]?.id || '' });
+    }
+  }, [groups]);
 
   const save = async () => {
     if (!form.name.trim()) return toast.error('Ledger name is required');
@@ -42,6 +56,28 @@ export default function LedgerMasterPage() {
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 
+  useTallyAction((d: { action: string }) => {
+    switch (d.action) {
+      case 'new-ledger':
+        setForm({ ...empty, group: groups[0]?.id || '' });
+        return true;
+      case 'save':
+        if (form) { save(); return true; }
+        return false;
+      case 'alter':
+        if (rows[0]) { setForm({ ...rows[0] }); return true; }
+        return false;
+      case 'find':
+        searchRef.current?.focus(); searchRef.current?.select();
+        return true;
+      case 'export':
+        downloadCSV('ledgers.csv', [['Ledger', 'Group', 'Nature', 'Opening', 'Dr/Cr', 'Current balance', 'Type'], ...rows.map((l) => [l.name, l.group_name, l.nature, l.opening_balance, l.opening_type, l.balance.amount, l.balance.type])]);
+        return true;
+      default:
+        return false;
+    }
+  });
+
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
       <PageHeader icon={<BookOpen className="w-6 h-6" />} title="Ledger Master" subtitle="Accounts & groups (Capital, Loans, Assets, Sales, Purchase, Incomes, Expenses). Customers/Suppliers get their ledger automatically on first posting.">
@@ -51,7 +87,7 @@ export default function LedgerMasterPage() {
         <button className={btnPrimary} onClick={() => setForm({ ...empty, group: groups[0]?.id || '' })}><Plus className="w-3.5 h-3.5" /> New ledger</button>
       </PageHeader>
       <div className="flex gap-2">
-        <input className={`${inputCls} max-w-xs`} placeholder="Search ledger…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input ref={searchRef} className={`${inputCls} max-w-xs`} placeholder="Search ledger… (Ctrl+F)" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={`${inputCls} !w-auto`} value={grp} onChange={(e) => setGrp(e.target.value)}>
           <option value="">All groups</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.parent_name ? `${g.parent_name} › ` : ''}{g.name}</option>)}
         </select>
@@ -102,7 +138,7 @@ export default function LedgerMasterPage() {
             </div>
             <Field label="Status"><select className={inputCls} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option>Active</option><option>Inactive</option></select></Field>
             <p className="text-[11px] text-[color:var(--crm-text-secondary)]">Opening balance applies to Balance Sheet accounts only (assets, liabilities, capital). Income/expense ledgers start from zero each year.</p>
-            <button className={btnPrimary} onClick={save}>Save ledger</button>
+            <button data-tally-save className={btnPrimary} onClick={save}>Save ledger (Ctrl+A)</button>
           </div>
         </Modal>
       )}
