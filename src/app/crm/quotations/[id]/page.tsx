@@ -109,6 +109,7 @@ export default function QuotationDetailPage() {
   const [showPoModal, setShowPoModal] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [targetEmail, setTargetEmail] = useState('');
+  const [emailModalError, setEmailModalError] = useState('');
   const [poNumber, setPoNumber] = useState('');
   const [poDate, setPoDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [poStart, setPoStart] = useState('');
@@ -271,6 +272,7 @@ export default function QuotationDetailPage() {
     }
 
     setIsSendingEmail(true);
+    setEmailModalError('');
     showFeedback('info', `Dispatching quotation proposal to ${recipient}...`, 0);
 
     try {
@@ -295,23 +297,25 @@ export default function QuotationDetailPage() {
 
       const res = await api.crm.quotations.sendEmail(quotation.id, recipient, enrichedQuotation);
 
-      setShowEmailModal(false);
-
       if (res && res.success === false) {
-        showFeedback(
-          'error',
-          `Quotation updated with ${recipient}, but SMTP dispatch reported: ${res.error || 'Server SMTP transport unavailable'}.`,
-          10000
-        );
+        const errMsg = res.error || 'Server SMTP transport unavailable.';
+        setEmailModalError(errMsg);
+        toast.error('Email Not Sent', errMsg);
+        showFeedback('error', `Email not sent to ${recipient}: ${errMsg}`, 10000);
       } else {
-        // Update quotation status to sent in local context
+        setShowEmailModal(false);
+        setEmailModalError('');
+        // Update quotation status to sent in local context only after confirmed send
         updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'sent');
         const pdfNotice = res?.pdfFilename ? ` with attached official PDF (${res.pdfFilename})` : ' with attached official PDF';
+        toast.success('Email Sent', `Quotation sent to ${recipient}.`);
         showFeedback('success', `Quotation ${quotation.quotationNumber} (${currentRev.revisionNumber}) email successfully sent to ${recipient}${pdfNotice}!`, 7000);
       }
     } catch (err: any) {
       console.warn('Backend email dispatch notice:', err);
       const errDetail = err?.data?.error || err?.message || 'SMTP server error.';
+      setEmailModalError(errDetail);
+      toast.error('Email Not Sent', errDetail);
       showFeedback('error', `Email sending error: ${errDetail}`, 10000);
     } finally {
       setIsSendingEmail(false);
@@ -1128,7 +1132,7 @@ export default function QuotationDetailPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowEmailModal(false)}
+                onClick={() => { setShowEmailModal(false); setEmailModalError(''); }}
                 className="text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] text-lg font-bold p-1 cursor-pointer"
               >
                 ✕
@@ -1172,7 +1176,7 @@ export default function QuotationDetailPage() {
                     type="email"
                     required
                     value={targetEmail}
-                    onChange={(e) => setTargetEmail(e.target.value)}
+                    onChange={(e) => { setTargetEmail(e.target.value); if (emailModalError) setEmailModalError(''); }}
                     placeholder="Enter customer email address"
                     className="w-full pl-9 pr-3 py-2 bg-[color:var(--crm-bg-app)] dark:bg-[#1f1915] border border-[color:var(--crm-border-default)] rounded-lg font-mono text-sm font-semibold text-[color:var(--crm-text-primary)] dark:text-white focus:outline-none focus:border-crm-brand-700"
                   />
@@ -1182,10 +1186,20 @@ export default function QuotationDetailPage() {
                 </p>
               </div>
 
+              {emailModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                  <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0 break-words">
+                    <div className="font-bold">Email could not be sent</div>
+                    <div className="mt-0.5 leading-relaxed">{emailModalError}</div>
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 pt-2 border-t border-[color:var(--crm-border-default)]">
                 <button
                   type="button"
-                  onClick={() => setShowEmailModal(false)}
+                  onClick={() => { setShowEmailModal(false); setEmailModalError(''); }}
                   disabled={isSendingEmail}
                   className="px-4 py-2 border border-[color:var(--crm-border-default)] rounded-lg font-semibold text-[color:var(--crm-text-secondary)] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
