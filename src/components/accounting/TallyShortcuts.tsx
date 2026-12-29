@@ -239,11 +239,12 @@ export function TallyShortcuts() {
           target.isContentEditable);
 
       const key = (e.key || '').toLowerCase();
+      const code = e.code || '';
       const alt = e.altKey;
       const ctrl = e.ctrlKey || e.metaKey;
 
       // Esc always closes open Tally modals first
-      if (key === 'escape') {
+      if (key === 'escape' || code === 'Escape') {
         if (modal) {
           e.preventDefault();
           setModal(null);
@@ -256,52 +257,52 @@ export function TallyShortcuts() {
         return;
       }
 
-      // Function keys (without modifiers)
-      if (!alt && !ctrl && !e.shiftKey) {
-        if (key === 'f2') { e.preventDefault(); runShortcut('f2'); return; }
-        if (key === 'f4') { e.preventDefault(); runShortcut('f4'); return; }
-        if (key === 'f5') { e.preventDefault(); runShortcut('f5'); return; }
-        if (key === 'f6') { e.preventDefault(); runShortcut('f6'); return; }
-        if (key === 'f7') { e.preventDefault(); runShortcut('f7'); return; }
-        if (key === 'f8') { e.preventDefault(); runShortcut('f8'); return; }
-        if (key === 'f9') { e.preventDefault(); runShortcut('f9'); return; }
-        if (key === 'f10') { e.preventDefault(); runShortcut('f10'); return; }
-        if (key === 'f11' && inAccounting) { e.preventDefault(); runShortcut('f11'); return; }
-        if (key === 'f12' && inAccounting) { e.preventDefault(); runShortcut('f12'); return; }
+      // Function keys (scoped to Accounting so F5 browser refresh works normally elsewhere!)
+      if (inAccounting && !alt && !ctrl && !e.shiftKey) {
+        if (key === 'f2' || code === 'F2') { e.preventDefault(); runShortcut('f2'); return; }
+        if (key === 'f4' || code === 'F4') { e.preventDefault(); runShortcut('f4'); return; }
+        if (key === 'f5' || code === 'F5') { e.preventDefault(); runShortcut('f5'); return; }
+        if (key === 'f6' || code === 'F6') { e.preventDefault(); runShortcut('f6'); return; }
+        if (key === 'f7' || code === 'F7') { e.preventDefault(); runShortcut('f7'); return; }
+        if (key === 'f8' || code === 'F8') { e.preventDefault(); runShortcut('f8'); return; }
+        if (key === 'f9' || code === 'F9') { e.preventDefault(); runShortcut('f9'); return; }
+        if (key === 'f10' || code === 'F10') { e.preventDefault(); runShortcut('f10'); return; }
+        if (key === 'f11' || code === 'F11') { e.preventDefault(); runShortcut('f11'); return; }
+        if (key === 'f12' || code === 'F12') { e.preventDefault(); runShortcut('f12'); return; }
       }
 
-      // Alt + Function keys
-      if (alt && !ctrl) {
-        if (key === 'f1') { e.preventDefault(); runShortcut('alt-f1'); return; }
-        if (key === 'f2') { e.preventDefault(); runShortcut('alt-f2'); return; }
-        if (key === 'f5') { e.preventDefault(); runShortcut('alt-f5'); return; }
-        if (key === 'f12') { e.preventDefault(); runShortcut('alt-f12'); return; }
-        if (key === 'g') { e.preventDefault(); runShortcut('alt-g'); return; }
-        if (key === 'k') { e.preventDefault(); runShortcut('alt-k'); return; }
-        if (key === 'c') { e.preventDefault(); runShortcut('alt-c'); return; }
-        if (key === 'd') { e.preventDefault(); runShortcut('alt-d'); return; }
-        if (key === 'x') { e.preventDefault(); runShortcut('alt-x'); return; }
-        if (key === '2') { e.preventDefault(); runShortcut('alt-2'); return; }
-        if (key === 'i') { e.preventDefault(); runShortcut('alt-i'); return; }
-        if (key === 'a') { e.preventDefault(); runShortcut('alt-a'); return; }
-        if (key === 'e') { e.preventDefault(); runShortcut('alt-e'); return; }
-        if (key === 'p') { e.preventDefault(); runShortcut('alt-p'); return; }
-        if (key === 'm') { e.preventDefault(); runShortcut('alt-m'); return; }
+      // Alt shortcuts (scoped to Accounting; match both e.key and e.code for all keyboard layouts)
+      if (inAccounting && alt && !ctrl) {
+        if (key === 'f1' || code === 'F1') { e.preventDefault(); runShortcut('alt-f1'); return; }
+        if (key === 'f2' || code === 'F2') { e.preventDefault(); runShortcut('alt-f2'); return; }
+        if (key === 'f5' || code === 'F5') { e.preventDefault(); runShortcut('alt-f5'); return; }
+        if (key === 'f12' || code === 'F12') { e.preventDefault(); runShortcut('alt-f12'); return; }
+        if (key === 'g' || code === 'KeyG') { e.preventDefault(); runShortcut('alt-g'); return; }
+        if (key === 'k' || code === 'KeyK') { e.preventDefault(); runShortcut('alt-k'); return; }
+        if (key === 'c' || code === 'KeyC') { e.preventDefault(); runShortcut('alt-c'); return; }
+        if (key === 'd' || code === 'KeyD') { e.preventDefault(); runShortcut('alt-d'); return; }
+        if (key === 'x' || code === 'KeyX') { e.preventDefault(); runShortcut('alt-x'); return; }
+        if (key === '2' || code === 'Digit2' || code === 'Numpad2') { e.preventDefault(); runShortcut('alt-2'); return; }
+        if (key === 'i' || code === 'KeyI') { e.preventDefault(); runShortcut('alt-i'); return; }
+        if (key === 'a' || code === 'KeyA') { e.preventDefault(); runShortcut('alt-a'); return; }
+        if (key === 'e' || code === 'KeyE') { e.preventDefault(); runShortcut('alt-e'); return; }
+        if (key === 'p' || code === 'KeyP') { e.preventDefault(); runShortcut('alt-p'); return; }
+        if (key === 'm' || code === 'KeyM') { e.preventDefault(); runShortcut('alt-m'); return; }
       }
 
       // Ctrl shortcuts (careful not to break standard Select-All / browser Find outside Accounting!)
       if (ctrl && !alt) {
-        if (key === 'enter' && inAccounting) {
+        if ((key === 'enter' || code === 'Enter' || code === 'NumpadEnter') && inAccounting) {
           e.preventDefault();
           runShortcut('ctrl-enter');
           return;
         }
-        if (key === 'h' && inAccounting) {
+        if ((key === 'h' || code === 'KeyH') && inAccounting) {
           e.preventDefault();
           runShortcut('ctrl-h');
           return;
         }
-        if (key === 'a' && inAccounting) {
+        if ((key === 'a' || code === 'KeyA') && inAccounting) {
           const hasSave = !!document.querySelector('[data-tally-save]');
           if (hasSave) {
             e.preventDefault();
@@ -309,7 +310,7 @@ export function TallyShortcuts() {
           }
           return;
         }
-        if (key === 'f' && inAccounting) {
+        if ((key === 'f' || code === 'KeyF') && inAccounting) {
           const searchEl = document.querySelector<HTMLElement>('input[type="search"], input[placeholder*="Search" i]');
           if (searchEl && searchEl.offsetParent !== null) {
             e.preventDefault();
@@ -354,6 +355,7 @@ export function TallyShortcuts() {
         >
           <Keyboard className="w-3.5 h-3.5 text-amber-400" />
           <span>Tally Keys</span>
+          <span className="text-[10px] text-amber-300/90 font-mono hidden sm:inline">Alt+K</span>
         </button>
       )}
 

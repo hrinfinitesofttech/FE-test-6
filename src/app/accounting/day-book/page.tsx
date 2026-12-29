@@ -25,15 +25,6 @@ export default function DayBookPage() {
   const [detailed, setDetailed] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams(window.location.search);
-    const f = sp.get('from');
-    const t = sp.get('to');
-    if (f) setFrom(f);
-    if (t) setTo(t);
-  }, []);
-
   const run = async (overrideFrom?: string, overrideTo?: string) => {
     const f = overrideFrom ?? from;
     const t = overrideTo ?? to;
@@ -45,7 +36,26 @@ export default function DayBookPage() {
       } else setResult(await accountsApi.dayBook({ from: f, to: t, voucher_type: vt, q }));
     } catch (e) { setError(errMsg(e)); toast.error(errMsg(e)); } finally { setLoading(false); }
   };
-  useEffect(() => { setResult(null); if (mode === 'daybook') run(); /* eslint-disable-next-line */ }, [mode]);
+
+  useEffect(() => {
+    setResult(null);
+    if (mode !== 'daybook') return;
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const f = sp.get('from');
+      const t = sp.get('to');
+      if (f || t) {
+        const nf = f || from;
+        const nt = t || to;
+        setFrom(nf);
+        setTo(nt);
+        run(nf, nt);
+        return;
+      }
+    }
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   const exportCsv = () => {
     if (!result) return;

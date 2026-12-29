@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
 import { accountsApi, errMsg, inr } from '../../../lib/accountsApi';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 import {
   FileSpreadsheet,
   Plus,
@@ -33,6 +34,7 @@ export default function JournalEntriesPage() {
   const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [voucherDate, setVoucherDate] = useState(today());
   const [reference, setReference] = useState('');
@@ -218,6 +220,58 @@ export default function JournalEntriesPage() {
     });
   };
 
+  useTallyAction((d: { action: string; payload?: any }) => {
+    const editableVouchers = filteredVouchers.filter((v) => String(v.status || 'Posted').toLowerCase() !== 'reversed');
+    switch (d.action) {
+      case 'add':
+        handleOpenModal();
+        return true;
+      case 'insert':
+        if (isModalOpen) { handleAddLine(); return true; }
+        handleOpenModal();
+        return true;
+      case 'save':
+        if (isModalOpen) {
+          handleSubmit({ preventDefault: () => {} } as React.FormEvent);
+          return true;
+        }
+        return false;
+      case 'cancel':
+        if (isModalOpen) { setIsModalOpen(false); setEditing(null); return true; }
+        if (editableVouchers[0]) { handleReverse(editableVouchers[0]); return true; }
+        return false;
+      case 'delete':
+        if (editableVouchers[0]) { handleReverse(editableVouchers[0]); return true; }
+        toast.info('No reversible Journal Voucher found.');
+        return true;
+      case 'alter':
+        if (editableVouchers[0]) { handleEditVoucher(editableVouchers[0]); return true; }
+        toast.info('No editable Journal Voucher found.');
+        return true;
+      case 'duplicate':
+        if (editableVouchers[0]) {
+          handleEditVoucher(editableVouchers[0]);
+          setEditing(null);
+          setVoucherDate(today());
+          toast.info(`Duplicated ${editableVouchers[0].voucher_no} — review & save (Alt+2).`);
+          return true;
+        }
+        return false;
+      case 'change-date':
+        if (d.payload) { setVoucherDate(String(d.payload)); return true; }
+        return false;
+      case 'find':
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return true;
+      case 'print':
+        window.print();
+        return true;
+      default:
+        return false;
+    }
+  });
+
   return (
     <div className="p-6 space-y-5 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
       {/* Header */}
@@ -269,8 +323,9 @@ export default function JournalEntriesPage() {
         <div className="relative w-80">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--crm-text-secondary)]" />
           <input
+            ref={searchInputRef}
             type="text"
-            placeholder="Search JV no, narration..."
+            placeholder="Search JV no, narration... (Ctrl+F)"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl pl-9 pr-4 py-2 text-xs text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-600"
@@ -603,6 +658,7 @@ export default function JournalEntriesPage() {
               <div className="flex justify-end gap-2 pt-3 border-t border-[color:var(--crm-border-default)]">
                 <button
                   type="button"
+                  data-tally-close
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-[color:var(--crm-bg-app)] hover:bg-slate-200 text-[color:var(--crm-text-secondary)] font-semibold cursor-pointer"
                 >
@@ -610,10 +666,11 @@ export default function JournalEntriesPage() {
                 </button>
                 <button
                   type="submit"
+                  data-tally-save
                   disabled={!isBalanced || busy}
                   className="px-4 py-2 rounded-xl font-bold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-md cursor-pointer"
                 >
-                  {busy ? 'Posting…' : editing ? `Save & Update ${editing.voucher_no}` : 'Post Journal Voucher'}
+                  {busy ? 'Posting…' : editing ? `Save & Update ${editing.voucher_no} (Ctrl+A)` : 'Post Journal Voucher (Ctrl+A)'}
                 </button>
               </div>
             </form>

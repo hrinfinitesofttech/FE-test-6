@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { TrendingUp } from 'lucide-react';
 import { accountsApi, currentFY, inr, downloadCSV } from '../../../../lib/accountsApi';
+import { toast } from '../../../../context/ToastContext';
 import { PageHeader, FYSelect, PrintBtn, CsvBtn, Loading, ErrorBox, useAsync, card, td, num, CompanyHeader } from '../../../../components/accounting/AccUI';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 
 type Row = { label: string; amount: number; sub?: boolean; bold?: boolean; items?: { name: string; amount: number }[] };
 
@@ -32,6 +35,7 @@ function Side({ title, rows, total }: { title: string; rows: Row[]; total: numbe
 }
 
 export default function ProfitLossPage() {
+  const router = useRouter();
   const [fy, setFy] = useState(currentFY());
   const [detail, setDetail] = useState(true);
   const { data, loading, error, reload } = useAsync<any>(() => accountsApi.profitLoss(fy), [fy]);
@@ -69,6 +73,36 @@ export default function ProfitLossPage() {
       ...plDr.map((r) => ['P&L Dr', r.label, r.amount]), ...plCr.map((r) => ['P&L Cr', r.label, r.amount]),
     ]);
   };
+
+  useTallyAction((d: { action: string; payload?: any }) => {
+    switch (d.action) {
+      case 'toggle-detail':
+        setDetail((v) => { toast.info(!v ? 'Detailed ledger view ON (Alt+F1)' : 'Condensed view ON (Alt+F1)'); return !v; });
+        return true;
+      case 'detail-on':
+        setDetail(true); toast.info('Detailed ledger view ON (Alt+F5)');
+        return true;
+      case 'change-mode':
+        router.push('/accounting/reports/balance-sheet');
+        return true;
+      case 'period': {
+        const dt = d.payload?.from ? new Date(d.payload.from) : null;
+        if (dt && !Number.isNaN(dt.getTime())) {
+          const y = dt.getMonth() >= 3 ? dt.getFullYear() : dt.getFullYear() - 1;
+          const nextFy = `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+          setFy(nextFy); toast.info(`P&L FY set to ${nextFy}`);
+          return true;
+        }
+        return false;
+      }
+      case 'export':
+        exportCsv(); return true;
+      case 'print':
+        window.print(); return true;
+      default:
+        return false;
+    }
+  });
 
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">

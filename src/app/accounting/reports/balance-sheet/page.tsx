@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Building2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { accountsApi, currentFY, inr, downloadCSV } from '../../../../lib/accountsApi';
+import { toast } from '../../../../context/ToastContext';
 import { PageHeader, FYSelect, PrintBtn, CsvBtn, Loading, ErrorBox, useAsync, card, td, num, CompanyHeader } from '../../../../components/accounting/AccUI';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 
 const Head = ({ label, amount }: { label: string; amount?: number }) => (
   <tr className="bg-blue-50/60"><td className={`${td} font-bold`}>{label}</td><td className={`${td} ${num} font-bold`}>{amount === undefined ? '' : inr(amount)}</td></tr>
@@ -13,6 +16,7 @@ const Item = ({ label, amount, indent = 1 }: { label: string; amount: number; in
 );
 
 export default function BalanceSheetPage() {
+  const router = useRouter();
   const [fy, setFy] = useState(currentFY());
   const { data, loading, error, reload } = useAsync<any>(() => accountsApi.balanceSheet(fy), [fy]);
   const L = data?.liabilities, A = data?.assets;
@@ -32,6 +36,30 @@ export default function BalanceSheetPage() {
     rows.push(['', '', 'Total Liabilities', L.total], ['', '', 'Total Assets', A.total]);
     downloadCSV(`balance-sheet-${fy}.csv`, rows);
   };
+
+  useTallyAction((d: { action: string; payload?: any }) => {
+    switch (d.action) {
+      case 'change-mode':
+        router.push('/accounting/reports/trial-balance');
+        return true;
+      case 'period': {
+        const dt = d.payload?.from ? new Date(d.payload.from) : null;
+        if (dt && !Number.isNaN(dt.getTime())) {
+          const y = dt.getMonth() >= 3 ? dt.getFullYear() : dt.getFullYear() - 1;
+          const nextFy = `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+          setFy(nextFy); toast.info(`Balance Sheet FY set to ${nextFy}`);
+          return true;
+        }
+        return false;
+      }
+      case 'export':
+        exportCsv(); return true;
+      case 'print':
+        window.print(); return true;
+      default:
+        return false;
+    }
+  });
 
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">

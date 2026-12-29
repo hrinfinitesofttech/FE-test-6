@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Scale, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { accountsApi, currentFY, inr, downloadCSV } from '../../../../lib/accountsApi';
+import { toast } from '../../../../context/ToastContext';
 import { PageHeader, FYSelect, PrintBtn, CsvBtn, Loading, ErrorBox, useAsync, card, th, td, num, CompanyHeader } from '../../../../components/accounting/AccUI';
+import { useTallyAction } from '@/lib/tallyShortcuts';
 
 const SECTIONS: { title: string; top: string[] }[] = [
   { title: 'Capital, Loans & Liabilities', top: ['Capital Account', 'Profit & Loss A/c', 'Loans (Liability)', 'Current Liabilities'] },
@@ -15,6 +18,7 @@ const SECTIONS: { title: string; top: string[] }[] = [
 ];
 
 export default function TrialBalancePage() {
+  const router = useRouter();
   const [fy, setFy] = useState(currentFY());
   const [hideZero, setHideZero] = useState(true);
   const { data, loading, error, reload } = useAsync<any>(() => accountsApi.trialBalance(fy), [fy]);
@@ -40,6 +44,36 @@ export default function TrialBalancePage() {
       ['', 'TOTAL', '', '', data.total_dr, data.total_cr],
     ]);
   };
+
+  useTallyAction((d: { action: string; payload?: any }) => {
+    switch (d.action) {
+      case 'toggle-detail':
+        setHideZero((v) => { toast.info(v ? 'Detailed view: showing zero ledgers (Alt+F1)' : 'Condensed view: hiding zero ledgers (Alt+F1)'); return !v; });
+        return true;
+      case 'detail-on':
+        setHideZero(false); toast.info('Detailed view ON (Alt+F5)');
+        return true;
+      case 'change-mode':
+        router.push('/accounting/reports/profit-loss');
+        return true;
+      case 'period': {
+        const dt = d.payload?.from ? new Date(d.payload.from) : null;
+        if (dt && !Number.isNaN(dt.getTime())) {
+          const y = dt.getMonth() >= 3 ? dt.getFullYear() : dt.getFullYear() - 1;
+          const nextFy = `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+          setFy(nextFy); toast.info(`Trial Balance FY set to ${nextFy}`);
+          return true;
+        }
+        return false;
+      }
+      case 'export':
+        exportCsv(); return true;
+      case 'print':
+        window.print(); return true;
+      default:
+        return false;
+    }
+  });
 
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
