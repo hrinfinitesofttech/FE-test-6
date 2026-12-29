@@ -599,7 +599,7 @@ interface ERPContextType {
   addLead: (leadData: Omit<Lead, 'id' | 'leadNo' | 'createdDate'>) => Promise<Lead>;
   updateLead: (id: string, leadData: Partial<Lead>) => Promise<void> | void;
   deleteLead: (id: string) => Promise<void> | void;
-  convertLeadToCustomer: (leadId: string) => { customer: Customer; enquiry?: Enquiry; opportunity?: Opportunity };
+  convertLeadToCustomer: (leadId: string) => Promise<{ customer: Customer; enquiry?: Enquiry; opportunity?: Opportunity }>;
 
   customers: Customer[];
   addCustomer: (custData: Omit<Customer, 'id' | 'customerCode' | 'createdDate'>) => Customer;
@@ -1531,7 +1531,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         additionalContacts: Array.isArray(item.additionalContacts) ? item.additionalContacts : (Array.isArray(item.additional_contacts) ? item.additional_contacts : []),
         email: item.email || '',
         whatsapp: item.whatsapp || '',
-        productName: (product && product !== 'Equipment' && product !== 'Industrial Process Equipment' && product !== 'Process Equipment') ? product : (item.productName && item.productName !== 'Equipment' && item.productName !== 'Industrial Process Equipment' ? item.productName : ''),
+        productName: (product && product !== 'Equipment' && product !== 'Industrial Process Equipment' && product !== 'Process Equipment')
+          ? product
+          : (item.productName && item.productName !== 'Equipment' && item.productName !== 'Industrial Process Equipment' && item.productName !== 'Process Equipment')
+          ? item.productName
+          : (item.machineType || item.machine_type || ''),
         machineType: item.machineType || item.machine_type || '',
         quantity: Number(item.quantity) || 0,
         capacity: item.capacity || '',
@@ -6609,10 +6613,19 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
-    logAction('CREATE', 'CRM', 'Leads', newLead.id, `New Lead for ${newLead.companyName} (${newLead.productName})`);
+    const leadEquip =
+      (newLead.productName && newLead.productName !== 'Process Equipment' && newLead.productName !== 'Industrial Process Equipment'
+        ? newLead.productName
+        : '') ||
+      newLead.machineType ||
+      newLead.productName ||
+      '';
+    logAction('CREATE', 'CRM', 'Leads', newLead.id, `New Lead for ${newLead.companyName}${leadEquip ? ` (${leadEquip})` : ''}`);
     sendNotification({
       title: 'New Lead Registered',
-      message: `${newLead.leadNo}: ${newLead.companyName} requires ${newLead.productName}.`,
+      message: leadEquip
+        ? `${newLead.leadNo}: ${newLead.companyName} requires ${leadEquip}.`
+        : `${newLead.leadNo}: New lead registered for ${newLead.companyName}.`,
       type: 'info',
       department: 'crm',
       linkUrl: `/crm/leads/${newLead.id}`,
@@ -6631,7 +6644,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         date: newLead.nextFollowUpDate,
         time: '11:00 AM',
         priority: newLead.priority === 'urgent' ? 'high' : 'medium',
-        purpose: `Initial inquiry follow-up for ${newLead.productName}`,
+        purpose: leadEquip ? `Initial inquiry follow-up for ${leadEquip}` : 'Initial inquiry follow-up',
         notes: newLead.requirementDescription || 'Lead registration initial follow-up',
         status: 'pending',
       });
@@ -6694,39 +6707,45 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const convertLeadToCustomer = (leadId: string): { customer: Customer; enquiry?: Enquiry; opportunity?: Opportunity } => {
+  const convertLeadToCustomer = async (leadId: string): Promise<{ customer: Customer; enquiry?: Enquiry; opportunity?: Opportunity }> => {
     const lead = leads.find((l) => l.id === leadId || l.leadNo === leadId);
     if (!lead) throw new Error('Lead not found');
 
-    // Create Customer
-    const custId = `CUST-2026-${String(customers.length + 1).padStart(4, '0')}`;
+    // Call backend first so Customer, Enquiry, Opportunity IDs and all address/tax fields come from the database
+    const res = await api.crm.leads.convert(lead.id);
+    const serverCust = res?.customer || res;
+    if (!serverCust?.id) {
+      throw new Error('Server did not return a converted customer record.');
+    }
+
     const newCustomer: Customer = {
-      id: custId,
-      customerCode: `CUST-${String(customers.length + 1).padStart(3, '0')}`,
-      customerType: 'company',
-      companyName: lead.companyName,
-      industry: lead.industry || 'Manufacturing',
-      gstin: lead.gstin || '24AAACX0000X1Z1',
-      pan: lead.gstin ? lead.gstin.slice(2, 12) : 'AAACX0000X',
-      website: lead.website || '',
-      contactPerson: lead.contactPerson,
-      designation: lead.designation,
-      mobile: lead.mobile,
-      email: lead.email,
-      whatsapp: lead.whatsapp,
-      billingAddress: lead.address,
-      shippingAddress: lead.address,
-      city: lead.city,
-      state: lead.state,
-      country: lead.country,
-      pincode: lead.pincode,
-      paymentTerms: '30% Advance, 70% against Dispatch',
-      creditLimit: 10000000,
-      currency: 'INR (₹)',
-      category: 'gold',
-      assignedSalesPerson: lead.assignedSalesPersonName,
-      createdDate: new Date().toISOString().split('T')[0],
+      id: serverCust.id,
+      customerCode: serverCust.customerCode || serverCust.customer_code || serverCust.id,
+      customerType: serverCust.customerType || serverCust.customer_type || 'company',
+      companyName: serverCust.companyName || serverCust.company_name || lead.companyName,
+      industry: serverCust.industry || lead.industry || 'Manufacturing',
+      gstin: serverCust.gstin ?? lead.gstin ?? '',
+      pan: serverCust.pan || (serverCust.gstin && String(serverCust.gstin).length >= 12 ? String(serverCust.gstin).slice(2, 12) : '') || '',
+      website: serverCust.website ?? lead.website ?? '',
+      contactPerson: serverCust.contactPerson || serverCust.contact_person || lead.contactPerson,
+      designation: serverCust.designation ?? lead.designation ?? '',
+      mobile: serverCust.mobile ?? lead.mobile ?? '',
+      email: serverCust.email ?? lead.email ?? '',
+      whatsapp: serverCust.whatsapp ?? lead.whatsapp ?? '',
+      billingAddress: serverCust.billingAddress || serverCust.billing_address || lead.address || '',
+      shippingAddress: serverCust.shippingAddress || serverCust.shipping_address || lead.address || '',
+      city: serverCust.city || lead.city || '',
+      state: serverCust.state || lead.state || '',
+      country: serverCust.country || lead.country || 'India',
+      pincode: serverCust.pincode || lead.pincode || '',
+      paymentTerms: serverCust.paymentTerms || serverCust.payment_terms || '30% advance, balance against PI',
+      creditLimit: Number(serverCust.creditLimit ?? serverCust.credit_limit ?? 0),
+      currency: serverCust.currency || 'INR (₹)',
+      category: serverCust.category || 'standard',
+      assignedSalesPerson: serverCust.assignedSalesPerson || serverCust.assigned_sales_person || lead.assignedSalesPersonName,
+      createdDate: serverCust.createdDate || serverCust.created_date || new Date().toISOString().split('T')[0],
     };
+
     setCustomers((prev) => {
       const updated = deduplicateCustomers([newCustomer, ...prev]);
       if (typeof window !== 'undefined') {
@@ -6735,43 +6754,71 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    // Create Opportunity
-    const oppNo = getNextDocNumber('opportunity');
-    const newOpp: Opportunity = {
-      id: oppNo,
-      opportunityNo: oppNo,
-      leadId: lead.id,
-      customerId: newCustomer.id,
-      customerName: newCustomer.companyName,
-      machineProduct: lead.productName,
-      estimatedValue: lead.budget || 3500000,
-      expectedClosingDate: lead.expectedDelivery || new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      salesPersonId: lead.assignedSalesPersonId,
-      salesPersonName: lead.assignedSalesPersonName,
-      probability: 60,
-      stage: 'requirement',
-      remarks: `Converted from Lead ${lead.leadNo}`,
-    };
-    setOpportunities((prev) => {
-      const updated = [newOpp, ...prev.filter((o) => o.id !== newOpp.id && o.opportunityNo !== newOpp.opportunityNo)];
+    const serverOpp = res?.opportunity;
+    let newOpp: Opportunity | undefined;
+    if (serverOpp?.id) {
+      newOpp = {
+        ...serverOpp,
+        id: serverOpp.id,
+        opportunityNo: serverOpp.opportunityNo || serverOpp.opportunity_no || serverOpp.id,
+        leadId: serverOpp.leadId || serverOpp.lead_id || lead.id,
+        customerId: serverOpp.customerId || serverOpp.customer_id || newCustomer.id,
+        customerName: serverOpp.customerName || serverOpp.customer_name || newCustomer.companyName,
+      };
+      setOpportunities((prev) => {
+        const updated = [newOpp!, ...prev.filter((o) => o.id !== newOpp!.id && o.opportunityNo !== newOpp!.opportunityNo)];
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_opportunities', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+    }
+
+    const serverEnq = res?.enquiry;
+    let newEnq: Enquiry | undefined;
+    if (serverEnq?.id) {
+      newEnq = {
+        ...serverEnq,
+        id: serverEnq.id,
+        enquiryNo: serverEnq.enquiryNo || serverEnq.enquiry_no || serverEnq.id,
+      };
+      setEnquiries((prev) => {
+        const updated = [newEnq!, ...prev.filter((e) => e.id !== newEnq!.id && e.enquiryNo !== newEnq!.enquiryNo)];
+        if (typeof window !== 'undefined') {
+          try { localStorage.setItem('UMA_ERP_enquiries', JSON.stringify(updated)); } catch (_) {}
+        }
+        return updated;
+      });
+    }
+
+    invalidateApiCache('leads');
+    invalidateApiCache('customers');
+    invalidateApiCache('enquiries');
+    invalidateApiCache('opportunities');
+
+    // Update local lead state to match backend (backend already updated status & converted_*_id)
+    setLeads((prev) => {
+      const updated = deduplicateLeads(
+        prev.map((l) =>
+          l.id === lead.id || l.leadNo === lead.leadNo
+            ? {
+                ...l,
+                status: 'won',
+                convertedCustomerId: newCustomer.id,
+                convertedOpportunityId: newOpp?.id || l.convertedOpportunityId,
+                convertedEnquiryId: newEnq?.id || l.convertedEnquiryId,
+              }
+            : l
+        )
+      );
       if (typeof window !== 'undefined') {
-        try { localStorage.setItem('UMA_ERP_opportunities', JSON.stringify(updated)); } catch (_) {}
+        try { localStorage.setItem('UMA_ERP_leads', JSON.stringify(updated)); } catch (_) {}
       }
       return updated;
     });
 
-    // Update Lead to 'won' (Converted)
-    updateLead(lead.id, {
-      status: 'won',
-      convertedCustomerId: newCustomer.id,
-      convertedOpportunityId: newOpp.id,
-    });
-
-    // Asynchronously trigger lead conversion on PythonAnywhere backend
-    api.crm.leads.convert(lead.id).catch((err) => console.warn('Failed to sync lead conversion on backend:', err));
-
-    logAction('APPROVE', 'CRM', 'Convert Lead', lead.id, `Converted lead to Customer ${newCustomer.companyName}, Opportunity ${oppNo}`);
-    return { customer: newCustomer, opportunity: newOpp };
+    logAction('APPROVE', 'CRM', 'Convert Lead', lead.id, `Converted lead to Customer ${newCustomer.companyName} (${newCustomer.customerCode})${newOpp ? `, Opportunity ${newOpp.opportunityNo}` : ''}`);
+    return { customer: newCustomer, enquiry: newEnq, opportunity: newOpp };
   };
 
   // Customers
@@ -6941,54 +6988,78 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       if (existing) return existing;
     }
 
-    const enqNo = getNextDocNumber('enquiry');
+    // Call backend first so the enquiry number stored, displayed, and notified matches the database
+    const res = await api.crm.leads.convertToEnquiry(lead.id);
+    const serverEnq = res?.enquiry || res;
+    const enqNo = String(serverEnq?.enquiryNo || serverEnq?.enquiry_no || serverEnq?.id || '').trim();
+    if (!enqNo) {
+      throw new Error('Server did not return an enquiry number.');
+    }
+
+    const rawProd = String(serverEnq?.machineProduct || serverEnq?.machine_product || lead.productName || '').trim();
+    const equipLabel =
+      (rawProd && rawProd !== 'Process Equipment' && rawProd !== 'Industrial Process Equipment' ? rawProd : '') ||
+      String(serverEnq?.machineType || serverEnq?.machine_type || lead.machineType || '').trim() ||
+      rawProd;
+
     const newEnq: Enquiry = {
-      id: enqNo,
+      ...serverEnq,
+      id: serverEnq?.id || enqNo,
       enquiryNo: enqNo,
-      leadId: lead.id,
-      customerId: lead.convertedCustomerId || '',
-      customerName: lead.companyName,
-      customerEmail: lead.email || '',
-      contactPerson: lead.contactPerson || '',
-      contactMobile: lead.mobile || '',
-      enquiryDate: new Date().toISOString().split('T')[0],
-      requirement: lead.requirementDescription || (lead.productName ? `Enquiry for ${lead.productName}` : ''),
-      machineProduct: lead.productName || '',
-      quantity: Number(lead.quantity) || 1,
-      specification: lead.capacity || lead.machineType || '',
-      expectedDelivery: lead.expectedDelivery || '',
-      assignedPersonId: lead.assignedSalesPersonId || currentUser.id || '',
-      assignedPersonName: lead.assignedSalesPersonName || `${currentUser.firstName} ${currentUser.lastName}` || 'Sales Engineer',
-      status: 'new',
+      leadId: serverEnq?.leadId || serverEnq?.lead_id || lead.id,
+      customerId: serverEnq?.customerId || serverEnq?.customer_id || lead.convertedCustomerId || '',
+      customerName: serverEnq?.customerName || serverEnq?.customer_name || lead.companyName,
+      customerEmail: serverEnq?.customerEmail || serverEnq?.customer_email || lead.email || '',
+      contactPerson: serverEnq?.contactPerson || serverEnq?.contact_person || lead.contactPerson || '',
+      contactMobile: serverEnq?.contactMobile || serverEnq?.contact_mobile || lead.mobile || '',
+      enquiryDate: serverEnq?.enquiryDate || serverEnq?.enquiry_date || new Date().toISOString().split('T')[0],
+      requirement: serverEnq?.requirement || lead.requirementDescription || (equipLabel ? `Enquiry for ${equipLabel}` : ''),
+      machineProduct: equipLabel,
+      quantity: Number(serverEnq?.quantity ?? lead.quantity) || 1,
+      specification: serverEnq?.specification || lead.capacity || lead.machineType || '',
+      expectedDelivery: serverEnq?.expectedDelivery || serverEnq?.expected_delivery || lead.expectedDelivery || '',
+      assignedPersonId: serverEnq?.assignedPersonId || serverEnq?.assigned_person_id || lead.assignedSalesPersonId || currentUser.id || '',
+      assignedPersonName: serverEnq?.assignedPersonName || serverEnq?.assigned_person_name || lead.assignedSalesPersonName || `${currentUser.firstName} ${currentUser.lastName}` || 'Sales Engineer',
+      status: serverEnq?.status || 'new',
     };
 
+    invalidateApiCache('enquiries');
+    invalidateApiCache('leads');
+
     setEnquiries((prev) => {
-      const updated = [newEnq, ...prev.filter((e) => e.id !== enqNo)];
+      const updated = [newEnq, ...prev.filter((e) => e.id !== newEnq.id && e.enquiryNo !== enqNo)];
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_enquiries', JSON.stringify(updated)); } catch (_) {}
       }
       return updated;
     });
 
-    updateLead(lead.id, {
-      convertedEnquiryId: enqNo,
-      status: 'requirement_received',
+    setLeads((prev) => {
+      const updated = deduplicateLeads(
+        prev.map((l) =>
+          l.id === lead.id || l.leadNo === lead.leadNo
+            ? { ...l, convertedEnquiryId: newEnq.id, status: 'requirement_received' }
+            : l
+        )
+      );
+      if (typeof window !== 'undefined') {
+        try { localStorage.setItem('UMA_ERP_leads', JSON.stringify(updated)); } catch (_) {}
+      }
+      return updated;
     });
 
     logAction('APPROVE', 'CRM', 'Convert Lead to Enquiry', lead.id, `Converted lead to Enquiry ${enqNo}`);
-    sendNotification({
-      title: 'Enquiry Generated from Lead',
-      message: `${enqNo}: ${newEnq.customerName} requires ${newEnq.machineProduct}.`,
-      type: 'info',
-      department: 'crm',
-      linkUrl: `/crm/enquiries`,
-      priority: 'normal',
-    });
-
-    try {
-      await api.crm.leads.convertToEnquiry(lead.id);
-    } catch {
-      api.crm.enquiries.create(newEnq).catch((err) => console.warn('Failed to sync enquiry to backend:', err));
+    if (!res?.already_exists) {
+      sendNotification({
+        title: 'Enquiry Generated from Lead',
+        message: equipLabel
+          ? `${enqNo}: ${newEnq.customerName} requires ${equipLabel}.`
+          : `${enqNo}: Enquiry created for ${newEnq.customerName}.`,
+        type: 'info',
+        department: 'crm',
+        linkUrl: `/crm/enquiries/${encodeURIComponent(enqNo)}`,
+        priority: 'normal',
+      });
     }
 
     return newEnq;
@@ -7311,7 +7382,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    // Automatically link & update matching Enquiry
+    // Automatically link & update matching Enquiry (do not mark quotation_sent until actually emailed)
     setEnquiries((prev) => {
       const updated = prev.map((e) => {
         const isMatch =
@@ -7321,7 +7392,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return {
             ...e,
             quotationId: quoNo,
-            status: 'quotation_sent' as any,
+            status: (e.status === 'quotation_sent' ? 'quotation_sent' : 'under_review') as any,
           };
         }
         return e;
@@ -7332,7 +7403,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return updated;
     });
 
-    // Automatically update matching Lead
+    // Automatically update matching Lead to quotation_pending (not quotation_sent until actually sent)
     setLeads((prev) => {
       const updated = prev.map((l) => {
         const isMatch =
@@ -7342,7 +7413,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return {
             ...l,
             convertedQuotationId: quoNo,
-            status: 'quotation_sent' as any,
+            status: (l.status === 'quotation_sent' || l.status === 'won' ? l.status : 'quotation_pending') as any,
           };
         }
         return l;
@@ -8297,10 +8368,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       qtn?.latestSummary?.machineProduct ||
       (po as any).scopeOfWork ||
       'Industrial Process Equipment';
+    const rawPoRemarks = String((po as any).remarks || '').replace(/^(Start|End)\s+Date:\s*\d{4}-\d{2}-\d{2}\s*$/gim, '').replace(/(Start|End)\s+Date:\s*\d{4}-\d{2}-\d{2}/gi, '').trim();
     const poSpec =
       lastRev?.technicalSpecs ||
       lastRev?.items?.[0]?.description ||
-      (po as any).remarks ||
+      rawPoRemarks ||
       'As per Customer Purchase Order specifications';
     const poDelivDate = po.deliveryDate || lastRev?.deliveryTime || '';
     const poOrderVal = Number(po.poAmount || (po as any).po_value || (po as any).poValue || lastRev?.grandTotal || 0);
@@ -8494,7 +8566,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       customerContact: lead.contactPerson || '',
       contactEmail: lead.email || '',
       contactMobile: lead.mobile || '',
-      productName: lead.productName || lead.machineType || 'Industrial Process Equipment',
+      productName: (lead.productName && lead.productName !== 'Industrial Process Equipment' && lead.productName !== 'Process Equipment' ? lead.productName : '') || lead.machineType || lead.productName || 'Industrial Process Equipment',
       specification: lead.requirementDescription || 'As per lead requirement',
       quantity: Number(lead.quantity) || 1,
       unit: 'Set',
@@ -9286,109 +9358,107 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const dispatchProjectPlanningToDepartments = (planningId: string) => {
-    let dispatchedDepts: string[] = [];
-    let count = 0;
+    const target = projectPlanningRecords.find((r) => r.id === planningId || r.projectId === planningId || r.projectNumber === planningId);
+    if (!target) {
+      return { success: false, dispatchedDepartments: [] as string[], taskCount: 0 };
+    }
+    const targetMeta = evaluatePlanCompletion(target.tasks || []);
+    if (targetMeta.isTrulyCompleted || (target.status === 'completed' && targetMeta.hasExecutionStages)) {
+      return { success: false, dispatchedDepartments: [] as string[], taskCount: 0 };
+    }
+
+    // Compute departments and updated tasks synchronously BEFORE calling setState
+    // (React 19 batches updater callbacks lazily, so populating arrays inside setState returned [])
+    const deptSet = new Set<string>();
+    const tasksWithDepts = (target.tasks || []).map((t) => {
+      let dept = t.department;
+      if (!dept) {
+        const tName = (t.taskName || '').toLowerCase();
+        if (tName.includes('design') || tName.includes('cad') || tName.includes('drawing') || tName.includes('bom')) dept = 'Design';
+        else if (tName.includes('store') || tName.includes('stock') || tName.includes('inventory') || tName.includes('grn')) dept = 'Store';
+        else if (tName.includes('purchase') || tName.includes('rfq') || tName.includes('procurement') || tName.includes('supplier')) dept = 'Purchase';
+        else if (tName.includes('qc') || tName.includes('testing') || tName.includes('inspection') || tName.includes('ndt') || tName.includes('hydro')) dept = 'Quality';
+        else if (tName.includes('invoice') || tName.includes('billing') || tName.includes('advance') || tName.includes('accounting')) dept = 'Accounts';
+        else dept = 'Production';
+      }
+      deptSet.add(dept);
+      return {
+        ...t,
+        department: dept,
+        status: (t.status === 'completed' ? 'completed' : 'in_progress') as 'completed' | 'in_progress',
+      };
+    });
+
+    const dispatchedDepts = Array.from(deptSet);
+    const count = tasksWithDepts.length;
+    const now = new Date().toISOString();
+    const updatedRecord: ProjectPlanningRecord = {
+      ...target,
+      tasks: tasksWithDepts,
+      status: target.status === 'completed' ? 'completed' : 'in_progress',
+      isDispatched: true,
+      dispatchedAt: now,
+      dispatchedDepartments: dispatchedDepts,
+      updatedAt: now,
+    };
 
     setProjectPlanningRecords((prev) => {
-      const target = prev.find((r) => r.id === planningId || r.projectId === planningId || r.projectNumber === planningId);
-      if (!target) return prev;
-      const targetMeta = evaluatePlanCompletion(target.tasks || []);
-      if (targetMeta.isTrulyCompleted || (target.status === 'completed' && targetMeta.hasExecutionStages)) {
-        return prev;
-      }
-
-      // Detect departments from tasks
-      const deptSet = new Set<string>();
-      const tasksWithDepts = (target.tasks || []).map((t) => {
-        let dept = t.department;
-        if (!dept) {
-          const tName = (t.taskName || '').toLowerCase();
-          if (tName.includes('design') || tName.includes('cad') || tName.includes('drawing') || tName.includes('bom')) dept = 'Design';
-          else if (tName.includes('store') || tName.includes('stock') || tName.includes('inventory') || tName.includes('grn')) dept = 'Store';
-          else if (tName.includes('purchase') || tName.includes('rfq') || tName.includes('procurement') || tName.includes('supplier')) dept = 'Purchase';
-          else if (tName.includes('qc') || tName.includes('testing') || tName.includes('inspection') || tName.includes('ndt') || tName.includes('hydro')) dept = 'Quality';
-          else if (tName.includes('invoice') || tName.includes('billing') || tName.includes('advance') || tName.includes('accounting')) dept = 'Accounts';
-          else dept = 'Production';
-        }
-        deptSet.add(dept);
-        return {
-          ...t,
-          department: dept,
-          status: (t.status === 'completed' ? 'completed' : 'in_progress') as 'completed' | 'in_progress',
-        };
-      });
-
-      dispatchedDepts = Array.from(deptSet);
-      count = tasksWithDepts.length;
-
-      const now = new Date().toISOString();
-      const updatedRecord: ProjectPlanningRecord = {
-        ...target,
-        tasks: tasksWithDepts,
-        status: target.status === 'completed' ? 'completed' : 'in_progress',
-        isDispatched: true,
-        dispatchedAt: now,
-        dispatchedDepartments: dispatchedDepts,
-        updatedAt: now,
-      };
-
       const updated = prev.map((r) => (r.id === target.id ? updatedRecord : r));
       if (typeof window !== 'undefined') {
         try { localStorage.setItem('UMA_ERP_projectPlanningRecords', JSON.stringify(updated)); } catch (_) {}
       }
-
-      // Send in-app notifications with audio chime to each department
-      dispatchedDepts.forEach((dept) => {
-        const lowerDept = dept.toLowerCase();
-        let targetDeptType: any = 'production';
-        let linkUrl = '/production/planning';
-        let deptLabel = 'Production';
-
-        if (lowerDept.includes('design')) {
-          targetDeptType = 'designer';
-          linkUrl = '/designer/jobs';
-          deptLabel = 'Design & Engineering';
-        } else if (lowerDept.includes('store')) {
-          targetDeptType = 'store';
-          linkUrl = '/production/mrp';
-          deptLabel = 'Store & Inventory';
-        } else if (lowerDept.includes('purchase')) {
-          targetDeptType = 'purchase';
-          linkUrl = '/purchase/requisition';
-          deptLabel = 'Purchase';
-        } else if (lowerDept.includes('account')) {
-          targetDeptType = 'accounting';
-          linkUrl = '/accounting/invoices';
-          deptLabel = 'Accounting';
-        } else if (lowerDept.includes('quality') || lowerDept.includes('qc')) {
-          targetDeptType = 'production';
-          linkUrl = '/production/completion';
-          deptLabel = 'Quality & Inspection';
-        }
-
-        const deptTasksCount = tasksWithDepts.filter((t) => (t.department || '').toLowerCase() === lowerDept).length || 1;
-
-        sendNotification({
-          title: `${deptLabel} Tasks Dispatched: ${target.projectNumber}`,
-          message: `Planning completed for ${target.customerName} - ${target.productName}. ${deptTasksCount} task(s) assigned to ${deptLabel}. Action required.`,
-          type: 'alert',
-          department: targetDeptType,
-          priority: 'high',
-          linkUrl,
-        });
-      });
-
-      // Update project job status to production
-      setProjectJobs((prevJobs) =>
-        prevJobs.map((j) =>
-          j.id === target.projectId || j.projectNumber === target.projectNumber
-            ? { ...j, status: j.status === 'completed' ? 'completed' : 'production' }
-            : j
-        )
-      );
-
       return updated;
     });
+
+    // Send in-app notifications with audio chime to each department
+    dispatchedDepts.forEach((dept) => {
+      const lowerDept = dept.toLowerCase();
+      let targetDeptType: any = 'production';
+      let linkUrl = '/production/planning';
+      let deptLabel = 'Production';
+
+      if (lowerDept.includes('design')) {
+        targetDeptType = 'designer';
+        linkUrl = '/designer/jobs';
+        deptLabel = 'Design & Engineering';
+      } else if (lowerDept.includes('store')) {
+        targetDeptType = 'store';
+        linkUrl = '/production/mrp';
+        deptLabel = 'Store & Inventory';
+      } else if (lowerDept.includes('purchase')) {
+        targetDeptType = 'purchase';
+        linkUrl = '/purchase/requisition';
+        deptLabel = 'Purchase';
+      } else if (lowerDept.includes('account')) {
+        targetDeptType = 'accounting';
+        linkUrl = '/accounting/invoices';
+        deptLabel = 'Accounting';
+      } else if (lowerDept.includes('quality') || lowerDept.includes('qc')) {
+        targetDeptType = 'production';
+        linkUrl = '/production/completion';
+        deptLabel = 'Quality & Inspection';
+      }
+
+      const deptTasksCount = tasksWithDepts.filter((t) => (t.department || '').toLowerCase() === lowerDept).length || 1;
+
+      sendNotification({
+        title: `${deptLabel} Tasks Dispatched: ${target.projectNumber}`,
+        message: `Planning completed for ${target.customerName} - ${target.productName}. ${deptTasksCount} task(s) assigned to ${deptLabel}. Action required.`,
+        type: 'alert',
+        department: targetDeptType,
+        priority: 'high',
+        linkUrl,
+      });
+    });
+
+    // Update project job status to production
+    setProjectJobs((prevJobs) =>
+      prevJobs.map((j) =>
+        j.id === target.projectId || j.projectNumber === target.projectNumber
+          ? { ...j, status: j.status === 'completed' ? 'completed' : 'production' }
+          : j
+      )
+    );
 
     return { success: true, dispatchedDepartments: dispatchedDepts, taskCount: count };
   };

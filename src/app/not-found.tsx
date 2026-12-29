@@ -19,14 +19,14 @@ export default function NotFound() {
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold text-xs shadow-md shadow-[#0F172A]/20 transition"
         >
           <Home className="w-4 h-4" />
-          Executive Command Center
+          Go to Dashboard
         </Link>
         <Link
-          href="/designer/jobs"
+          href="/notifications"
           className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-[color:var(--crm-surface-subtle)] text-[color:var(--crm-brand-700)] font-bold text-xs border border-[color:var(--crm-border-default)] transition shadow-sm"
         >
           <ArrowLeft className="w-4 h-4" />
-          Designer Portal
+          Notifications
         </Link>
       </div>
     </div>

@@ -1,58 +1,133 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
+import { accountsApi, errMsg, inr } from '../../../lib/accountsApi';
 import {
   FileSpreadsheet,
   Plus,
   Search,
   Scale,
-  AlertTriangle,
-  CheckCircle2,
-  Trash2,
   X,
   MinusCircle,
+  Pencil,
+  RotateCcw,
+  CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
+import { DateInput } from '@/components/ui/DateInput';
+
+type LineDraft = { ledgerId: string; debitAmount: number | string; creditAmount: number | string; narration: string };
+const today = () => new Date().toISOString().split('T')[0];
 
 export default function JournalEntriesPage() {
-  const { journalEntries, addJournalEntry, deleteJournalEntry, chartOfAccounts } = useERP();
+  const { journalEntries: legacyEntries, deleteJournalEntry } = useERP();
+  const [ledgers, setLedgers] = useState<any[]>([]);
+  const [vouchers, setVouchers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
+  const [voucherDate, setVoucherDate] = useState(today());
+  const [reference, setReference] = useState('');
   const [narration, setNarration] = useState('');
-  const [lines, setLines] = useState<{ accountId: string; debitAmount: number | string; creditAmount: number | string }[]>([
-    { accountId: chartOfAccounts[0]?.id || 'ACC-1010', debitAmount: '', creditAmount: '' },
-    { accountId: chartOfAccounts[1]?.id || 'ACC-2010', debitAmount: '', creditAmount: '' },
+  const [lines, setLines] = useState<LineDraft[]>([
+    { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
+    { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
   ]);
 
-  const totalDebit = lines.reduce((acc, l) => acc + (Number(l.debitAmount) || 0), 0);
-  const totalCredit = lines.reduce((acc, l) => acc + (Number(l.creditAmount) || 0), 0);
-  const isBalanced = totalDebit > 0 && totalDebit === totalCredit;
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [ledRes, vchRes] = await Promise.all([accountsApi.ledgers(), accountsApi.vouchers()]);
+      setLedgers((ledRes || []).filter((l: any) => l.status === 'Active'));
+      setVouchers((vchRes || []).filter((v: any) => String(v.voucher_type || '').toLowerCase() === 'journal'));
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const filtered = journalEntries.filter(
-    (j) =>
-      !searchTerm?.trim() ||
-      j.journalNumber?.toLowerCase().includes(searchTerm?.toLowerCase()) ||
-      j.narration?.toLowerCase().includes(searchTerm?.toLowerCase()) ||
-      (j.voucherType || j.vouchertype || '')?.toLowerCase().includes(searchTerm?.toLowerCase())
-  );
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const handleOpenModal = () => {
+  const ledgerMap = useMemo(() => new Map(ledgers.map((l) => [String(l.id), l])), [ledgers]);
+
+  const handleOpenModal = useCallback(() => {
+    setEditing(null);
+    setVoucherDate(today());
+    setReference('');
     setNarration('');
-    const defaultAcc1 = chartOfAccounts[0]?.id || 'ACC-1010';
-    const defaultAcc2 = chartOfAccounts[1]?.id || chartOfAccounts[0]?.id || 'ACC-2010';
     setLines([
-      { accountId: defaultAcc1, debitAmount: '', creditAmount: '' },
-      { accountId: defaultAcc2, debitAmount: '', creditAmount: '' },
+      { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
+      { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
     ]);
+    setIsModalOpen(true);
+  }, []);
+
+  // Auto-open modal when navigated via Dashboard's "New Journal Voucher" button (/accounting/journal-entries?new=1)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('new') === '1') {
+      handleOpenModal();
+    }
+  }, [handleOpenModal]);
+
+  const handleEditVoucher = (v: any) => {
+    setEditing({ id: v.id, voucher_no: v.voucher_no });
+    setVoucherDate(v.voucher_date || today());
+    setReference(v.reference || '');
+    setNarration(v.narration || '');
+    const vLines: any[] = v.lines || [];
+    setLines(
+      vLines.length >= 2
+        ? vLines.map((ln) => ({
+            ledgerId: String(ln.ledger_id || ''),
+            debitAmount: Number(ln.debit) > 0 ? Number(ln.debit) : '',
+            creditAmount: Number(ln.credit) > 0 ? Number(ln.credit) : '',
+            narration: ln.narration || '',
+          }))
+        : [
+            { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
+            { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' },
+          ]
+    );
     setIsModalOpen(true);
   };
 
+  const totalDebit = lines.reduce((acc, l) => acc + (Number(l.debitAmount) || 0), 0);
+  const totalCredit = lines.reduce((acc, l) => acc + (Number(l.creditAmount) || 0), 0);
+  const allHaveLedger = lines.filter((l) => Number(l.debitAmount) > 0 || Number(l.creditAmount) > 0).every((l) => Boolean(l.ledgerId));
+  const isBalanced = totalDebit > 0 && Math.abs(totalDebit - totalCredit) < 0.005 && allHaveLedger;
+
+  const filteredVouchers = vouchers.filter((j) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      String(j.voucher_no || '').toLowerCase().includes(q) ||
+      String(j.narration || '').toLowerCase().includes(q) ||
+      String(j.reference || '').toLowerCase().includes(q)
+    );
+  });
+
+  const filteredLegacy = (legacyEntries || []).filter((j) => {
+    if (!searchTerm.trim()) return true;
+    const q = searchTerm.toLowerCase();
+    return (
+      String(j.journalNumber || '').toLowerCase().includes(q) ||
+      String(j.narration || '').toLowerCase().includes(q)
+    );
+  });
+
   const handleAddLine = () => {
-    const defaultAcc = chartOfAccounts[0]?.id || 'ACC-1010';
-    setLines((prev) => [...prev, { accountId: defaultAcc, debitAmount: '', creditAmount: '' }]);
+    setLines((prev) => [...prev, { ledgerId: '', debitAmount: '', creditAmount: '', narration: '' }]);
   };
 
   const handleRemoveLine = (index: number) => {
@@ -60,64 +135,91 @@ export default function JournalEntriesPage() {
     setLines((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!allHaveLedger) {
+      toast.warning('Select a real ledger account on every line with an amount.');
+      return;
+    }
     if (!isBalanced) {
       toast.warning('Cannot post Journal Voucher! Total Debits must equal Total Credits.');
       return;
     }
+    const payloadLines = lines
+      .filter((l) => l.ledgerId && (Number(l.debitAmount) > 0 || Number(l.creditAmount) > 0))
+      .map((l) => ({
+        ledger_id: Number(l.ledgerId),
+        debit: String(Number(l.debitAmount) || 0),
+        credit: String(Number(l.creditAmount) || 0),
+        narration: l.narration || '',
+      }));
+    if (payloadLines.length < 2) {
+      toast.warning('At least two ledger lines are required.');
+      return;
+    }
 
-    const formattedLines = lines.map((l, idx) => {
-      const acc =
-        chartOfAccounts.find((a) => a.id === l.accountId) ||
-        chartOfAccounts[0] || {
-          id: l.accountId || `ACC-${idx + 1}`,
-          accountCode: `ACC-${idx + 1}`,
-          accountName: 'General Ledger Account',
-        };
-      return {
-        id: `JLINE-${idx + 1}`,
-        accountId: acc.id,
-        accountCode: acc.accountCode || acc.id,
-        accountName: acc.accountName || 'Ledger Account',
-        debitAmount: Number(l.debitAmount) || 0,
-        creditAmount: Number(l.creditAmount) || 0,
+    setBusy(true);
+    try {
+      const body = {
+        voucher_type: 'Journal',
+        voucher_date: voucherDate || today(),
+        reference,
+        narration: narration.trim() || 'General Journal Adjustment Entry',
+        lines: payloadLines,
       };
-    });
-
-    addJournalEntry({
-      journalDate: new Date().toISOString().split('T')[0],
-      voucherType: 'Journal',
-      vouchertype: 'Journal',
-      narration: narration || 'General Journal Adjustment Entry',
-      lines: formattedLines,
-      totalDebit,
-      totalCredit,
-      isBalanced: true,
-      status: 'Posted',
-      createdBy: 'Accounts Team',
-    });
-
-    setIsModalOpen(false);
-    toast.success('Journal Voucher posted successfully!');
+      const saved: any = editing
+        ? await accountsApi.updateVoucher(editing.id, body)
+        : await accountsApi.createVoucher(body);
+      const vNo = saved?.voucher_no || editing?.voucher_no || '';
+      const msg = editing
+        ? `Journal Voucher ${vNo} updated & re-posted to Day Book and ledgers.`
+        : `Journal Voucher ${vNo} posted to Day Book and real ledger balances.`;
+      toast.success(msg);
+      setNotice(msg);
+      setIsModalOpen(false);
+      setEditing(null);
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleDelete = (id: string, jvNumber: string) => {
+  const handleReverse = async (jv: any) => {
+    const reason = window.prompt(
+      `Reverse ${jv.voucher_no}? This creates an offsetting reversal JV and keeps ${jv.voucher_no} for audit trail.\n\nReason (optional):`,
+      ''
+    );
+    if (reason === null) return;
+    try {
+      const res: any = await accountsApi.reverseVoucher(jv.id, { reason: reason.trim() });
+      const revNo = res?.reversal?.voucher_no || '';
+      const msg = `Reversed ${jv.voucher_no} via ${revNo || 'reversal JV'}. Both appear in Day Book.`;
+      toast.success(msg);
+      setNotice(msg);
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+
+  const handleDeleteLegacy = (id: string, jvNumber: string) => {
     toast.confirm({
-      title: 'Delete Journal Voucher',
-      message: `Are you sure you want to delete Journal Voucher "${jvNumber}"?`,
+      title: 'Delete Legacy Journal Entry',
+      message: `Delete legacy record "${jvNumber}"?`,
       confirmText: 'Yes, Delete',
       cancelText: 'Cancel',
       variant: 'danger',
       onConfirm: () => {
         deleteJournalEntry(id);
-        toast.success(`Journal Voucher "${jvNumber}" deleted.`);
+        toast.success(`Legacy entry "${jvNumber}" deleted.`);
       },
     });
   };
 
   return (
-    <div className="p-6 space-y-6 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
+    <div className="p-6 space-y-5 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-[color:var(--crm-border-default)] shadow-lg">
         <div className="flex items-center gap-3">
@@ -127,19 +229,40 @@ export default function JournalEntriesPage() {
           <div>
             <h1 className="text-xl font-bold text-[color:var(--crm-text-primary)]">General Journal Voucher (JV) Register</h1>
             <p className="text-xs text-[color:var(--crm-text-secondary)] mt-0.5">
-              Double Entry General Ledger • Strict Debit == Credit Validation with DB Persistence
+              Unified with Voucher Entry &amp; Real Ledger Engine • Every JV posts directly to Day Book &amp; Trial Balance
             </p>
           </div>
         </div>
 
-        <button
-          onClick={handleOpenModal}
-          className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-emerald-700/20 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Journal Voucher</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/accounting/day-book"
+            className="px-3.5 py-2.5 rounded-xl border border-[color:var(--crm-border-default)] bg-[color:var(--crm-bg-app)] hover:bg-slate-100 text-xs font-semibold text-[color:var(--crm-text-primary)]"
+          >
+            Open Day Book
+          </Link>
+          <button
+            onClick={handleOpenModal}
+            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-emerald-700/20 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Journal Voucher</span>
+          </button>
+        </div>
       </div>
+
+      {notice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/accounting/day-book" className="font-bold underline">View in Day Book →</Link>
+            <button onClick={() => setNotice('')} className="text-emerald-700 cursor-pointer" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
 
       {/* Filter / Search Bar */}
       <div className="bg-white p-4 rounded-xl border border-[color:var(--crm-border-default)] flex flex-wrap items-center justify-between gap-4 shadow-xs">
@@ -155,90 +278,202 @@ export default function JournalEntriesPage() {
         </div>
 
         <div className="text-xs text-[color:var(--crm-text-secondary)] font-mono">
-          Showing <span className="font-bold text-[color:var(--crm-text-primary)]">{filtered.length}</span> of {journalEntries.length} Journal Entries
+          Showing <span className="font-bold text-[color:var(--crm-text-primary)]">{filteredVouchers.length}</span> ledger-posted JV(s)
+          {filteredLegacy.length > 0 && ` · ${filteredLegacy.length} legacy`}
         </div>
       </div>
 
-      {/* Journal Entries List */}
+      {/* Real Ledger-Engine Journal Vouchers */}
       <div className="space-y-4">
-        {filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] p-12 text-center text-[color:var(--crm-text-secondary)] text-xs">
-            No Journal Vouchers found. Click <strong>+ New Journal Voucher</strong> to post a new double-entry record.
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] p-8 text-center text-xs text-[color:var(--crm-text-secondary)]">
+            Loading Journal Vouchers from real ledger books…
+          </div>
+        ) : filteredVouchers.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[color:var(--crm-border-default)] p-10 text-center text-[color:var(--crm-text-secondary)] text-xs">
+            No live Journal Vouchers yet. Click <strong>+ New Journal Voucher</strong> to post directly to the Day Book &amp; ledgers.
           </div>
         ) : (
-          filtered.map((jv) => (
-            <div key={jv.id} className="bg-white p-5 rounded-2xl border border-[color:var(--crm-border-default)] space-y-3 shadow-lg">
-              <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-mono font-bold text-amber-600">{jv.journalNumber}</span>
-                  <span className="text-xs text-[color:var(--crm-text-secondary)] font-sans">{jv.journalDate || '2026-04-01'}</span>
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-[color:var(--crm-text-secondary)] text-[10px] font-semibold border border-slate-200">
-                    {jv.voucherType || jv.vouchertype || 'Journal'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                    Balanced Total: ₹{Number(jv.totalDebit || 0)?.toLocaleString('en-IN')}
+          filteredVouchers.map((jv) => {
+            const isSys = String(jv.voucher_no || '').startsWith('DEP-');
+            const isReversed = String(jv.status || '').toLowerCase() === 'reversed';
+            const isReversal = String(jv.narration || '').startsWith('Reversal of ');
+            const details: any[] = jv.line_details?.length
+              ? jv.line_details
+              : (jv.lines || []).map((ln: any) => {
+                  const led = ledgerMap.get(String(ln.ledger_id));
+                  return {
+                    ledger_id: ln.ledger_id,
+                    ledger_name: led?.name || ln.ledger_name || `Ledger #${ln.ledger_id}`,
+                    group_name: led?.group_name || '',
+                    debit: Number(ln.debit) || 0,
+                    credit: Number(ln.credit) || 0,
+                  };
+                });
+            return (
+              <div key={jv.id} className="bg-white p-5 rounded-2xl border border-[color:var(--crm-border-default)] space-y-3 shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--crm-border-default)] pb-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="text-sm font-mono font-bold text-amber-600">{jv.voucher_no}</span>
+                    <span className="text-xs text-[color:var(--crm-text-secondary)]">{jv.voucher_date}</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-[color:var(--crm-text-secondary)] text-[10px] font-semibold border border-slate-200">
+                      Journal
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${isReversed ? 'bg-rose-50 text-rose-700 border-rose-200' : isReversal ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                      {isReversed ? 'Reversed' : isReversal ? 'Reversal' : 'Posted to Books'}
+                    </span>
+                    {jv.reference && <span className="text-[11px] text-slate-500 font-mono">Ref: {jv.reference}</span>}
                   </div>
+                  <div className="flex items-center gap-2">
+                    <div className="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                      Total: ₹{inr(jv.total_amount, false)}
+                    </div>
+                    {!isSys && !isReversed && !isReversal && (
+                      <>
+                        <button
+                          onClick={() => handleEditVoucher(jv)}
+                          className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          title="Edit JV & re-post"
+                        >
+                          <Pencil className="w-3 h-3" /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleReverse(jv)}
+                          className="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          title="Reverse JV with audit trail"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Reverse
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {jv.narration && <p className="text-xs text-[color:var(--crm-text-secondary)] italic">&ldquo;{jv.narration}&rdquo;</p>}
+
+                <div className="bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] overflow-hidden">
+                  <table className="w-full text-left text-xs text-[color:var(--crm-text-secondary)]">
+                    <thead className="bg-[color:var(--crm-bg-app)] uppercase font-mono text-[9px] tracking-wider border-b border-[color:var(--crm-border-default)]">
+                      <tr>
+                        <th className="py-2.5 px-4">Ledger Account</th>
+                        <th className="py-2.5 px-4 text-right">Debit (Dr) ₹</th>
+                        <th className="py-2.5 px-4 text-right">Credit (Cr) ₹</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[color:var(--crm-border-default)] font-mono">
+                      {details.map((l: any, i: number) => (
+                        <tr key={`${jv.id}-${i}`} className="hover:bg-white/60">
+                          <td className="py-2 px-4 text-[color:var(--crm-text-primary)] font-sans font-medium">
+                            {l.ledger_name}
+                            {l.group_name && <span className="ml-2 text-[10px] font-normal text-slate-500">({l.group_name})</span>}
+                          </td>
+                          <td className="py-2 px-4 text-right text-emerald-700 font-bold">
+                            {Number(l.debit) > 0 ? `₹${inr(l.debit, false)}` : '-'}
+                          </td>
+                          <td className="py-2 px-4 text-right text-amber-700 font-bold">
+                            {Number(l.credit) > 0 ? `₹${inr(l.credit, false)}` : '-'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Legacy Journal Entries (historical records created before unification) */}
+      {filteredLegacy.length > 0 && (
+        <div className="space-y-3 pt-4 border-t border-[color:var(--crm-border-default)]">
+          <div className="text-xs font-bold text-slate-600 uppercase tracking-wide">
+            Legacy Journal Entries ({filteredLegacy.length}) — read-only history
+          </div>
+          {filteredLegacy.map((jv) => (
+            <div key={jv.id} className="bg-white/90 p-4 rounded-2xl border border-dashed border-slate-300 space-y-2">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-sm font-mono font-bold text-slate-700">{jv.journalNumber}</span>
+                  <span className="text-xs text-[color:var(--crm-text-secondary)]">{jv.journalDate}</span>
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold border border-slate-200">Legacy</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-slate-700">₹{Number(jv.totalDebit || 0).toLocaleString('en-IN')}</span>
                   <button
-                    onClick={() => handleDelete(jv.id, jv.journalNumber)}
-                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition"
-                    title="Delete Journal Voucher"
+                    onClick={() => handleDeleteLegacy(jv.id, jv.journalNumber)}
+                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                    title="Delete legacy record"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
-
-              <p className="text-xs text-[color:var(--crm-text-secondary)] font-sans italic">"{jv.narration}"</p>
-
+              {jv.narration && <p className="text-xs text-[color:var(--crm-text-secondary)] italic">&ldquo;{jv.narration}&rdquo;</p>}
               <div className="bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] overflow-hidden">
                 <table className="w-full text-left text-xs text-[color:var(--crm-text-secondary)]">
-                  <thead className="bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] uppercase font-mono text-[9px] tracking-wider border-b border-[color:var(--crm-border-default)]">
-                    <tr>
-                      <th className="py-2.5 px-4">Account Code & Name</th>
-                      <th className="py-2.5 px-4 text-right">Debit (Dr) ₹</th>
-                      <th className="py-2.5 px-4 text-right">Credit (Cr) ₹</th>
-                    </tr>
-                  </thead>
                   <tbody className="divide-y divide-[color:var(--crm-border-default)] font-mono">
-                    {jv.lines?.map((l) => (
-                      <tr key={l.id} className="hover:bg-white/60">
-                        <td className="py-2 px-4 text-[color:var(--crm-text-primary)] font-sans font-medium">
-                          <span className="font-mono text-indigo-600 font-bold mr-1.5">[{l.accountCode}]</span>{' '}
-                          {l.accountName}
-                        </td>
-                        <td className="py-2 px-4 text-right text-emerald-700 font-bold">
-                          {Number(l.debitAmount) > 0 ? `₹${Number(l.debitAmount)?.toLocaleString('en-IN')}` : '-'}
-                        </td>
-                        <td className="py-2 px-4 text-right text-amber-700 font-bold">
-                          {Number(l.creditAmount) > 0 ? `₹${Number(l.creditAmount)?.toLocaleString('en-IN')}` : '-'}
-                        </td>
-                      </tr>
-                    ))}
+                    {jv.lines?.map((l: any, i: number) => {
+                      const code = String(l.accountCode || '').trim();
+                      return (
+                        <tr key={l.id || i}>
+                          <td className="py-1.5 px-4 text-[color:var(--crm-text-primary)] font-sans font-medium">
+                            {code && <span className="font-mono text-indigo-600 font-bold mr-1.5">[{code}]</span>}
+                            {l.accountName}
+                          </td>
+                          <td className="py-1.5 px-4 text-right text-emerald-700 font-bold w-32">
+                            {Number(l.debitAmount) > 0 ? `₹${Number(l.debitAmount).toLocaleString('en-IN')}` : '-'}
+                          </td>
+                          <td className="py-1.5 px-4 text-right text-amber-700 font-bold w-32">
+                            {Number(l.creditAmount) > 0 ? `₹${Number(l.creditAmount).toLocaleString('en-IN')}` : '-'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {/* CREATE JOURNAL VOUCHER MODAL */}
+      {/* CREATE / EDIT JOURNAL VOUCHER MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-xl p-6 space-y-4 shadow-2xl">
+          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-2xl p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
               <h3 className="text-base font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-                Create New Journal Voucher (JV)
+                {editing ? `Edit Journal Voucher — ${editing.voucher_no}` : 'Create New Journal Voucher (JV)'}
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)]">
+              <button onClick={() => setIsModalOpen(false)} className="text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Voucher Date *</label>
+                  <DateInput
+                    value={voucherDate}
+                    onChange={(e) => setVoucherDate(e.target.value)}
+                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Reference</label>
+                  <input
+                    type="text"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                    placeholder="Bill / memo reference"
+                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Narration / Description *</label>
                 <input
@@ -253,7 +488,7 @@ export default function JournalEntriesPage() {
 
               <div className="space-y-2 pt-2 border-t border-[color:var(--crm-border-default)]">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[color:var(--crm-text-primary)]">JV Double-Entry Line Items</span>
+                  <span className="font-bold text-[color:var(--crm-text-primary)]">JV Double-Entry Line Items ({ledgers.length} real ledgers loaded)</span>
                   <button
                     type="button"
                     onClick={handleAddLine}
@@ -266,18 +501,19 @@ export default function JournalEntriesPage() {
                 {lines.map((l, idx) => (
                   <div key={idx} className="grid grid-cols-12 gap-2 p-2.5 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] items-center">
                     <div className="col-span-6">
-                      <label className="block text-[color:var(--crm-text-secondary)] text-[9px] mb-0.5">Ledger Account</label>
+                      <label className="block text-[color:var(--crm-text-secondary)] text-[9px] mb-0.5">Real Ledger Account</label>
                       <select
-                        value={l.accountId}
+                        value={l.ledgerId}
                         onChange={(e) => {
                           const val = e.target.value;
-                          setLines((prev) => prev.map((line, i) => (i === idx ? { ...line, accountId: val } : line)));
+                          setLines((prev) => prev.map((line, i) => (i === idx ? { ...line, ledgerId: val } : line)));
                         }}
                         className="w-full bg-white border border-[color:var(--crm-border-default)] rounded-lg px-2 py-1.5 text-[color:var(--crm-text-primary)] text-xs"
                       >
-                        {chartOfAccounts.map((a) => (
+                        <option value="">Select ledger account…</option>
+                        {ledgers.map((a) => (
                           <option key={a.id} value={a.id}>
-                            [{a.accountCode}] {a.accountName}
+                            {a.name} ({a.group_name})
                           </option>
                         ))}
                       </select>
@@ -330,7 +566,7 @@ export default function JournalEntriesPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveLine(idx)}
-                          className="text-rose-500 hover:text-rose-700"
+                          className="text-rose-500 hover:text-rose-700 cursor-pointer"
                           title="Remove Line"
                         >
                           <MinusCircle className="w-4 h-4" />
@@ -352,11 +588,15 @@ export default function JournalEntriesPage() {
                 <div className="flex items-center gap-2">
                   <Scale className="w-4 h-4" />
                   <span className="font-sans font-bold">
-                    {isBalanced ? 'Journal Voucher Balanced (Dr == Cr)' : 'Unbalanced (Dr != Cr)'}
+                    {!allHaveLedger
+                      ? 'Select a ledger account for every entered line'
+                      : isBalanced
+                      ? 'Journal Voucher Balanced (Dr == Cr)'
+                      : 'Unbalanced (Dr != Cr)'}
                   </span>
                 </div>
                 <div className="font-bold">
-                  Dr: ₹{totalDebit?.toLocaleString('en-IN')} | Cr: ₹{totalCredit?.toLocaleString('en-IN')}
+                  Dr: ₹{inr(totalDebit, false)} | Cr: ₹{inr(totalCredit, false)}
                 </div>
               </div>
 
@@ -364,16 +604,16 @@ export default function JournalEntriesPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-[color:var(--crm-bg-app)] hover:bg-slate-200 text-[color:var(--crm-text-secondary)] font-semibold"
+                  className="px-4 py-2 rounded-xl bg-[color:var(--crm-bg-app)] hover:bg-slate-200 text-[color:var(--crm-text-secondary)] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={!isBalanced}
-                  className="px-4 py-2 rounded-xl font-bold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-md"
+                  disabled={!isBalanced || busy}
+                  className="px-4 py-2 rounded-xl font-bold text-white bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-md cursor-pointer"
                 >
-                  Post Journal Voucher
+                  {busy ? 'Posting…' : editing ? `Save & Update ${editing.voucher_no}` : 'Post Journal Voucher'}
                 </button>
               </div>
             </form>

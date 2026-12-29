@@ -110,9 +110,23 @@ export function WorkStepButtons({ work, canApprove, perms, reload, onEnd, onReje
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       {isSelf && work.status === 'requested' && (
-        <span className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap">
-          Awaiting another approver
-        </span>
+        <>
+          <span className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap">
+            Awaiting another approver
+          </span>
+          <button
+            type="button"
+            className={btnGhost}
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm(`Withdraw ${work.number}? The plate will return to the Sheet Store and its parts can be selected again.`)) return;
+              act('cancel', `${work.number} withdrawn — plate returned to Sheet Store`);
+            }}
+            title="Withdraw this approval request and return the held plate to Sheet Store"
+          >
+            <X className="w-3.5 h-3.5 text-rose-600" /> Withdraw
+          </button>
+        </>
       )}
       {decide && (
         <>

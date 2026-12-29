@@ -173,7 +173,7 @@ function GoodsReceiptContent() {
     return list;
   }, [suppliers, purchaseOrders]);
 
-  // Initialize modal values when PO param is present or when opening
+  // Initialize modal values when PO param or ?new=1 is present
   useEffect(() => {
     if (poParam && purchaseOrders.length > 0) {
       const match = purchaseOrders.find((p) => p.id === poParam || p.poNumber === poParam);
@@ -181,8 +181,12 @@ function GoodsReceiptContent() {
         handleSelectPO(match.id || match.poNumber);
         setIsModalOpen(true);
       }
+      return;
     }
-  }, [poParam, purchaseOrders]);
+    if (searchParams.get('new') === '1') {
+      setIsModalOpen(true);
+    }
+  }, [poParam, purchaseOrders, searchParams]);
 
   const handleSelectPO = (selectedPoId: string) => {
     setPoId(selectedPoId);
@@ -343,8 +347,10 @@ function GoodsReceiptContent() {
         warehouseName: 'Main Material Store',
       };
 
-      const finalSuppName = supplierName || (selectedSupplier ? (selectedSupplier as any).supplierName : '');
-      const finalSuppId = supplierId || (selectedSupplier as any)?.id || '';
+      const finalSuppName = (supplierName || (selectedSupplier ? (selectedSupplier as any).supplierName : '') || '').trim();
+      const matchedSuppByName = combinedSuppliers.find((s) => (s.supplierName || '').trim().toLowerCase() === finalSuppName.toLowerCase());
+      const manualSlug = finalSuppName.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'UNKNOWN';
+      const finalSuppId = supplierId || (selectedSupplier as any)?.id || matchedSuppByName?.id || `SUP-MANUAL-${manualSlug}`;
 
       const finalGrnNumber =
         grnNumberInput.trim() ||
@@ -1278,19 +1284,25 @@ function GoodsReceiptContent() {
                     </select>
                   </div>
 
-                  <div className="flex items-center gap-2 p-2 bg-emerald-50 rounded-lg border border-emerald-200">
-                    <input
-                      type="checkbox"
-                      id="directInwardCheck"
-                      checked={inwardNow}
-                      disabled={inspectionRequired === 'Yes'}
-                      onChange={(e) => setDirectInward(e.target.checked)}
-                      className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
-                    />
-                    <label htmlFor="directInwardCheck" className="text-[11px] font-semibold text-emerald-900 cursor-pointer">
-                      {inspectionRequired === 'Yes' ? 'Stock will be added after QC pass' : 'Direct Inward to Store Inventory'}
-                    </label>
-                  </div>
+                  {inspectionRequired === 'Yes' ? (
+                    <div className="flex items-center gap-2 p-2 bg-amber-50 rounded-lg border border-amber-200 text-amber-900">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span className="text-[11px] font-semibold">Stock will be added after QC pass</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+                      <input
+                        type="checkbox"
+                        id="directInwardCheck"
+                        checked={directInward}
+                        onChange={(e) => setDirectInward(e.target.checked)}
+                        className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                      />
+                      <label htmlFor="directInwardCheck" className="text-[11px] font-semibold text-emerald-900 cursor-pointer">
+                        Direct Inward to Store Inventory
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
 

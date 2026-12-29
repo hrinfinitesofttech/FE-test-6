@@ -192,7 +192,7 @@ export function ItemForm({ item }: { item?: ItemMaster }) {
             onChange={(e: any) => pickCategory(e.target.value)}
             options={[{ label: '— pick —', value: '' }, ...tree.map((m) => ({ label: m.name, value: m.name })),
               ...(f.category && !main ? [{ label: `${f.category} (old)`, value: f.category }] : [])]} />
-          <ERPSelect label="Sub Category" required={!!main?.subs.length} value={f.subCategory} error={errors.subCategory}
+          <ERPSelect label="Sub Category" required={!main || main.subs.length > 0} value={f.subCategory} error={errors.subCategory}
             disabled={!main || !main.subs.length}
             onChange={(e: any) => pickSub(e.target.value)}
             options={[{ label: main && !main.subs.length ? '— none —' : '— pick —', value: '' }, ...(main?.subs || []).map((x) => ({ label: x.name, value: x.name })),

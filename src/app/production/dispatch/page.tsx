@@ -458,7 +458,8 @@ function DispatchPageContent() {
     const lines = formItems.filter((it) => String(it.particulars || '').trim());
     const requiresVehicle = formStatus !== 'Draft';
     const missing = [
-      !formCustomerName.trim() && 'customer name',
+      !formCustomerName.trim() && 'registered customer',
+      !editingChallanId && formCustomerName.trim() && !customers.some((x) => (x.companyName || '').trim().toLowerCase() === formCustomerName.trim().toLowerCase()) && 'valid customer from Customer Master',
       !formCustomerAddress.trim() && 'delivery address',
       requiresVehicle && !formVehicleNumber.trim() && 'vehicle number (or save as Draft)',
       !lines.length && 'at least one item (particulars)',
@@ -1101,26 +1102,30 @@ function DispatchPageContent() {
                   <label className="block font-bold text-slate-800 mb-1">
                     M/s. (Customer / Buyer Name): <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
                     value={formCustomerName}
-                    list="dc-customer-list"
                     onChange={(e) => {
                       const v = e.target.value;
                       setFormCustomerName(v);
-                      const c = customers.find((x) => (x.companyName || '').toLowerCase() === v.trim().toLowerCase());
+                      const c = customers.find((x) => (x.companyName || '').trim().toLowerCase() === v.trim().toLowerCase());
                       if (c) {
-                        if (!formCustomerAddress.trim()) setFormCustomerAddress(c.shippingAddress || c.billingAddress || c.city || '');
-                        if (!formDestinationCity.trim() && c.city) setFormDestinationCity(c.city);
+                        setFormCustomerAddress(c.shippingAddress || c.billingAddress || c.city || '');
+                        if (c.city) setFormDestinationCity(c.city);
                       }
                     }}
-                    placeholder="Type or pick the customer"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg font-bold text-slate-900 focus:ring-2 focus:ring-amber-500"
-                  />
-                  <datalist id="dc-customer-list">
-                    {customers.map((c) => <option key={`dc-c-${c.id}`} value={c.companyName} />)}
-                  </datalist>
+                  >
+                    <option value="">-- Select registered customer --</option>
+                    {formCustomerName && !customers.some((x) => (x.companyName || '').trim().toLowerCase() === formCustomerName.trim().toLowerCase()) && (
+                      <option value={formCustomerName}>{formCustomerName} (legacy record)</option>
+                    )}
+                    {customers.map((c) => (
+                      <option key={`dc-c-${c.id}`} value={c.companyName}>
+                        {c.companyName}{c.city ? ` (${c.city})` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 {/* Delivery Address */}

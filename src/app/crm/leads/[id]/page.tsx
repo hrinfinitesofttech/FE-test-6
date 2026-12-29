@@ -317,12 +317,16 @@ export default function LeadDetailPage() {
     router.push('/crm/leads');
   };
 
-  const handleConvert = () => {
-    const res = convertLeadToCustomer(lead.id);
-    setConvertSuccess(`Successfully converted to Customer: ${res.customer.companyName}! Redirecting to Create Quotation...`);
-    setTimeout(() => {
-      router.push(`/crm/quotations/new?leadId=${lead.id}&customerId=${res.customer.id}`);
-    }, 1000);
+  const handleConvert = async () => {
+    try {
+      const res = await convertLeadToCustomer(lead.id);
+      setConvertSuccess(`Successfully converted to Customer: ${res.customer.companyName} (${res.customer.customerCode})! Redirecting to Create Quotation...`);
+      setTimeout(() => {
+        router.push(`/crm/quotations/new?leadId=${lead.id}&customerId=${res.customer.id}`);
+      }, 1000);
+    } catch (err: any) {
+      toast.error('Conversion Failed', err?.message || 'Could not convert lead to customer.');
+    }
   };
 
   const handleConvertToEnquiry = async () => {
@@ -381,7 +385,11 @@ export default function LeadDetailPage() {
               )}
             </div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-[color:var(--crm-text-primary)] mt-1">{resolvedCompanyName}</h1>
-            <p className="text-[color:var(--crm-text-secondary)]">{resolvedProductName} • Quantity: {resolvedQuantity}</p>
+            <p className="text-[color:var(--crm-text-secondary)]">
+              {resolvedProductName || lead.machineType || '—'}
+              {lead.machineType && lead.machineType !== resolvedProductName ? ` · Machine Type: ${lead.machineType}` : ''}
+              {' • '}Quantity: {resolvedQuantity}
+            </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -490,11 +498,17 @@ export default function LeadDetailPage() {
           </div>
         </div>
 
-        {(resolvedAddress || lead.address) && (
-          <div className="pt-2.5 border-t border-slate-100 dark:border-[color:var(--crm-border-default)] text-[11px] flex items-center gap-1.5 text-[color:var(--crm-text-secondary)]">
-            <MapPin className="w-3.5 h-3.5 text-[#47536E] shrink-0" />
-            <span className="font-semibold text-[color:var(--crm-text-secondary)]">Address:</span>
-            <span>{resolvedAddress || lead.address}</span>
+        {(resolvedAddress || lead.address || lead.city || lead.state || lead.pincode || lead.gstin) && (
+          <div className="pt-2.5 border-t border-slate-100 dark:border-[color:var(--crm-border-default)] text-[11px] flex flex-wrap items-center gap-x-4 gap-y-1 text-[color:var(--crm-text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#47536E] shrink-0" />
+              <span className="font-semibold">Address:</span>
+              <span>{resolvedAddress || lead.address || '—'}</span>
+            </span>
+            {lead.city && <span><span className="font-semibold">City:</span> {lead.city}</span>}
+            {lead.state && <span><span className="font-semibold">State:</span> {lead.state}</span>}
+            {lead.pincode && <span><span className="font-semibold">Pincode:</span> {lead.pincode}</span>}
+            {lead.gstin && <span className="font-mono"><span className="font-semibold font-sans">GSTIN:</span> {lead.gstin}</span>}
           </div>
         )}
       </div>

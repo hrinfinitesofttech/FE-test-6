@@ -2,7 +2,8 @@
 
 import { DateInput } from '@/components/ui/DateInput';
 import React, { useMemo, useState } from 'react';
-import { FilePlus2, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, FilePlus2, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
 import { accountsApi, inr, errMsg } from '../../../lib/accountsApi';
 import { PageHeader, Loading, ErrorBox, useAsync, card, th, td, num, btnPrimary, btnGhost, inputCls, Field } from '../../../components/accounting/AccUI';
@@ -23,28 +24,93 @@ export default function VoucherEntryPage() {
   const [account, setAccount] = useState('');           // Payment/Receipt: cash/bank ledger
   const [lines, setLines] = useState<Line[]>([blank(), blank()]);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
+  const [notice, setNotice] = useState<{ voucherNo: string; type: string; amount: number; message: string } | null>(null);
 
-  const ledgers = data?.ledgers || [];
+  const ledgers = useMemo(() => data?.ledgers || [], [data]);
+  const ledgerById = useMemo(() => new Map(ledgers.map((l) => [String(l.id), l])), [ledgers]);
   const simple = type === 'Payment' || type === 'Receipt';
   const cashBank = useMemo(() => ledgers.filter((l) => ['Cash-in-hand', 'Bank Accounts'].includes(l.group_name)), [ledgers]);
+  const cashBankIds = useMemo(() => new Set(cashBank.map((l) => String(l.id))), [cashBank]);
   const active = ledgers.filter((l) => l.status === 'Active');
 
-  const amountOf = (l: Line) => Number(simple ? l.debit : l.debit) || 0;
   const totalDr = lines.reduce((a, l) => a + (Number(l.debit) || 0), 0);
   const totalCr = lines.reduce((a, l) => a + (Number(l.credit) || 0), 0);
-  const simpleTotal = lines.reduce((a, l) => a + amountOf(l), 0);
+  const simpleTotal = lines.reduce((a, l) => a + (Number(l.debit) || 0), 0);
 
-  const reset = () => { setLines([blank(), blank()]); setNarration(''); setReference(''); };
+  // Double-entry preview for Payment & Receipt so the user sees both Dr and Cr sides BEFORE posting
+  const previewEntries = useMemo(() => {
+    if (!simple) return [];
+    const used = lines.filter((l) => l.ledger_id && Number(l.debit) > 0);
+    if (!used.length && !account) return [];
+    const tot = used.reduce((a, l) => a + (Number(l.debit) || 0), 0);
+    const partyName = ledgerById.get(String(account))?.name || '(select Cash/Bank account)';
+    if (type === 'Payment') {
+      return [
+        ...used.map((l) => ({ name: ledgerById.get(String(l.ledger_id))?.name || 'Ledger', dr: Number(l.debit) || 0, cr: 0 })),
+        { name: partyName, dr: 0, cr: tot },
+      ];
+    }
+    return [
+      { name: partyName, dr: tot, cr: 0 },
+      ...used.map((l) => ({ name: ledgerById.get(String(l.ledger_id))?.name || 'Ledger', dr: 0, cr: Number(l.debit) || 0 })),
+    ];
+  }, [simple, type, lines, account, ledgerById]);
+
+  const reset = () => {
+    setLines([blank(), blank()]);
+    setNarration('');
+    setReference('');
+    setAccount(''); // Always clear Paid-from / Received-in so next voucher never silently reuses Cash/Bank
+    setEditing(null);
+  };
   const setLine = (i: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
-  const onType = (t: (typeof TYPES)[number]) => { setType(t); reset(); setAccount(''); };
+  const onType = (t: (typeof TYPES)[number]) => { setType(t); reset(); };
+
+  const startEdit = (v: any) => {
+    const vType = (TYPES.includes(v.voucher_type) ? v.voucher_type : 'Journal') as (typeof TYPES)[number];
+    const vLines: any[] = v.lines || [];
+    setType(vType);
+    setDate(v.voucher_date || today());
+    setReference(v.reference || '');
+    setNarration(v.narration || '');
+    setEditing({ id: v.id, voucher_no: v.voucher_no });
+    if (vType === 'Payment' || vType === 'Receipt') {
+      const bankIdx = vLines.findIndex((ln) =>
+        cashBankIds.has(String(ln.ledger_id)) &&
+        (vType === 'Payment' ? Number(ln.credit) > 0 : Number(ln.debit) > 0)
+      );
+      if (bankIdx >= 0) {
+        setAccount(String(vLines[bankIdx].ledger_id));
+        const rest = vLines.filter((_, idx) => idx !== bankIdx).map((ln) => ({
+          ledger_id: String(ln.ledger_id || ''),
+          debit: String(vType === 'Payment' ? (ln.debit || '') : (ln.credit || '')),
+          credit: '',
+          narration: ln.narration || '',
+        }));
+        setLines(rest.length >= 2 ? rest : [...rest, blank()]);
+      } else {
+        setAccount('');
+        setLines(vLines.map((ln) => ({ ledger_id: String(ln.ledger_id || ''), debit: String(ln.debit || ln.credit || ''), credit: '', narration: ln.narration || '' })));
+      }
+    } else {
+      setAccount('');
+      setLines(vLines.length >= 2
+        ? vLines.map((ln) => ({ ledger_id: String(ln.ledger_id || ''), debit: String(Number(ln.debit) > 0 ? ln.debit : ''), credit: String(Number(ln.credit) > 0 ? ln.credit : ''), narration: ln.narration || '' }))
+        : [blank(), blank()]);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const submit = async () => {
     let payload: Line[];
+    let amt = 0;
     if (simple) {
       if (!account) return toast.error(`Select the ${type === 'Payment' ? 'paid-from' : 'received-in'} cash/bank account`);
       const used = lines.filter((l) => l.ledger_id && Number(l.debit) > 0);
       if (!used.length) return toast.error('Add at least one account line with an amount');
       const total = used.reduce((a, l) => a + Number(l.debit), 0);
+      amt = total;
       payload = type === 'Payment'
         ? [...used.map((l) => ({ ledger_id: l.ledger_id, debit: l.debit, credit: '0', narration: l.narration })), { ledger_id: account, debit: '0', credit: String(total), narration: '' }]
         : [{ ledger_id: account, debit: String(total), credit: '0', narration: '' }, ...used.map((l) => ({ ledger_id: l.ledger_id, debit: '0', credit: l.debit, narration: l.narration }))];
@@ -52,16 +118,35 @@ export default function VoucherEntryPage() {
       payload = lines.filter((l) => l.ledger_id && (Number(l.debit) > 0 || Number(l.credit) > 0)).map((l) => ({ ...l, debit: l.debit || '0', credit: l.credit || '0' }));
       if (payload.length < 2) return toast.error('At least two ledger lines are required');
       if (Math.abs(totalDr - totalCr) > 0.004) return toast.error(`Not balanced: Dr ${inr(totalDr, false)} ≠ Cr ${inr(totalCr, false)}`);
+      amt = totalDr;
     }
     setBusy(true);
     try {
-      await accountsApi.createVoucher({ voucher_type: type, voucher_date: date, reference, narration, lines: payload.map((l) => ({ ...l, ledger_id: Number(l.ledger_id) })) });
-      toast.success(`${type} voucher posted`); reset(); reload();
+      const body = { voucher_type: type, voucher_date: date, reference, narration, lines: payload.map((l) => ({ ...l, ledger_id: Number(l.ledger_id) })) };
+      const saved: any = editing
+        ? await accountsApi.updateVoucher(editing.id, body)
+        : await accountsApi.createVoucher(body);
+      const vNo = saved?.voucher_no || editing?.voucher_no || '';
+      const msg = editing ? `${type} voucher ${vNo} updated & re-posted to ledger.` : `${type} voucher ${vNo} posted to Day Book & ledger.`;
+      toast.success(msg);
+      setNotice({ voucherNo: vNo, type, amount: Number(saved?.total_amount ?? amt), message: msg });
+      reset();
+      reload();
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
-  const del = async (id: number) => {
-    if (!confirm('Delete this voucher and reverse its ledger postings?')) return;
-    try { await accountsApi.deleteVoucher(id); toast.success('Voucher deleted'); reload(); } catch (e) { toast.error(errMsg(e)); }
+
+  const reverse = async (v: any) => {
+    const reason = window.prompt(`Reverse ${v.voucher_no}? This keeps the original voucher for audit trail and posts an offsetting reversal entry.\n\nReason (optional):`, '');
+    if (reason === null) return;
+    try {
+      const res: any = await accountsApi.reverseVoucher(v.id, { reason: reason.trim() });
+      const revNo = res?.reversal?.voucher_no || '';
+      const msg = `Reversed ${v.voucher_no} via ${revNo || 'reversal entry'}. Both entries remain in Day Book for audit trail.`;
+      toast.success(msg);
+      setNotice({ voucherNo: revNo || v.voucher_no, type: 'Reversal', amount: Number(v.total_amount || 0), message: msg });
+      if (editing?.id === v.id) reset();
+      reload();
+    } catch (e) { toast.error(errMsg(e)); }
   };
 
   const LedgerSelect = ({ value, onChange, list }: { value: string; onChange: (v: string) => void; list: any[] }) => (
@@ -74,21 +159,46 @@ export default function VoucherEntryPage() {
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">
       <PageHeader icon={<FilePlus2 className="w-6 h-6" />} title="Voucher Entry" subtitle="Payment, Receipt, Journal and Contra vouchers — every entry posts double-entry to the ledger instantly" />
+
+      {notice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 shadow-xs">
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{notice.message} ({notice.voucherNo ? `${notice.voucherNo} · ` : ''}₹{inr(notice.amount, false)})</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/accounting/day-book" className="font-bold text-emerald-800 underline">View in Day Book →</Link>
+            {notice.type === 'Journal' && (
+              <Link href="/accounting/journal-entries" className="font-bold text-emerald-800 underline">View in Journal Entries →</Link>
+            )}
+            <button onClick={() => setNotice(null)} className="text-emerald-700 hover:text-emerald-900 cursor-pointer" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+          </div>
+        </div>
+      )}
+
       {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={reload} /> : (
         <>
           <div className={`${card} p-5 space-y-4`}>
-            <div className="flex flex-wrap gap-2">
-              {TYPES.map((t) => <button key={t} onClick={() => onType(t)} className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer border ${type === t ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-[color:var(--crm-border-default)]'}`}>{t}</button>)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {TYPES.map((t) => <button key={t} disabled={Boolean(editing)} onClick={() => onType(t)} className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer border disabled:opacity-50 ${type === t ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-[color:var(--crm-border-default)]'}`}>{t}</button>)}
+              </div>
+              {editing && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">Editing {editing.voucher_no}</span>
+                  <button className={btnGhost} onClick={reset}><X className="w-3.5 h-3.5" /> Cancel edit</button>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <Field label="Date"><DateInput className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
               <Field label="Reference / Cheque / UTR"><input className={inputCls} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
-              {simple && <Field label={type === 'Payment' ? 'Paid from (Cash / Bank)' : 'Received in (Cash / Bank)'}><LedgerSelect value={account} onChange={setAccount} list={cashBank} /></Field>}
+              {simple && <Field label={type === 'Payment' ? 'Paid from (Cash / Bank) *' : 'Received in (Cash / Bank) *'}><LedgerSelect value={account} onChange={setAccount} list={cashBank} /></Field>}
             </div>
             <table className="w-full">
               <thead className="bg-[color:var(--crm-surface-subtle)]"><tr>
-                <th className={th}>{simple ? 'Particulars (account)' : 'Ledger'}</th>
-                {simple ? <th className={`${th} text-right w-40`}>Amount (₹)</th> : <><th className={`${th} text-right w-36`}>Debit (₹)</th><th className={`${th} text-right w-36`}>Credit (₹)</th></>}
+                <th className={th}>{simple ? `Particulars (${type === 'Payment' ? 'Dr account' : 'Cr account'})` : 'Ledger'}</th>
+                {simple ? <th className={`${th} text-right w-40`}>{type === 'Payment' ? 'Debit (Dr) ₹' : 'Credit (Cr) ₹'}</th> : <><th className={`${th} text-right w-36`}>Debit (₹)</th><th className={`${th} text-right w-36`}>Credit (₹)</th></>}
                 <th className={th}>Line narration</th><th className="w-8" />
               </tr></thead>
               <tbody>
@@ -108,23 +218,72 @@ export default function VoucherEntryPage() {
                 <td colSpan={2} className={`${td} text-xs font-normal`}>{!simple && (Math.abs(totalDr - totalCr) > 0.004 ? `Difference ₹${inr(Math.abs(totalDr - totalCr), false)}` : totalDr > 0 ? 'Balanced ✓' : '')}</td>
               </tr></tfoot>
             </table>
+
+            {simple && previewEntries.length > 0 && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 text-xs space-y-1.5">
+                <div className="font-bold text-blue-900">Double-entry preview before posting</div>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-[10px] uppercase text-blue-800 border-b border-blue-200">
+                      <th className="py-1 text-left">Ledger account</th>
+                      <th className="py-1 text-right w-32">Debit (Dr) ₹</th>
+                      <th className="py-1 text-right w-32">Credit (Cr) ₹</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewEntries.map((pe, idx) => (
+                      <tr key={idx} className="border-b border-blue-100 last:border-b-0">
+                        <td className="py-1 font-medium text-slate-800">{pe.name}</td>
+                        <td className="py-1 text-right font-mono font-bold text-emerald-700">{pe.dr > 0 ? inr(pe.dr, false) : '—'}</td>
+                        <td className="py-1 text-right font-mono font-bold text-amber-700">{pe.cr > 0 ? inr(pe.cr, false) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <Field label="Narration"><textarea className={inputCls} rows={2} value={narration} onChange={(e) => setNarration(e.target.value)} /></Field>
-            <button className={btnPrimary} onClick={submit} disabled={busy}>{busy ? 'Posting…' : `Post ${type} voucher`}</button>
+            <button className={btnPrimary} onClick={submit} disabled={busy}>{busy ? 'Posting…' : editing ? `Save & update ${editing.voucher_no}` : `Post ${type} voucher`}</button>
           </div>
 
           <div className={card}>
             <div className="px-4 py-3 border-b border-[color:var(--crm-border-default)] text-xs font-bold">Recent vouchers</div>
             <table className="w-full">
-              <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Date</th><th className={th}>Narration</th><th className={`${th} text-right`}>Amount</th><th /></tr></thead>
+              <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Date</th><th className={th}>Status</th><th className={th}>Narration</th><th className={`${th} text-right`}>Amount</th><th className={`${th} text-right`}>Actions</th></tr></thead>
               <tbody>
-                {(data?.vouchers || []).slice(0, 30).map((v) => (
-                  <tr key={v.id} className="border-t border-[color:var(--crm-border-default)]/50">
-                    <td className={`${td} font-mono`}>{v.voucher_no}</td><td className={td}>{v.voucher_type}</td><td className={td}>{v.voucher_date}</td>
-                    <td className={td}>{v.narration}</td><td className={`${td} ${num}`}>{inr(v.total_amount)}</td>
-                    <td className={td}>{!String(v.voucher_no).startsWith('DEP-') && <button onClick={() => del(v.id)} className="text-red-600 cursor-pointer" aria-label="Delete voucher"><Trash2 className="w-4 h-4" /></button>}</td>
-                  </tr>
-                ))}
-                {!data?.vouchers?.length && <tr><td colSpan={6} className={`${td} text-center text-[color:var(--crm-text-secondary)]`}>No manual vouchers yet.</td></tr>}
+                {(data?.vouchers || []).slice(0, 30).map((v) => {
+                  const isSys = String(v.voucher_no).startsWith('DEP-');
+                  const isReversed = String(v.status || '').toLowerCase() === 'reversed';
+                  const isReversal = String(v.narration || '').startsWith('Reversal of ');
+                  return (
+                    <tr key={v.id} className="border-t border-[color:var(--crm-border-default)]/50">
+                      <td className={`${td} font-mono`}>{v.voucher_no}</td>
+                      <td className={td}>{v.voucher_type}</td>
+                      <td className={td}>{v.voucher_date}</td>
+                      <td className={td}>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${isReversed ? 'bg-rose-50 text-rose-700 border-rose-200' : isReversal ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                          {isReversed ? 'Reversed' : isReversal ? 'Reversal' : (v.status || 'Posted')}
+                        </span>
+                      </td>
+                      <td className={td}>{v.narration}</td>
+                      <td className={`${td} ${num}`}>{inr(v.total_amount)}</td>
+                      <td className={`${td} text-right`}>
+                        {!isSys && !isReversed && !isReversal ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button onClick={() => startEdit(v)} className="px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer" title="Edit voucher & re-post">
+                              <Pencil className="w-3 h-3" /> Edit
+                            </button>
+                            <button onClick={() => reverse(v)} className="px-2 py-1 rounded border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer" title="Reverse voucher with audit trail">
+                              <RotateCcw className="w-3 h-3" /> Reverse
+                            </button>
+                          </div>
+                        ) : <span className="text-[10px] text-slate-400">Audit locked</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!data?.vouchers?.length && <tr><td colSpan={7} className={`${td} text-center text-[color:var(--crm-text-secondary)]`}>No manual vouchers yet.</td></tr>}
               </tbody>
             </table>
           </div>

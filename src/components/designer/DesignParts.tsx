@@ -17,26 +17,60 @@ const DRAWING_FILE = /\.(dxf|dwg|pdf|step|stp|igs|iges|png|jpe?g|webp|bmp|tiff?)
 
 const PART_NO = /PART\s*NO\.?\s*[-:#]?\s*([A-Z0-9][\w./]*)/i;
 const THICKNESS = /(?:THK|THICK(?:NESS)?)\s*[-:]?\s*(\d+(?:\.\d+)?)\s*(?:MM)?/i;
+const THICKNESS_MM = /(?<![A-Z0-9])(\d+(?:\.\d+)?)\s*MM\b/i;
 const QUANTITY = /QTY\s*[-:]?\s*(\d+)/i;
+const QUANTITY_UNIT = /(?<![A-Z0-9])(\d+)\s*(?:NOS?|PCS?|PIECES?)\b/i;
+const QUANTITY_X = /(?<![A-Z0-9])(?:X\s*(\d+)|(\d+)\s*X)(?![A-Z0-9])/i;
 const MATERIAL = /\b(SS\s?-?\s?3(?:04|16)L?|SS\s?-?\s?202|MS|GI|CRC|HRC|ALUMINI?UM|AL)\b/i;
 
 /**
- * What a CAD file name usually tells: "PART NO -1 THK -3MM QTY -2 SS304 SIDE PLATE", "P-012 Side plate",
- * "12 - Side plate" or "12_side_plate". What is left after the part no., thickness, qty and material is the name.
+ * What a CAD file name usually tells: "PART NO -1 THK -3MM QTY -2 SS304 SIDE PLATE", "P-012 Side plate 8mm 4pcs MS",
+ * "P-101 Side Plate 8 4 MS", "12 - Side plate" or "12_side_plate".
+ * What is left after the part no., thickness, qty and material is the name.
  */
 export function guessFromFileName(fileName: string) {
   const base = fileName.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
   let partNo = base.match(PART_NO)?.[1] || '';
-  const thickness = base.match(THICKNESS)?.[1] || '';
-  const quantity = base.match(QUANTITY)?.[1] || '1';
+  let thickness = base.match(THICKNESS)?.[1] || '';
+  let quantity = base.match(QUANTITY)?.[1] || '';
   const material = (base.match(MATERIAL)?.[1] || '').toUpperCase().replace(/^SS\s?-?\s?/, 'SS ');
   let name = base.replace(PART_NO, ' ').replace(THICKNESS, ' ').replace(QUANTITY, ' ').replace(MATERIAL, ' ');
+
+  if (!thickness) {
+    const mmMatch = name.match(THICKNESS_MM);
+    if (mmMatch) {
+      thickness = mmMatch[1];
+      name = name.replace(THICKNESS_MM, ' ');
+    }
+  }
+  if (!quantity) {
+    const qUnit = name.match(QUANTITY_UNIT);
+    if (qUnit) {
+      quantity = qUnit[1];
+      name = name.replace(QUANTITY_UNIT, ' ');
+    } else {
+      const qX = name.match(QUANTITY_X);
+      if (qX) {
+        quantity = qX[1] || qX[2] || '';
+        name = name.replace(QUANTITY_X, ' ');
+      }
+    }
+  }
   if (!partNo) {
     const lead = name.match(/^\s*((?:P(?:ART)?\s*[-.]?\s*)?\d+[A-Z]?)(?:\s*[-.)]\s*|\s+)(.*)$/i);
     if (lead) { partNo = lead[1].replace(/\s+/g, '').toUpperCase(); name = lead[2]; }
   }
+  // Fallback for bare "<thickness> <qty>" numbers at the end (e.g. "P-101 Side Plate 8 4 MS.png" or "Bottom Plate 6 2 SS304.png")
+  if (!thickness && !quantity) {
+    const pair = name.match(/^(.*?)\s+(\d+(?:\.\d+)?)\s+(\d+)\s*$/);
+    if (pair && Number(pair[2]) > 0 && Number(pair[2]) <= 200 && Number(pair[3]) >= 1) {
+      name = pair[1];
+      thickness = pair[2];
+      quantity = pair[3];
+    }
+  }
   name = name.replace(/\s*[-,]+\s*(?=[-,]|$)/g, ' ').replace(/^[\s\-,.]+|[\s\-,.]+$/g, '').replace(/\s{2,}/g, ' ');
-  return { partNo, partName: name || base, thickness, quantity, material };
+  return { partNo, partName: name || base, thickness, quantity: quantity || '1', material };
 }
 
 const sameNo = (a?: string, b?: string) => !!a && !!b && a.replace(/\s+/g, '').toUpperCase() === b.replace(/\s+/g, '').toUpperCase();
@@ -279,6 +313,9 @@ export function DesignParts({ job, onClose }: { job: { id: string; designJobNumb
               {reading ? 'Opening the zip…' : <>
                 <b>Drop the ZIP from the design program here</b> (or many drawings). One drawing = one part: part no., name, thickness,
                 qty and material are read from each file name. New parts are added below the ones already in this project.
+                <span className="block text-[10px] text-slate-500 mt-0.5">
+                  Example formats: <b>P-101 Side Plate THK-8mm QTY-4 MS.dxf</b> · <b>P-101_Side_Plate_8mm_4pcs_SS304.png</b> · <b>P-101 Side Plate 8 4 MS.png</b> (name, thickness mm, qty, material)
+                </span>
               </>}
             </span>
           </div>

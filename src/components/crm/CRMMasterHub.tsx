@@ -115,7 +115,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
   const handleConvertLead = async (leadId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const res = convertLeadToCustomer(leadId);
+      const res = await convertLeadToCustomer(leadId);
       setSuccessMsg(
         `Lead "${res.customer.companyName}" successfully converted to Customer "${res.customer.customerCode}"! Click [Send Quotation] to generate a quotation.`
       );
@@ -208,6 +208,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       state: lead.state || '',
       pincode: lead.pincode || '',
       productName: resolvedProductName,
+      machineType: lead.machineType || '',
       quantity: resolvedQuantity,
       budget: Number(lead.budget) || 0,
       status: lead.status || 'new',
@@ -233,7 +234,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
         state: editLeadData.state?.trim(),
         pincode: editLeadData.pincode?.trim(),
         productName: editLeadData.productName?.trim(),
-        machineType: editLeadData.productName?.trim(),
+        machineType: editLeadData.machineType !== undefined ? editLeadData.machineType.trim() : editingLead.machineType || '',
         quantity: Number(editLeadData.quantity) || 1,
         budget: Number(editLeadData.budget) || 0,
         status: editLeadData.status || 'new',

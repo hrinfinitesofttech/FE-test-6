@@ -170,6 +170,19 @@ export default function Customer360Page() {
             <span className="text-[color:var(--crm-text-secondary)] block text-[10px] capitalize">Status: {(customer as any).status || 'Active'}</span>
           </div>
         </div>
+
+        {(customer.billingAddress || customer.shippingAddress || customer.city || customer.state || customer.pincode) && (
+          <div className="pt-2.5 border-t border-slate-100 dark:border-[color:var(--crm-border-default)] text-[11px] flex flex-wrap items-center gap-x-4 gap-y-1 text-[color:var(--crm-text-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#47536E] shrink-0" />
+              <span className="font-semibold">Address:</span>
+              <span>{customer.billingAddress || customer.shippingAddress || '—'}</span>
+            </span>
+            {customer.city && <span><span className="font-semibold">City:</span> {customer.city}</span>}
+            {customer.state && <span><span className="font-semibold">State:</span> {customer.state}</span>}
+            {customer.pincode && <span><span className="font-semibold">Pincode:</span> {customer.pincode}</span>}
+          </div>
+        )}
       </div>
 
       {/* Tabs */}

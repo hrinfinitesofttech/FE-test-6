@@ -46,7 +46,19 @@ export default function DayBookPage() {
       </PageHeader>
       <div className={`${card} p-4 flex flex-wrap items-end gap-3 print:hidden`}>
         <div className="flex rounded-xl overflow-hidden border border-[color:var(--crm-border-default)]">
-          {(['daybook', 'ledger'] as const).map((m) => <button key={m} onClick={() => setMode(m)} className={`px-3 py-2 text-xs font-semibold cursor-pointer ${mode === m ? 'bg-blue-600 text-white' : 'bg-white'}`}>{m === 'daybook' ? 'Day Book' : 'Ledger Statement'}</button>)}
+          {(['daybook', 'ledger'] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => {
+                setResult(null);
+                setError('');
+                setMode(m);
+              }}
+              className={`px-3 py-2 text-xs font-semibold cursor-pointer ${mode === m ? 'bg-blue-600 text-white' : 'bg-white'}`}
+            >
+              {m === 'daybook' ? 'Day Book' : 'Ledger Statement'}
+            </button>
+          ))}
         </div>
         <label className="text-xs">From<DateInput className={inputCls} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-xs">To<DateInput className={inputCls} value={to} onChange={(e) => setTo(e.target.value)} /></label>
@@ -67,16 +79,16 @@ export default function DayBookPage() {
         <button className={btnPrimary} onClick={run}>Show</button>
       </div>
 
-      {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={run} /> : mode === 'ledger' && !result ? (
+      {loading ? <Loading /> : error ? <ErrorBox msg={error} retry={run} /> : mode === 'ledger' && (!result || Array.isArray(result) || !result.ledger) ? (
         <div className={`${card} p-8 text-center text-xs text-[color:var(--crm-text-secondary)]`}>Choose a ledger and press Show.</div>
-      ) : mode === 'ledger' && result ? (
+      ) : mode === 'ledger' && result && !Array.isArray(result) && result.ledger ? (
         <div className={card}>
           <CompanyHeader title={`LEDGER ACCOUNT — ${result.ledger.name}`} sub={`${result.from} to ${result.to}`} />
           <table className="w-full">
             <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Date</th><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Particulars</th><th className={`${th} text-right`}>Debit</th><th className={`${th} text-right`}>Credit</th><th className={`${th} text-right`}>Balance</th></tr></thead>
             <tbody>
               <tr className="bg-blue-50/50 font-semibold"><td className={td} colSpan={6}>Opening balance</td><td className={`${td} ${num}`}>{inr(result.opening, false)} {result.opening_type}</td></tr>
-              {result.rows.map((r: any, i: number) => (
+              {(Array.isArray(result.rows) ? result.rows : []).map((r: any, i: number) => (
                 <tr key={i} className="border-t border-[color:var(--crm-border-default)]/50"><td className={td}>{r.date}</td><td className={`${td} font-mono`}>{r.voucher_no}</td><td className={td}>{r.voucher_type}</td><td className={td}>{r.particulars}</td>
                   <td className={`${td} ${num}`}>{inr(r.debit)}</td><td className={`${td} ${num}`}>{inr(r.credit)}</td><td className={`${td} ${num}`}>{inr(r.balance, false)} {r.balance_type}</td></tr>
               ))}

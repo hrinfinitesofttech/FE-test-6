@@ -136,7 +136,12 @@ function AddSheets({ piece, onClose }: { piece?: boolean; onClose: () => void })
   );
   return (
     <FormModal title={piece ? 'Add a reusable piece to the store' : 'Add sheets to the store'} onClose={onClose}
-      onSave={() => api.post(`${NEST}/sheets/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '', isOffcut: !!piece, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') })}>
+      onSave={() => {
+        if (Number(v.lengthMm) <= 0 || Number(v.widthMm) <= 0) {
+          return Promise.reject({ data: { error: 'Enter the length and width (mm) of the sheet — both must be greater than 0.' } });
+        }
+        return api.post(`${NEST}/sheets/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '', isOffcut: !!piece, remarks: [v.grnNo.trim() && `GRN ${v.grnNo.trim()}`, v.remarks.trim()].filter(Boolean).join(' · ') });
+      }}>
       <OwnerFields owner={v.owner} customer={v.customerName} onOwner={(x) => setV((p) => ({ ...p, owner: x }))} onCustomer={(x) => setV((p) => ({ ...p, customerName: x }))} />
       {piece && (
         <p className="sm:col-span-2 lg:col-span-3 text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200">
@@ -147,8 +152,8 @@ function AddSheets({ piece, onClose }: { piece?: boolean; onClose: () => void })
       {input('grade', 'Grade')}
       {input('thicknessMm', 'Thickness (mm) *', 'number')}
       {input('quantity', piece ? 'Number of pieces *' : 'Number of sheets *', 'number')}
-      {input('lengthMm', piece ? 'Length (mm) *' : 'Length (mm)', 'number')}
-      {input('widthMm', piece ? 'Width (mm) *' : 'Width (mm)', 'number')}
+      {input('lengthMm', 'Length (mm) *', 'number')}
+      {input('widthMm', 'Width (mm) *', 'number')}
       {input('location', 'Location / rack')}
       {!piece && input('grnNo', 'GRN number (if received by GRN)')}
       {input('remarks', 'Remarks')}
@@ -170,14 +175,19 @@ function EditSheet({ sheet, onClose }: { sheet: any; onClose: () => void }) {
   );
   return (
     <FormModal title={`Edit sheet — ${f(sheet, 'sheet_no')}`} onClose={onClose}
-      onSave={() => api.patch(`${NEST}/sheets/${sheet.id}/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '' })}>
+      onSave={() => {
+        if (Number(v.lengthMm) <= 0 || Number(v.widthMm) <= 0) {
+          return Promise.reject({ data: { error: 'Enter the length and width (mm) of the sheet — both must be greater than 0.' } });
+        }
+        return api.patch(`${NEST}/sheets/${sheet.id}/`, { ...v, customerName: v.owner === 'customer' ? v.customerName : '' });
+      }}>
       <OwnerFields owner={v.owner} customer={v.customerName} onOwner={(x) => setV((p) => ({ ...p, owner: x }))} onCustomer={(x) => setV((p) => ({ ...p, customerName: x }))} />
       {input('sheetNo', 'Sheet no. *')}
       {input('material', 'Material (MS, SS 304, Aluminium…) *')}
       {input('grade', 'Grade')}
       {input('thicknessMm', 'Thickness (mm) *', 'number')}
-      {input('lengthMm', piece ? 'Length (mm) *' : 'Length (mm)', 'number')}
-      {input('widthMm', piece ? 'Width (mm) *' : 'Width (mm)', 'number')}
+      {input('lengthMm', 'Length (mm) *', 'number')}
+      {input('widthMm', 'Width (mm) *', 'number')}
       {input('quantity', piece ? 'Pieces in store now *' : 'Sheets in store now *', 'number')}
       {input('location', 'Location / rack')}
       {input('remarks', 'Remarks')}

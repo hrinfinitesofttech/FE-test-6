@@ -445,7 +445,13 @@ export function CheckDrawings({ work, onClose, onReject }: { work: any; onClose:
                     <td className="p-2 font-bold whitespace-nowrap">{f(l, 'part_no')}{l.revision > 0 && <span className="ml-1 text-[10px] text-amber-700">R{l.revision}</span>}</td>
                     <td className="p-2 min-w-[140px]">{f(l, 'part_name')}
                       {bad.map((b) => <div key={b} className="mt-0.5 text-[11px] font-bold text-rose-700">⚠ {b}</div>)}
-                      {!(l.images || []).length && <div className="mt-0.5 text-[11px] text-amber-700">No image added</div>}
+                      {(() => {
+                        const hasDwg = Boolean(f(l, 'file_url'));
+                        const imgCount = (l.images || []).length;
+                        if (!hasDwg && !imgCount) return <div className="mt-0.5 text-[11px] font-semibold text-rose-700">No drawing or image added</div>;
+                        if (hasDwg && !imgCount) return <div className="mt-0.5 text-[11px] text-sky-700">Drawing attached (no extra photo)</div>;
+                        return null;
+                      })()}
                     </td>
                     <td className="p-2 font-semibold">{l.material || '—'}</td>
                     <td className="p-2 font-semibold whitespace-nowrap">{mm(f(l, 'thickness_mm')) || '—'}</td>

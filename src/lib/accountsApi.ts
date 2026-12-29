@@ -43,6 +43,8 @@ export const accountsApi = {
 
   vouchers: () => get<any[]>('/accounting/vouchers/'),
   createVoucher: (d: any) => send('POST', '/accounting/vouchers/', d),
+  updateVoucher: (id: number, d: any) => send('PATCH', `/accounting/vouchers/${id}/`, d),
+  reverseVoucher: (id: number, d?: { reason?: string; reversal_date?: string }) => send('POST', `/accounting/vouchers/${id}/reverse/`, d || {}),
   deleteVoucher: (id: number) => send('DELETE', `/accounting/vouchers/${id}/`),
 
   trialBalance: (fy?: string) => get(`/accounting/reports/trial-balance/${qs({ fy })}`),

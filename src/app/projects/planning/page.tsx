@@ -241,14 +241,17 @@ export default function ProjectPlanningPage() {
     const master = templateTask || masterTasks[taskList.length % masterTasks.length];
     const days = master?.estimatedDays || 1;
 
+    const addDays = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86400000).toISOString().split('T')[0];
+    const lastDated = [...taskList].reverse().find((t) => t.endDate || t.startDate);
+    const autoStart = lastDated ? (lastDated.endDate || lastDated.startDate) : '';
     const newRow: PlannedTaskItem = {
       id: `ROW-${Date.now()}-${taskList.length + 1}`,
       masterTaskId: templateTask?.id,
       taskName: templateTask?.taskName || (masterTasks[taskList.length % masterTasks.length]?.taskName || 'Production Stage'),
       department: templateTask?.department || masterTasks[taskList.length % masterTasks.length]?.department || 'Production',
       assignedPersons: [],
-      startDate: '',
-      endDate: '',
+      startDate: autoStart,
+      endDate: autoStart ? addDays(autoStart, days) : '',
       durationDays: days,
       status: 'pending',
       progressPercent: 0,
@@ -268,12 +271,12 @@ export default function ProjectPlanningPage() {
 
   // Update Task Row Field
   const handleUpdateTaskField = (rowId: string, field: keyof PlannedTaskItem, value: any) => {
-    setTaskList((prev) =>
-      prev.map((t) => {
+    setTaskList((prev) => {
+      const addDays = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86400000).toISOString().split('T')[0];
+      const next = prev.map((t) => {
         if (t.id !== rowId) return t;
 
         const updated = { ...t, [field]: value };
-        const addDays = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86400000).toISOString().split('T')[0];
 
         // A task brings its department and standard days; people of another department are taken off
         if (field === 'taskName') {
@@ -303,8 +306,25 @@ export default function ProjectPlanningPage() {
         }
 
         return updated;
-      })
-    );
+      });
+      // When setting a start date / duration, automatically chain any following tasks that don't have a start date yet
+      if (field === 'startDate' || field === 'durationDays') {
+        const idx = next.findIndex((t) => t.id === rowId);
+        if (idx >= 0 && next[idx].startDate) {
+          let cursor = next[idx].endDate || next[idx].startDate;
+          for (let i = idx + 1; i < next.length; i += 1) {
+            if (!next[i].startDate) {
+              const dur = Math.max(1, Number(next[i].durationDays) || 1);
+              next[i] = { ...next[i], startDate: cursor, endDate: addDays(cursor, dur) };
+              cursor = next[i].endDate;
+            } else {
+              cursor = next[i].endDate || next[i].startDate;
+            }
+          }
+        }
+      }
+      return next;
+    });
   };
 
   // Toggle Assigned Person on Task Row
@@ -331,14 +351,33 @@ export default function ProjectPlanningPage() {
       errors.project = 'Please select a project to plan.';
     }
 
+    const addDays = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86400000).toISOString().split('T')[0];
+    // Cascade dates automatically from the first dated task so users don't have to pick every task's calendar manually
+    const firstDatedIdx = taskList.findIndex((t) => Boolean(t.startDate));
+    let resolvedTasks = taskList.map((t) => ({ ...t }));
+    if (firstDatedIdx >= 0) {
+      let cursor = resolvedTasks[firstDatedIdx].startDate;
+      for (let i = firstDatedIdx; i < resolvedTasks.length; i += 1) {
+        const dur = Math.max(1, Number(resolvedTasks[i].durationDays) || 1);
+        if (!resolvedTasks[i].startDate) {
+          resolvedTasks[i].startDate = cursor;
+        }
+        if (!resolvedTasks[i].endDate && resolvedTasks[i].startDate) {
+          resolvedTasks[i].endDate = addDays(resolvedTasks[i].startDate, dur);
+        }
+        cursor = resolvedTasks[i].endDate || resolvedTasks[i].startDate;
+      }
+      setTaskList(resolvedTasks);
+    }
+
     if (!taskList || taskList.length === 0) {
       errors.tasks = 'Please add at least one task to the project plan.';
     } else {
-      const hasEmptyTask = taskList.some((t) => !t.taskName || t.taskName.trim() === '');
+      const hasEmptyTask = resolvedTasks.some((t) => !t.taskName || t.taskName.trim() === '');
       if (hasEmptyTask) {
         errors.tasks = 'All task rows must have a valid task name.';
-      } else if (taskList.some((t) => !t.startDate || !t.endDate)) {
-        errors.tasks = 'Select the start date and end date of every task.';
+      } else if (resolvedTasks.some((t) => !t.startDate || !t.endDate)) {
+        errors.tasks = 'Select a start date on the first task (remaining tasks auto-schedule sequentially).';
         toast.warning(errors.tasks);
       }
     }
@@ -362,9 +401,9 @@ export default function ProjectPlanningPage() {
       productName: prj.productName || 'Process Equipment Scope',
       customerPoNumber: prj.customerPoNumber,
       deliveryDate: prj.deliveryDate,
-      tasks: taskList,
-      totalTasks: taskList.length,
-      completedTasks: taskList.filter((t) => t.status === 'completed' || t.progressPercent === 100).length,
+      tasks: resolvedTasks,
+      totalTasks: resolvedTasks.length,
+      completedTasks: resolvedTasks.filter((t) => t.status === 'completed' || t.progressPercent === 100).length,
       overallProgress: 0,
       status: 'planned',
     });
@@ -497,8 +536,10 @@ export default function ProjectPlanningPage() {
       key: 'deliveryDate',
       header: 'Timeline',
       cell: (r) => {
-        const firstStart = r.tasks?.[0]?.startDate || '';
-        const lastEnd = r.tasks?.[r.tasks.length - 1]?.endDate || r.deliveryDate || '';
+        const starts = (r.tasks || []).map((t) => t.startDate).filter(Boolean).sort();
+        const ends = (r.tasks || []).map((t) => t.endDate).filter(Boolean).sort();
+        const firstStart = starts[0] || '';
+        const lastEnd = ends[ends.length - 1] || r.deliveryDate || '';
         return (
           <div className="space-y-0.5 font-mono text-[11px]">
             <span className="text-slate-700 block font-semibold">{formatDate(firstStart)}</span>

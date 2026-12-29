@@ -86,6 +86,11 @@ export function ApprovalRow({ item }: { item: any }) {
           </div>
         </div>
         <div className="flex gap-1.5 flex-shrink-0">
+          {item.approve && f(item, 'open_url') && (
+            <a href={f(item, 'open_url')} className={btnGhost} aria-label="Review record" title="Review full record before deciding">
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">View</span>
+            </a>
+          )}
           {item.approve ? (
             <button type="button" className={btnPrimary} disabled={busy} onClick={confirmAccept} aria-label="Accept">
               <Check className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Accept</span>

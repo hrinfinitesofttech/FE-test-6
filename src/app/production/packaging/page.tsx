@@ -615,6 +615,56 @@ function PackagingPageContent() {
         </div>
       </div>
 
+      {/* Ready for Packaging: 100% completed projects without a packing slip yet */}
+      {(() => {
+        const packedRefs = new Set(
+          packagingSlips.flatMap((s) => [s.projectId, s.projectNumber, s.jobNumber].filter(Boolean).map((v) => String(v).trim().toLowerCase()))
+        );
+        const readyProjects = (projectJobs || []).filter((p: any) => {
+          const isDone = String(p.status || '').toLowerCase() === 'completed' || Number(p.progressPercent || 0) >= 100;
+          if (!isDone) return false;
+          const refs = [p.id, p.projectNumber, p.jobNumber].filter(Boolean).map((v) => String(v).trim().toLowerCase());
+          return !refs.some((r) => packedRefs.has(r));
+        });
+        if (!readyProjects.length) return null;
+        return (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                <span>{readyProjects.length} completed project(s) pending packaging slip</span>
+              </div>
+              <Link href="/production/completion" className="text-[11px] font-semibold text-amber-800 underline">
+                Open QC Clearance →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {readyProjects.map((p: any) => (
+                <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 truncate">
+                      <span className="font-mono text-crm-brand-700 mr-1.5">{p.projectNumber || p.id}</span>
+                      {p.customerName}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">{p.productName} · {Number(p.progressPercent || 100)}% complete</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleOpenCreate();
+                      handleSelectProject(p.id);
+                    }}
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    + Create Slip
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* KPI Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-xl border border-[color:var(--crm-border-default)] bg-white shadow-sm">

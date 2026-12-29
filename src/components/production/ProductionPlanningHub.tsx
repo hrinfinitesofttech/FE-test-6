@@ -21,6 +21,8 @@ import {
   CheckSquare,
   Send,
   ClipboardList,
+  Plus,
+  Edit3,
 } from 'lucide-react';
 
 export interface ProductionPlanningHubProps {
@@ -144,6 +146,13 @@ function ProductionPlanningHubContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/projects/planning?mode=create"
+              className="px-3.5 py-2 bg-crm-brand-700 hover:bg-crm-brand-800 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Create Plan</span>
+            </Link>
             <Link
               href="/production/worker-daily-routine"
               className="px-3.5 py-2 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-bold rounded-xl text-xs transition flex items-center gap-1.5 shadow-xs"
@@ -274,8 +283,10 @@ function ProductionPlanningHubContent() {
                       new Set(r.tasks?.flatMap((t) => t.assignedPersons || []).filter(Boolean))
                     );
                     const pct = r.overallProgress || 0;
-                    const firstStart = r.tasks?.[0]?.startDate || '';
-                    const lastEnd = r.tasks?.[r.tasks.length - 1]?.endDate || r.deliveryDate || '';
+                    const starts = (r.tasks || []).map((t) => t.startDate).filter(Boolean).sort();
+                    const ends = (r.tasks || []).map((t) => t.endDate).filter(Boolean).sort();
+                    const firstStart = starts[0] || '';
+                    const lastEnd = ends[ends.length - 1] || r.deliveryDate || '';
 
                     return (
                       <tr
@@ -436,6 +447,14 @@ function ProductionPlanningHubContent() {
                                 <span>Send</span>
                               </button>
                             )}
+
+                            <Link
+                              href={`/projects/planning?mode=edit&id=${encodeURIComponent(r.id)}`}
+                              title="Edit Plan"
+                              className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition flex items-center justify-center"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </Link>
 
                             <button
                               type="button"

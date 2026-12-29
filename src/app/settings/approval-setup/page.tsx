@@ -178,6 +178,25 @@ export default function ApprovalSetupPage() {
       <Header title="Approval Setup" problem={problem}
         hint="Choose who approves each employee's requests: quotations, purchase requisitions and orders, design, nesting, leave and attendance. Without a choice the department head or admin approves, as before." />
 
+      {people && (() => {
+        const deptsWithoutFixed = Array.from(new Set(
+          people.filter((p) => !p.approverId && !isSuperPerson(p) && p.department).map((p) => p.department)
+        )).sort();
+        if (!deptsWithoutFixed.length) return null;
+        const crmMissing = people.filter((p) => !p.approverId && !isSuperPerson(p) && /crm|sales/i.test(p.department || ''));
+        return (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 space-y-1">
+            <div className="font-bold">
+              {deptsWithoutFixed.length} department(s) still have employees on &ldquo;Department rules (no fixed approver)&rdquo;
+              {crmMissing.length ? ` — including ${crmMissing.length} in CRM & Sales` : ''}.
+            </div>
+            <div className="text-[11px] text-amber-800">
+              Fallback rules: Staff → their own department head (never another department&apos;s head) · Department Head / Super Admin → another authorized approver or Super Admin. Set fixed approvers below or use the quick routing buttons.
+            </div>
+          </div>
+        );
+      })()}
+
       <div className={`${cardCls} p-3 flex flex-wrap items-center gap-2`}>
         <input className={`${inputCls} !w-60`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, username..." aria-label="Search employees" />
         <select className={`${inputCls} !w-52`} value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">

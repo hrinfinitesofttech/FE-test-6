@@ -86,6 +86,12 @@ function SalesInvoicesContent() {
     const jobNo = searchParams.get('jobNumber');
     const veh = searchParams.get('vehicle');
     const soId = searchParams.get('soId');
+    const openNew = searchParams.get('new');
+
+    if (openNew === '1' && !challanNo && !custName && !soId) {
+      openNewInvoice();
+      return;
+    }
 
     if (challanNo || custName || soId) {
       if (soId) {
@@ -338,17 +344,19 @@ function SalesInvoicesContent() {
           >
             {inv.status}
           </span>
-          <span
-            className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
-              inv.paymentStatus === 'Paid'
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                : inv.paymentStatus === 'Partially Paid'
-                ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                : 'bg-amber-50 text-amber-700 border border-amber-200'
-            }`}
-          >
-            {inv.paymentStatus || 'Unpaid'}
-          </span>
+          {String(inv.paymentStatus || 'Unpaid').trim().toLowerCase() !== String(inv.status || '').trim().toLowerCase() && (
+            <span
+              className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                inv.paymentStatus === 'Paid'
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                  : inv.paymentStatus === 'Partially Paid'
+                  ? 'bg-blue-100 text-blue-800 border border-blue-300'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+              }`}
+            >
+              {inv.paymentStatus || 'Unpaid'}
+            </span>
+          )}
           {(inv as any).irn ? (
             <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${(inv as any).einvoiceStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
               {(inv as any).einvoiceStatus === 'Cancelled' ? 'IRN Cancelled' : 'IRN Ready'}
@@ -589,9 +597,10 @@ function SalesInvoicesContent() {
                         />
                       </div>
                       <div className="col-span-2">
-                        <label className="block text-[color:var(--crm-text-secondary)] text-[10px]">HSN/SAC</label>
+                        <label className="block text-[color:var(--crm-text-secondary)] text-[10px]">HSN/SAC <span className="text-rose-600 font-bold">*</span></label>
                         <input
                           type="text"
+                          required
                           value={it.hsnSac}
                           onChange={(e) => {
                             const val = e.target.value;

@@ -12,7 +12,7 @@ import { StatusBadge } from '../../../../components/workflow/StatusBadge';
 import { formatCurrency, formatDate } from '../../../../lib/utils';
 import { printContent } from '@/lib/printUtils';
 import NumberInput from '../../../../components/common/NumberInput';
-import { canApproveQuotation, isRevisionApproved } from '../../../../lib/quotationApproval';
+import { canApproveQuotation, isRevisionApproved, isSelfQuotation } from '../../../../lib/quotationApproval';
 import {
   ArrowLeft,
   Printer,
@@ -167,9 +167,10 @@ export default function QuotationDetailPage() {
   // ---- edit quantity / unit rate / discount / GST / total of a draft revision ----
   const canEditRev = isRevisionEditable(currentRev?.status);
 
-  // ---- approval: staff may send a quotation only after the sales manager / admin approved this revision ----
-  // the server knows this person's chosen approver; the department rule is the fallback
-  const isApprover: boolean = (quotation as any)?.canIApprove ?? canApproveQuotation(currentUser);
+  // ---- approval: staff may send a quotation only after another authorized manager / admin approved this revision ----
+  const isSelfPrepared = isSelfQuotation(currentUser, quotation, currentRev);
+  // Strict maker-checker: nobody may approve their own quotation (not even CRM Head or Super Admin)
+  const isApprover: boolean = !isSelfPrepared && ((quotation as any)?.canIApprove ?? canApproveQuotation(currentUser));
   const isApproved = isRevisionApproved(currentRev);
   const isRejected = currentRev.status === 'rejected';
   const canCreatePo = isApproved && !isRejected;
@@ -245,15 +246,20 @@ export default function QuotationDetailPage() {
 
   const handleRequestApproval = () => {
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'internal_review');
+    const equipLabel =
+      currentRev.items?.[0]?.productName ||
+      linkedLead?.machineType ||
+      (quotation as any)?.machineProduct ||
+      'Equipment';
     sendNotification({
       title: 'Quotation approval needed',
-      message: `${quotation.quotationNumber} (${currentRev.revisionNumber}) for ${quotation.customerName}, ${formatCurrency(currentRev.grandTotal)}. Requested by ${`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim()}.`,
+      message: `${quotation.quotationNumber} (${currentRev.revisionNumber}) — ${equipLabel} for ${quotation.customerName}, ${formatCurrency(currentRev.grandTotal)}. Requested by ${`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || ''}.`,
       type: 'warning',
       department: 'crm',
       linkUrl: `/crm/quotations/${quotation.id}`,
       priority: 'high',
     });
-    showFeedback('success', 'Approval requested. You can send the quotation once it is approved.');
+    showFeedback('success', 'Approval requested. It has been sent to another authorized approver / Super Admin.');
   };
 
   const handleSendEmailQuotation = async (customEmail?: string) => {
@@ -368,14 +374,19 @@ export default function QuotationDetailPage() {
   };
 
   const handleCreateNextRevision = () => {
-    const nextRevIndex = quotation.revisions.length;
-    const nextRevNum = `Rev-0${nextRevIndex}`;
+    const maxIdx = quotation.revisions.reduce((max, r) => {
+      const m = String(r.revisionNumber || '').match(/(\d+)$/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, -1);
+    const nextRevIndex = Math.max(quotation.revisions.length, maxIdx + 1);
+    const nextRevNum = `Rev-${String(nextRevIndex).padStart(2, '0')}`;
 
+    const { approvedBy: _ab, approvedAt: _aa, approvalComment: _ac, rejectionReason: _rr, ...cleanRev } = currentRev as any;
     const newRev: QuotationRevision = {
-      ...currentRev,
+      ...cleanRev,
       revisionNumber: nextRevNum,
       date: new Date().toISOString().split('T')[0],
-      preparedBy: `${currentUser.firstName} ${currentUser.lastName}`,
+      preparedBy: `${currentUser.firstName || ''} ${currentUser.lastName || ''}`.trim() || currentUser.name || currentUser.username,
       status: 'draft',
       approvedBy: undefined,
     };
@@ -383,7 +394,7 @@ export default function QuotationDetailPage() {
     addQuotationRevision(quotation.id, newRev);
     setSelectedRevNum(nextRevNum);
     setEditing(false);
-    showFeedback('info', `Created new editable revision: ${nextRevNum}. Use Edit Qty / Rate / GST to change quantities and prices.`, 7000);
+    showFeedback('info', `Created new editable revision: ${nextRevNum} (Draft). Edit items if needed, then click Request Approval.`, 7000);
   };
 
   return (
@@ -643,11 +654,15 @@ export default function QuotationDetailPage() {
               ? rejectionReason
                 ? `Rejected — Reason: "${rejectionReason}". Make the changes and ask for approval again.`
                 : 'Rejected. Make the changes and ask for approval again.'
-              : isApprover
-                ? 'Not approved yet: your staff cannot send this quotation until you approve it.'
-                : currentRev.status === 'internal_review'
-                  ? 'Waiting for the manager to approve. Email, WhatsApp, download and print open after approval.'
-                  : 'Approval needed before this quotation can be sent to the customer.'}
+              : isSelfPrepared
+                ? currentRev.status === 'internal_review'
+                  ? 'You prepared this quotation — waiting for approval from another authorized manager or Super Admin.'
+                  : 'You prepared this quotation — it requires approval from another authorized manager or Super Admin before sending.'
+                : isApprover
+                  ? 'Not approved yet: your staff cannot send this quotation until you approve it.'
+                  : currentRev.status === 'internal_review'
+                    ? 'Waiting for the manager to approve. Email, WhatsApp, download and print open after approval.'
+                    : 'Approval needed before this quotation can be sent to the customer.'}
         </span>
         <span className="flex items-center gap-2">
           {!isApproved && isApprover && (
@@ -691,12 +706,30 @@ export default function QuotationDetailPage() {
             <span className="block font-bold uppercase text-[#174373]">Quotation Addressed To</span>
             <strong className="block text-[13px]">{quotation.customerName}</strong>
             <span className="block">Attn: <b>{quotation.contactPerson || linkedLead?.contactPerson || quotation.customerName}</b></span>
+            {(() => {
+              const rawAddr = String(linkedCustomer?.billingAddress || linkedCustomer?.shippingAddress || linkedLead?.address || (quotation as any)?.customerAddress || '').trim();
+              const city = String(linkedCustomer?.city || linkedLead?.city || '').trim();
+              const state = String(linkedCustomer?.state || linkedLead?.state || '').trim();
+              const pin = String(linkedCustomer?.pincode || linkedLead?.pincode || '').trim();
+              const gstin = String(linkedCustomer?.gstin || linkedLead?.gstin || (quotation as any)?.gstin || '').trim();
+              const low = rawAddr.toLowerCase();
+              const tailParts = [city, state].filter((p) => p && !low.includes(p.toLowerCase()));
+              let tail = tailParts.join(', ');
+              if (pin && !rawAddr.includes(pin)) tail = tail ? `${tail} - ${pin}` : pin;
+              const fullAddr = [rawAddr, tail].filter(Boolean).join(', ');
+              return (
+                <>
+                  {fullAddr && <span className="block text-slate-600">Address: {fullAddr}</span>}
+                  {gstin && <span className="block text-slate-600 font-mono text-[10px]">GSTIN: <b>{gstin}</b></span>}
+                </>
+              );
+            })()}
             <span className="block text-slate-500 break-all">Email: {quotation.contactEmail || resolvedEmail || 'N/A'}</span>
             <span className="block text-slate-500">Phone / Mobile: {quotation.contactMobile || 'N/A'}</span>
           </div>
           <div className="p-3">
             <span className="block font-bold uppercase text-[#174373]">Proposal Information</span>
-            <span className="block">Equipment Scope: <b>{currentRev.items?.[0]?.productName || 'Industrial Fabrication Equipment'}</b></span>
+            <span className="block">Equipment Scope: <b>{currentRev.items?.[0]?.productName || linkedLead?.machineType || (quotation as any)?.machineProduct || '—'}</b></span>
             <span className="block">Prepared By: <b>{currentRev.preparedBy || 'Sales & Engineering Division'}</b></span>
             <span className="block">Approval Status: <b>{currentRev.approvedBy ? 'Approved' : 'Official Proposal'}</b></span>
             <span className="block text-slate-500">Linked Enquiry: {quotation.enquiryId || 'Direct Commercial'}</span>

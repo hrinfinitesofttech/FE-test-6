@@ -216,8 +216,10 @@ export function CuttingWorks({ works, sheets, canApprove, perms, reload, header,
               <button className={btnGhost} onClick={() => window.confirm('Changing the plate needs approval again. Continue?') && act(`works/${w.id}/change/`, 'Take the new plate and send for approval again')}><Package className="w-3.5 h-3.5" /> Change plate</button>
             )}
             {editable && <button className={btnGhost} onClick={() => setDialog({ kind: 'edit', work: w })}><Pencil className="w-3.5 h-3.5" /> Edit</button>}
-            {(setting || w.status === 'requested' || w.status === 'accepted') && !platesOut && (
-              <button className={btnGhost} onClick={() => window.confirm('Cancel this work?') && act(`works/${w.id}/cancel/`, 'Work cancelled')}>Cancel work</button>
+            {(((setting || w.status === 'accepted') && !platesOut) || w.status === 'requested') && (
+              <button className={btnGhost} onClick={() => window.confirm(w.status === 'requested' && platesOut ? `Withdraw ${w.number} and return its plate to the Sheet Store?` : 'Cancel this work?') && act(`works/${w.id}/cancel/`, w.status === 'requested' && platesOut ? 'Request withdrawn — plate returned to Sheet Store' : 'Work cancelled')}>
+                {w.status === 'requested' && platesOut ? 'Withdraw & return plate' : 'Cancel work'}
+              </button>
             )}
             {deletable && <button className={btnGhost} onClick={() => remove(w)}><Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete</button>}
             {!deletable && platesOut && !done && <span className="text-[11px] text-slate-500 self-center">To delete, put the plate back first.</span>}

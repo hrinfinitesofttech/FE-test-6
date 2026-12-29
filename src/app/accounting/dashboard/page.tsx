@@ -97,22 +97,26 @@ export default function AccountingDashboardPage() {
     );
   }
 
-  // Calculate 14 KPIs (Safe against undefined)
-  const totalSalesValue = (salesInvoices || []).reduce((acc, inv) => acc + (inv.grandTotal || 0), 0);
-  const totalPurchaseValue = (purchaseInvoices || []).reduce((acc, inv) => acc + (inv.grandTotal || 0), 0);
-  const totalReceiptsValue = (customerReceipts || []).reduce((acc, r) => acc + (r.amountPaid ?? r.amount ?? 0), 0);
-  const totalPaymentsValue = (supplierPayments || []).reduce((acc, p) => acc + (p.amountPaid ?? p.amount ?? 0), 0);
-  const totalBankBalance = (bankAccounts || []).reduce((acc, b) => acc + (b.currentBalance || 0), 0);
-  const totalAR = (receivableAging || []).reduce((acc, r) => acc + (r.totalOutstanding || 0), 0);
-  const totalAP = (payableAging || []).reduce((acc, p) => acc + (p.totalOutstanding || 0), 0);
-  const overdueAR = (receivableAging || []).reduce((acc, r) => acc + (r.days90Plus || 0), 0);
-  const overdueAP = (payableAging || []).reduce((acc, p) => acc + (p.days90Plus || 0), 0);
+  const num = (v: any) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? x : 0;
+  };
+  // Calculate 14 KPIs (Safe against undefined & DRF decimal strings)
+  const totalSalesValue = (salesInvoices || []).reduce((acc, inv) => acc + num(inv.grandTotal), 0);
+  const totalPurchaseValue = (purchaseInvoices || []).reduce((acc, inv) => acc + num(inv.grandTotal), 0);
+  const totalReceiptsValue = (customerReceipts || []).reduce((acc, r) => acc + num(r.amountPaid ?? r.amount), 0);
+  const totalPaymentsValue = (supplierPayments || []).reduce((acc, p) => acc + num(p.amountPaid ?? p.amount), 0);
+  const totalBankBalance = (bankAccounts || []).reduce((acc, b) => acc + num(b.currentBalance), 0);
+  const totalAR = (receivableAging || []).reduce((acc, r) => acc + num(r.totalOutstanding), 0);
+  const totalAP = (payableAging || []).reduce((acc, p) => acc + num(p.totalOutstanding), 0);
+  const overdueAR = (receivableAging || []).reduce((acc, r) => acc + num(r.days90Plus), 0);
+  const overdueAP = (payableAging || []).reduce((acc, p) => acc + num(p.days90Plus), 0);
   const grossProfit = totalSalesValue - totalPurchaseValue;
   const grossMarginPercent = totalSalesValue > 0 ? ((grossProfit / totalSalesValue) * 100).toFixed(1) : '0';
-  const totalExpenses = (expenseEntries || []).reduce((acc, e) => acc + (e.grandTotal ?? e.amount ?? 0), 0);
+  const totalExpenses = (expenseEntries || []).reduce((acc, e) => acc + num(e.grandTotal ?? e.amount), 0);
   const netProfit = grossProfit - totalExpenses;
-  const totalGSTLiability = (salesInvoices || []).reduce((acc, inv) => acc + (inv.cgstAmount ?? inv.cgstTotal ?? 0) + (inv.sgstAmount ?? inv.sgstTotal ?? 0) + (inv.igstAmount ?? inv.igstTotal ?? 0), 0);
-  const inputTaxCredit = (purchaseInvoices || []).reduce((acc, inv) => acc + (inv.cgstAmount ?? inv.cgstTotal ?? 0) + (inv.sgstAmount ?? inv.sgstTotal ?? 0) + (inv.igstAmount ?? inv.igstTotal ?? 0), 0);
+  const totalGSTLiability = (salesInvoices || []).reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal) + num(inv.sgstAmount ?? inv.sgstTotal) + num(inv.igstAmount ?? inv.igstTotal), 0);
+  const inputTaxCredit = (purchaseInvoices || []).reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal) + num(inv.sgstAmount ?? inv.sgstTotal) + num(inv.igstAmount ?? inv.igstTotal), 0);
   const netGSTPayable = Math.max(0, totalGSTLiability - inputTaxCredit);
 
   // Live API-driven Chart Data (Zero static/mock datasets)
@@ -168,7 +172,7 @@ export default function AccountingDashboardPage() {
           </Link>
 
           <Link
-            href="/accounting/journal-entries"
+            href="/accounting/journal-entries?new=1"
             className="flex items-center gap-2 bg-white hover:bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)] text-xs font-semibold px-4 py-2.5 rounded-xl border border-[color:var(--crm-border-default)] transition"
           >
             <FileSpreadsheet className="w-4 h-4 text-crm-brand-600" />
@@ -231,7 +235,7 @@ export default function AccountingDashboardPage() {
             <Landmark className="w-4 h-4 text-crm-brand-500" />
           </div>
           <div className="text-lg font-bold text-crm-brand-500 font-mono">₹{(totalBankBalance / 100000).toFixed(2)}L</div>
-          <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Across 3 Accounts</div>
+          <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Across {(bankAccounts || []).length} Accounts</div>
         </div>
 
         {/* KPI 6: Accounts Receivable (AR) */}
@@ -310,7 +314,7 @@ export default function AccountingDashboardPage() {
             <span className="text-[11px] font-semibold uppercase tracking-wider">TDS Deducted</span>
             <Calculator className="w-4 h-4 text-violet-700" />
           </div>
-          <div className="text-lg font-bold text-violet-700 font-mono">₹{(purchaseInvoices.reduce((a, b) => a + (b.tdsAmount || 0), 0) / 1000).toFixed(1)}k</div>
+          <div className="text-lg font-bold text-violet-700 font-mono">₹{((purchaseInvoices || []).reduce((a, b) => a + num(b.tdsAmount), 0) / 1000).toFixed(1)}k</div>
           <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Sec 194C / 194J</div>
         </div>
 

@@ -344,10 +344,21 @@ function ProjectPage({ group, works, perms, canApprove, approver, startStep, onC
 function SendForApproval({ group, parts, sheets, approver, onClose }: {
   group: any; parts: any[]; sheets: any[]; approver: string; onClose: (sent: boolean) => void;
 }) {
-  const kindOf = (m?: string) => (/^\s*SS/i.test(m || '') ? 'SS' : /^\s*M\.?S/i.test(m || '') ? 'MS' : '');
-  const thks = Array.from(new Set(parts.map((p) => f(p, 'thickness_mm')).filter((t) => t != null).map(String)));
-  const [kind, setKind] = useState(kindOf(parts[0]?.material));
-  const [thk, setThk] = useState(thks.length === 1 ? thks[0] : '');
+  const kindOf = (m?: string) => {
+    const clean = (m || '').replace(/\s+/g, '').toUpperCase();
+    if (clean.startsWith('SS') || clean.startsWith('S.S')) return 'SS';
+    if (clean.startsWith('MS') || clean.startsWith('M.S')) return 'MS';
+    if (clean.startsWith('GI') || clean.startsWith('G.I')) return 'GI';
+    if (clean.startsWith('AL')) return 'AL';
+    if (clean.startsWith('CRC')) return 'CRC';
+    if (clean.startsWith('HRC')) return 'HRC';
+    return '';
+  };
+  const partKinds = Array.from(new Set(parts.map((p) => kindOf(p.material)).filter(Boolean)));
+  const missingThkParts = parts.filter((p) => f(p, 'thickness_mm') == null || Number(f(p, 'thickness_mm')) <= 0);
+  const thks = Array.from(new Set(parts.map((p) => f(p, 'thickness_mm')).filter((t) => t != null && Number(t) > 0).map(String)));
+  const [kind, setKind] = useState(partKinds.length === 1 ? partKinds[0] : '');
+  const [thk, setThk] = useState(thks.length === 1 && missingThkParts.length === 0 ? thks[0] : '');
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(parts.map((p) => [p.id, String(f(p, 'left_qty') ?? p.quantity)])));
   const [sheetId, setSheetId] = useState('');
   const [count, setCount] = useState('1');
@@ -361,9 +372,31 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
   const options = inStore
     .filter((s) => (!kind || kindOf(s.material) === kind) && (!thk || String(f(s, 'thickness_mm')) === thk))
     .map((s) => ({ value: String(s.id), label: sheetLabel(s) }));
+  const selectedSheet = inStore.find((s) => String(s.id) === String(sheetId));
+  const blockers: string[] = [];
+  if (partKinds.length > 1) {
+    blockers.push(`Selected parts mix different materials (${partKinds.join(', ')}). Put parts of one material on each plate.`);
+  }
+  if (missingThkParts.length > 0) {
+    blockers.push(`Thickness is missing for ${missingThkParts.map((p) => f(p, 'part_no')).join(', ')}. Set thickness in Design Parts before cutting.`);
+  }
+  if (thks.length > 1) {
+    blockers.push(`Selected parts have different thicknesses (${thks.join(', ')} mm). Put parts of the same thickness on each plate.`);
+  }
+  if (selectedSheet) {
+    const sk = kindOf(selectedSheet.material);
+    if (sk && partKinds.length === 1 && sk !== partKinds[0]) {
+      blockers.push(`Plate ${f(selectedSheet, 'sheet_no')} is ${selectedSheet.material}, but the selected parts are ${partKinds[0]}.`);
+    }
+    const st = Number(f(selectedSheet, 'thickness_mm') || 0);
+    if (st > 0 && thks.length === 1 && Math.abs(st - Number(thks[0])) > 1e-6) {
+      blockers.push(`Plate ${f(selectedSheet, 'sheet_no')} is ${st} mm, but the selected parts are ${thks[0]} mm.`);
+    }
+  }
   const chip = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${on ? 'bg-crm-brand-700 text-white border-transparent' : 'bg-white border-slate-200'}`;
 
   const save = async () => {
+    if (blockers.length > 0) throw { data: { error: blockers[0] } };
     if (!sheetId) throw { data: { error: 'Select the plate from the Sheet Store.' } };
     await api.post(`${NEST}/works/`, {
       designJobId: group.id, sheetId, sheets: count, requiredDate, remarks,
@@ -381,13 +414,17 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
       <div className="sm:col-span-2 lg:col-span-3 border border-slate-200 rounded-xl divide-y divide-slate-100">
         {parts.map((p) => {
           const left = Number(f(p, 'left_qty') ?? p.quantity);
+          const hasDwg = Boolean(f(p, 'file_url'));
+          const imgCount = (p.images || []).length;
           return (
             <div key={p.id} className="grid grid-cols-[1fr_auto_110px] items-center gap-3 px-3 py-2 text-xs">
               <div className="min-w-0"><b>{f(p, 'part_no')}</b> {f(p, 'part_name')}
-                <div className="text-[11px] text-slate-500">{[p.material, f(p, 'thickness_mm') != null ? `${f(p, 'thickness_mm')} mm` : ''].filter(Boolean).join(', ')}
-                  {' · '}{(p.images || []).length
-                    ? <span className="text-violet-700 font-semibold">{(p.images || []).length} image(s) for checking</span>
-                    : <span className="text-amber-700">no image added</span>}</div></div>
+                <div className="text-[11px] text-slate-500">{[p.material, f(p, 'thickness_mm') != null && Number(f(p, 'thickness_mm')) > 0 ? `${f(p, 'thickness_mm')} mm` : 'No THK'].filter(Boolean).join(', ')}
+                  {' · '}{imgCount
+                    ? <span className="text-violet-700 font-semibold">{hasDwg ? 'Drawing + ' : ''}{imgCount} image(s)</span>
+                    : hasDwg
+                      ? <span className="text-sky-700">Drawing attached (no extra photo)</span>
+                      : <span className="text-rose-700 font-semibold">No drawing or image added</span>}</div></div>
               <span className="text-[11px] text-slate-500">{left} to cut</span>
               <NumInput className={inputCls} type="number" min={1} max={left} value={qty[p.id] ?? ''} aria-label={`Pieces of ${f(p, 'part_no')}`}
                 onChange={(e) => setQty((q) => ({ ...q, [p.id]: e.target.value }))} />
@@ -395,7 +432,11 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
           );
         })}
       </div>
-      {thks.length > 1 && <p className="sm:col-span-2 lg:col-span-3 text-[11px] font-semibold text-rose-700">The selected parts are of different thicknesses ({thks.join(', ')} mm). Parts on one plate should be of the same thickness.</p>}
+      {blockers.length > 0 && (
+        <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-800 space-y-1">
+          {blockers.map((msg) => <p key={msg}>⚠ {msg}</p>)}
+        </div>
+      )}
 
       <div>
         <span className={labelCls}>Plate type</span>

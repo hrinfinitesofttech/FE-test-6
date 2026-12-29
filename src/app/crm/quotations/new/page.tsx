@@ -647,25 +647,25 @@ function QuotationFormContent() {
       ],
     });
 
-    // Update enquiry so it will not appear in pending inquiries anymore
+    // Update enquiry so it moves out of pending (only mark quotation_sent once actually emailed to customer)
     const activeEnquiryId = selectedEnquiry?.id || prefillEnqId || matchedEnquiry?.id;
     if (activeEnquiryId) {
       try {
         updateEnquiry(activeEnquiryId, {
-          status: 'quotation_sent',
+          status: 'under_review' as any,
           quotationId: created.id,
         });
       } catch (_) {}
     }
 
-    // Update lead if linked
+    // Update lead to quotation_pending (not quotation_sent until email is actually sent)
     const activeLeadId = selectedEnquiry?.leadId || matchedLead?.id;
     if (activeLeadId) {
       const qNum = (created as any)?.quotationNumber || (created as any)?.quotationNo || created.id;
       try {
         updateLead(activeLeadId, {
-          status: 'quotation_sent',
-          remarks: `Quotation ${qNum} generated (₹${grandTotal.toLocaleString('en-IN')})`,
+          status: 'quotation_pending',
+          remarks: `Draft Quotation ${qNum} prepared (₹${grandTotal.toLocaleString('en-IN')}) — pending approval & send`,
         });
       } catch (_) {}
     }

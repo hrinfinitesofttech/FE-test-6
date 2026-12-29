@@ -79,6 +79,7 @@ export default function TaskManagementPage() {
   const {
     masterTasks,
     departments,
+    projectPlanningRecords,
     addMasterTask,
     addMasterTasksBatch,
     updateMasterTask,
@@ -322,9 +323,11 @@ export default function TaskManagementPage() {
         }
       }
 
-      // Status Filter
+      // Status Filter (case-insensitive)
       if (statusFilter !== 'all') {
-        if (task.status !== statusFilter) return false;
+        const isTaskActive = String(task.status || '').toLowerCase() === 'active';
+        if (statusFilter === 'active' && !isTaskActive) return false;
+        if (statusFilter === 'inactive' && isTaskActive) return false;
       }
 
       // Search Term
@@ -341,7 +344,7 @@ export default function TaskManagementPage() {
     }).sort((a, b) => (a.taskCode || '').localeCompare(b.taskCode || '', undefined, { numeric: true }));
   }, [masterTasks, selectedDeptFilter, statusFilter, searchTerm]);
 
-  // Department Stats
+  // Department Stats & usage in active plans
   const deptStats = useMemo(() => {
     const map: Record<string, number> = {};
     masterTasks.forEach((t) => {
@@ -350,6 +353,25 @@ export default function TaskManagementPage() {
     });
     return map;
   }, [masterTasks]);
+
+  const productionTaskCount = useMemo(
+    () => masterTasks.filter((t) => /prod|fab|mach/i.test(String(t.department || ''))).length,
+    [masterTasks]
+  );
+
+  const planUseCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    (projectPlanningRecords || []).forEach((plan) => {
+      (plan.tasks || []).forEach((pt) => {
+        const key = String(pt.taskName || '').trim().toLowerCase();
+        if (key) counts[key] = (counts[key] || 0) + 1;
+        if (pt.masterTaskId) {
+          counts[String(pt.masterTaskId)] = (counts[String(pt.masterTaskId)] || 0) + 1;
+        }
+      });
+    });
+    return counts;
+  }, [projectPlanningRecords]);
 
   // Helper badge color per department
   const getDeptColor = (deptName: string) => {
@@ -434,7 +456,7 @@ export default function TaskManagementPage() {
               <span>Production Tasks</span>
               <CheckSquare className="w-4 h-4 text-crm-brand-600" />
             </div>
-            <div className="text-2xl font-bold text-[color:var(--crm-text-primary)]">{deptStats['Production'] || deptStats['Fabrication'] || 0}</div>
+            <div className="text-2xl font-bold text-[color:var(--crm-text-primary)]">{productionTaskCount}</div>
             <div className="text-[10px] text-amber-700 mt-1 font-medium">Cutting, Bending, Welding, etc.</div>
           </div>
 
@@ -601,23 +623,38 @@ export default function TaskManagementPage() {
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold',
-                            task.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                              : 'bg-stone-100 text-stone-600 border border-stone-200'
-                          )}
-                        >
-                          {task.status === 'active' ? (
-                            <>
-                              <Check className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>Active</span>
-                            </>
-                          ) : (
-                            'Inactive'
-                          )}
-                        </span>
+                        {(() => {
+                          const isActive = String(task.status || '').toLowerCase() === 'active';
+                          const usedCount = planUseCounts[String(task.id)] || planUseCounts[String(task.taskName || '').trim().toLowerCase()] || 0;
+                          return (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold',
+                                  isActive
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : usedCount > 0
+                                    ? 'bg-sky-50 text-sky-800 border border-sky-200'
+                                    : 'bg-stone-100 text-stone-600 border border-stone-200'
+                                )}
+                              >
+                                {isActive ? (
+                                  <>
+                                    <Check className="w-2.5 h-2.5 text-emerald-600" />
+                                    <span>Active</span>
+                                  </>
+                                ) : usedCount > 0 ? (
+                                  'In Plan'
+                                ) : (
+                                  'Inactive'
+                                )}
+                              </span>
+                              {usedCount > 0 && isActive && (
+                                <span className="text-[10px] text-sky-700 font-semibold">{usedCount} plan{usedCount > 1 ? 's' : ''}</span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
