@@ -15,7 +15,12 @@ export default function RatioAnalysisPage() {
   const [fy, setFy] = useState(currentFY());
   const { data, loading, error, reload } = useAsync<any>(() => accountsApi.ratios(fy), [fy]);
 
-  const fmt = (r: any) => (r.value === null || r.value === undefined ? 'n/a' : r.unit === ':1' ? `${r.value.toFixed(2)} : 1` : r.unit === '%' ? `${r.value.toFixed(2)} %` : r.unit === 'days' ? `${r.value.toFixed(0)} days` : `${r.value.toFixed(2)} x`);
+  const fmt = (r: any) => {
+    if (r.value === null || r.value === undefined) return 'n/a';
+    const n = Number(r.value);
+    if (!Number.isFinite(n)) return 'n/a';
+    return r.unit === ':1' ? `${n.toFixed(2)} : 1` : r.unit === '%' ? `${n.toFixed(2)} %` : r.unit === 'days' ? `${n.toFixed(0)} days` : `${n.toFixed(2)} x`;
+  };
 
   return (
     <div className="p-6 space-y-4 bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-primary)]">

@@ -52,7 +52,7 @@ function numberToIndianWords(num: number): string {
 function SupplierPaymentsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { supplierPayments, addSupplierPayment, deleteSupplierPayment, suppliers, purchaseInvoices, bankAccounts } = useERP();
+  const { currentUser, supplierPayments, addSupplierPayment, deleteSupplierPayment, suppliers, purchaseInvoices, bankAccounts } = useERP();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -178,16 +178,17 @@ function SupplierPaymentsContent() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const supp = suppliers.find((s) => s.id === supplierId) || suppliers[0] || {
-      id: 'SUPP-001',
-      supplierName: 'General Supplier',
-    };
+    const supp = suppliers.find((s) => s.id === supplierId);
+    if (!supp) {
+      toast.warning('Please select a valid supplier.');
+      return;
+    }
 
-    const bank = activeBankAccounts.find((b) => b.id === bankAccountId) || activeBankAccounts[0] || {
-      id: 'BANK-01',
-      bankName: 'State Bank of India',
-      accountNumber: '33445566778',
-    };
+    const bank = activeBankAccounts.find((b) => b.id === bankAccountId);
+    if (!bank) {
+      toast.warning('Please select a valid bank or cash account.');
+      return;
+    }
 
     const gross = Number(amountPaid) || 0;
     if (gross <= 0) {
@@ -217,7 +218,7 @@ function SupplierPaymentsContent() {
         referenceNumber: referenceNo || `UTR-${Date.now().toString().slice(-8)}`,
         status: 'Paid',
         remarks: remarks || 'Vendor bill disbursement',
-        createdBy: 'Admin',
+        createdBy: `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Team',
       });
 
       setIsModalOpen(false);
@@ -225,8 +226,9 @@ function SupplierPaymentsContent() {
       setReferenceNo('');
       setTdsSection('');
       setTdsAmount('');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error recording supplier payment:', err);
+      toast.error(err?.data?.error || err?.message || 'Failed to record supplier payment.');
     }
   };
 

@@ -3,20 +3,67 @@
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
 import { toast } from '../../../context/ToastContext';
-import { CreditCard, Plus, Search, FileText } from 'lucide-react';
+import { CreditCard, Plus, Search, FileText, Trash2 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 
 export default function DebitNotesPage() {
-  const { currentUser, debitNotes, addDebitNote, suppliers, purchaseInvoices } = useERP();
+  const { currentUser, debitNotes, addDebitNote, deleteDebitNote, suppliers, purchaseInvoices } = useERP();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [supplierId, setSupplierId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const supplierBills = purchaseInvoices.filter((p: any) => p.supplierId === supplierId);
+  const selectedBill = purchaseInvoices.find((p: any) => p.invoiceNumber === invoiceNumber);
+  const existingDebited = debitNotes
+    .filter((dn) => dn.originalInvoiceNumber === invoiceNumber)
+    .reduce((sum, dn) => sum + (Number(dn.totalAmount) || 0), 0);
+  const maxDebitAllowed = selectedBill ? Math.max(0, (Number(selectedBill.grandTotal) || 0) - existingDebited) : Infinity;
+  const derivedTaxRate = (() => {
+    const base = Number((selectedBill as any)?.taxableAmount ?? selectedBill?.subTotal ?? 0);
+    const total = Number(selectedBill?.grandTotal ?? 0);
+    return base > 0 && total >= base ? Math.round(((total - base) / base) * 100) : 18;
+  })();
   const [reason, setReason] = useState('Material Rejection / Return');
   const [taxableAmount, setTaxableAmount] = useState<number | string>('');
   const [taxAmount, setTaxAmount] = useState<number | string>('');
+
+  const handleTaxableChange = (val: number | string) => {
+    setTaxableAmount(val);
+    if (val === '' || isNaN(Number(val))) {
+      setTaxAmount('');
+    } else {
+      setTaxAmount(Math.round((Number(val) * derivedTaxRate) / 100));
+    }
+  };
+
+  const handleBillChange = (billNo: string) => {
+    setInvoiceNumber(billNo);
+    const bill = purchaseInvoices.find((p: any) => p.invoiceNumber === billNo);
+    if (bill) {
+      const used = debitNotes.filter((d) => d.originalInvoiceNumber === billNo).reduce((s, d) => s + (Number(d.totalAmount) || 0), 0);
+      const rem = Math.max(0, (Number(bill.grandTotal) || 0) - used);
+      const base = Number((bill as any).taxableAmount ?? bill.subTotal ?? 0);
+      const rate = base > 0 && Number(bill.grandTotal) >= base ? (Number(bill.grandTotal) - base) / base : 0.18;
+      const estTaxable = Math.round(rem / (1 + rate));
+      setTaxableAmount(estTaxable);
+      setTaxAmount(Math.max(0, rem - estTaxable));
+    }
+  };
+
+  const handleDelete = (id: string, dnNo: string) => {
+    toast.confirm({
+      title: 'Delete Debit Note',
+      message: `Are you sure you want to delete Debit Note "${dnNo}"?`,
+      confirmText: 'Yes, Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      onConfirm: () => {
+        deleteDebitNote(id);
+        toast.success(`Debit Note "${dnNo}" deleted.`);
+      },
+    });
+  };
 
   const filtered = debitNotes.filter(
     (d) =>
@@ -35,6 +82,14 @@ export default function DebitNotesPage() {
     if (!(Number(taxableAmount) > 0)) { toast.error('Enter the taxable amount being debited.'); return; }
     const numTaxable = Number(taxableAmount) || 0;
     const numTax = Number(taxAmount) || 0;
+    const total = numTaxable + numTax;
+    if (selectedBill && total > maxDebitAllowed) {
+      toast.warning(
+        'Debit Limit Exceeded',
+        `Total Debit Note (₹${total.toLocaleString('en-IN')}) exceeds the remaining balance of ₹${maxDebitAllowed.toLocaleString('en-IN')} on Bill ${invoiceNumber}.`
+      );
+      return;
+    }
 
     addDebitNote({
       debitNoteDate: new Date().toISOString().split('T')[0],
@@ -44,9 +99,9 @@ export default function DebitNotesPage() {
       reason,
       taxableAmount: numTaxable,
       taxAmount: numTax,
-      totalAmount: numTaxable + numTax,
+      totalAmount: total,
       status: 'Approved',
-      createdBy: currentUser?.name || currentUser?.username || '',
+      createdBy: `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Team',
     });
 
     setIsModalOpen(false);
@@ -101,12 +156,13 @@ export default function DebitNotesPage() {
                 <th className="py-3.5 px-4 text-right">ITC Reversal</th>
                 <th className="py-3.5 px-4 text-right">Total Debit</th>
                 <th className="py-3.5 px-4 text-center">Status</th>
+                <th className="py-3.5 px-4 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[color:var(--crm-border-default)] font-mono">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-xs text-[color:var(--crm-text-secondary)]">
+                  <td colSpan={10} className="py-12 text-center text-xs text-[color:var(--crm-text-secondary)]">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <FileText className="w-8 h-8 text-[color:var(--crm-text-tertiary)] opacity-50" />
                       <p className="font-semibold text-[color:var(--crm-text-secondary)]">No debit notes recorded</p>
@@ -122,11 +178,21 @@ export default function DebitNotesPage() {
                     <td className="py-3 px-4 font-sans font-semibold text-[color:var(--crm-text-primary)]">{dn.supplierName}</td>
                     <td className="py-3 px-4 text-[color:var(--crm-text-secondary)]">{dn.originalInvoiceNumber}</td>
                     <td className="py-3 px-4 font-sans text-[color:var(--crm-text-secondary)]">{dn.reason}</td>
-                    <td className="py-3 px-4 text-right text-[color:var(--crm-text-secondary)]">₹{(dn.taxableAmount || 0)?.toLocaleString()}</td>
-                    <td className="py-3 px-4 text-right text-crm-brand-500">₹{(dn.taxAmount || 0)?.toLocaleString()}</td>
-                    <td className="py-3 px-4 text-right font-bold text-[color:var(--crm-text-primary)]">₹{dn.totalAmount?.toLocaleString()}</td>
+                    <td className="py-3 px-4 text-right text-[color:var(--crm-text-secondary)]">₹{(Number(dn.taxableAmount) || 0).toLocaleString('en-IN')}</td>
+                    <td className="py-3 px-4 text-right text-crm-brand-500">₹{(Number(dn.taxAmount) || 0).toLocaleString('en-IN')}</td>
+                    <td className="py-3 px-4 text-right font-bold text-[color:var(--crm-text-primary)]">₹{(Number(dn.totalAmount) || 0).toLocaleString('en-IN')}</td>
                     <td className="py-3 px-4 text-center font-sans">
                       <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-400 font-semibold">{dn.status}</span>
+                    </td>
+                    <td className="py-3 px-4 text-center font-sans">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(dn.id, dn.debitNoteNumber)}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        title="Delete Debit Note"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -165,9 +231,14 @@ export default function DebitNotesPage() {
                   list="debit-note-bills"
                   placeholder={supplierBills.length ? 'Pick or type the bill number' : 'Bill number'}
                   value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  onChange={(e) => handleBillChange(e.target.value)}
                   className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"
                 />
+                {selectedBill && (
+                  <p className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">
+                    Bill total: ₹{(Number(selectedBill.grandTotal) || 0).toLocaleString('en-IN')} · Max allowable debit: ₹{maxDebitAllowed.toLocaleString('en-IN')} · GST ~{derivedTaxRate}%
+                  </p>
+                )}
                 <datalist id="debit-note-bills">
                   {supplierBills.map((p: any) => <option key={p.id || p.invoiceNumber} value={p.invoiceNumber}>{p.vendorInvoiceNumber || ''}</option>)}
                 </datalist>
@@ -189,7 +260,7 @@ export default function DebitNotesPage() {
                     type="number"
                     placeholder="0"
                     value={taxableAmount}
-                    onChange={(e) => setTaxableAmount(e.target.value === '' ? '' : Number(e.target.value))}
+                    onChange={(e) => handleTaxableChange(e.target.value === '' ? '' : Number(e.target.value))}
                     className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] font-mono"
                   />
                 </div>

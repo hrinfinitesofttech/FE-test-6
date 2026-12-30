@@ -4,6 +4,7 @@ import { DateInput } from '@/components/ui/DateInput';
 import React, { useState, useMemo } from 'react';
 import { request } from '../../../lib/apiClient';
 import { useERP } from '../../../context/ERPContext';
+import { toast } from '../../../context/ToastContext';
 import {
   Wallet,
   Plus,
@@ -54,6 +55,7 @@ export default function ExpensesPage() {
   const [tdsSection, setTdsSection] = useState('');
   const [tdsRate, setTdsRate] = useState(0);
   const [tdsAmount, setTdsAmount] = useState<number | string>('');
+  const [costCenterCode, setCostCenterCode] = useState('');
 
   const numSubTotal = Number(subTotal) || 0;
   const taxAmount = (numSubTotal * gstRate) / 100;
@@ -112,11 +114,19 @@ export default function ExpensesPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!numSubTotal || numSubTotal <= 0) return;
+    if (!numSubTotal || numSubTotal <= 0) {
+      toast.warning('Invalid Amount', 'Please enter a Taxable SubTotal greater than 0.');
+      return;
+    }
 
     const tds = tdsSection ? Math.max(0, Number(tdsAmount) || 0) : 0;
+    if (tds >= grandTotal) {
+      toast.warning('Invalid TDS', 'TDS amount must be less than the Grand Total.');
+      return;
+    }
     addExpenseEntry({
       tdsSection: tdsSection || '', tdsRate: tdsSection ? tdsRate : 0, tdsAmount: tds, vendorPan,
+      costCenterCode,
       expenseDate,
       category,
       subTotal: numSubTotal,
@@ -130,18 +140,20 @@ export default function ExpensesPage() {
       description,
     } as any);
 
-    setToastMessage(`Expense of ₹${grandTotal.toLocaleString()} logged successfully!`);
+    setToastMessage(`Expense of ₹${grandTotal.toLocaleString('en-IN')} logged successfully!`);
     setTimeout(() => setToastMessage(''), 4000);
 
     // Reset Form
     setSubTotal('');
     setDescription('');
     setVendorName('');
+    setCostCenterCode('');
     setIsModalOpen(false);
   };
 
   const handleApprove = (id: string) => {
-    approveExpenseEntry(id, 'Super Admin');
+    const approver = `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Approver';
+    approveExpenseEntry(id, approver);
     setToastMessage(`Expense ${id} approved successfully!`);
     setTimeout(() => setToastMessage(''), 4000);
   };
@@ -495,15 +507,32 @@ export default function ExpensesPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Vendor / Payee Name (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. MGVCL / Torrent Power / Local Supplier"
-                  value={vendorName}
-                  onChange={(e) => setVendorName(e.target.value)}
-                  className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-500"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Vendor / Payee Name (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. MGVCL / Torrent Power / Local Supplier"
+                    value={vendorName}
+                    onChange={(e) => setVendorName(e.target.value)}
+                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Cost Centre (Optional)</label>
+                  <select
+                    value={costCenterCode}
+                    onChange={(e) => setCostCenterCode(e.target.value)}
+                    className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-lg px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-crm-brand-500"
+                  >
+                    <option value="">-- None --</option>
+                    {(costCenters || []).map((cc: any) => (
+                      <option key={cc.id || cc.costCenterCode} value={cc.costCenterCode || cc.id}>
+                        {cc.costCenterName || cc.costCenterCode} ({cc.costCenterCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="rounded-lg border border-[color:var(--crm-border-default)] bg-slate-50 p-3 space-y-2">

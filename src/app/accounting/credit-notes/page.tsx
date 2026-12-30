@@ -8,7 +8,7 @@ import { toast } from '../../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
 
 export default function CreditNotesPage() {
-  const { creditNotes, addCreditNote, updateCreditNote, deleteCreditNote, customers, salesInvoices } = useERP();
+  const { currentUser, creditNotes, addCreditNote, updateCreditNote, deleteCreditNote, customers, salesInvoices } = useERP();
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCreditNote, setEditingCreditNote] = useState<CreditNote | null>(null);
@@ -78,15 +78,23 @@ export default function CreditNotesPage() {
     if (val === '' || isNaN(Number(val))) {
       setTaxAmount('');
     } else {
-      // Default 18% GST auto-calculation
       const num = Number(val);
-      setTaxAmount(Math.round(num * 0.18));
+      const invTotal = Number(selectedInvoice?.grandTotal || 0);
+      const invTaxable = Number(selectedInvoice?.taxableAmount || selectedInvoice?.subTotal || 0);
+      const invRate = invTaxable > 0 && invTotal >= invTaxable
+        ? Math.round(((invTotal - invTaxable) / invTaxable) * 100)
+        : 18;
+      setTaxAmount(Math.round((num * invRate) / 100));
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cust = customers.find((c) => c.id === customerId) || customers[0];
+    if (!cust) {
+      toast.warning('No Customer Selected', 'Please select a customer (add a customer first if the list is empty).');
+      return;
+    }
     const numTaxable = Number(taxableAmount) || 0;
     const numTax = Number(taxAmount) || 0;
     const total = numTaxable + numTax;
@@ -99,7 +107,7 @@ export default function CreditNotesPage() {
     if (selectedInvoice && total > maxAllowableCredit) {
       toast.warning(
         'Credit Limit Exceeded',
-        `Cannot issue Credit Note! Total amount (₹${total.toLocaleString()}) exceeds the maximum allowable credit balance of ₹${maxAllowableCredit.toLocaleString()} on Invoice ${invoiceNumber}.`
+        `Cannot issue Credit Note! Total amount (₹${total.toLocaleString('en-IN')}) exceeds the maximum allowable credit balance of ₹${maxAllowableCredit.toLocaleString('en-IN')} on Invoice ${invoiceNumber}.`
       );
       return;
     }
@@ -114,10 +122,10 @@ export default function CreditNotesPage() {
       taxAmount: numTax,
       totalAmount: total,
       status: 'Approved',
-      createdBy: 'Accounts Team',
+      createdBy: `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Team',
     });
 
-    toast.success('Credit Note Issued', `Credit Note issued for ₹${total.toLocaleString()}`);
+    toast.success('Credit Note Issued', `Credit Note submitted for ₹${total.toLocaleString('en-IN')}`);
     setIsModalOpen(false);
     setTaxableAmount('');
     setTaxAmount('');

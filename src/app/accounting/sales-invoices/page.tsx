@@ -152,7 +152,7 @@ function SalesInvoicesContent() {
           hsnSac: it.hsnSac || it.hsnCode || '',   // the HSN of THIS product: a wrong guess is rejected by the e-invoice portal
           qty: Number(it.quantity || it.qty || 1),
           unitPrice: Number(it.rate || it.unitPrice || it.amount || 0),
-          taxRate: 18,
+          taxRate: Number(it.taxRate ?? it.taxPercent ?? it.gstRate ?? 18),
         }));
         setItems(autoItems);
       } else if (matchedSo.orderValue) {
@@ -205,6 +205,11 @@ function SalesInvoicesContent() {
     }
     if (!items.length || items.some((it) => !String(it.description || '').trim() || !(Number(it.qty) > 0))) {
       toast.error('Every line needs a description and a quantity above 0.');
+      return;
+    }
+    const zeroRateIdx = items.findIndex((it) => !(Number(it.unitPrice) > 0));
+    if (zeroRateIdx >= 0) {
+      toast.error(`Line ${zeroRateIdx + 1}: Unit Price must be greater than 0.`);
       return;
     }
 

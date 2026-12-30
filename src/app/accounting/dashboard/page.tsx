@@ -55,7 +55,7 @@ import { UmaLoader } from '@/components/common/UmaLoader';
 
 export default function AccountingDashboardPage() {
   const [hasMounted, setHasMounted] = React.useState(false);
-  const [selectedFY, setSelectedFY] = useState('FY 2025-26');
+  const [selectedFY, setSelectedFY] = useState('ALL');
   const [metrics, setMetrics] = useState<any>(null);
 
   React.useEffect(() => {
@@ -75,6 +75,7 @@ export default function AccountingDashboardPage() {
   }, []);
 
   const {
+    company,
     salesInvoices,
     purchaseInvoices,
     customerReceipts,
@@ -101,11 +102,25 @@ export default function AccountingDashboardPage() {
     const x = Number(v);
     return Number.isFinite(x) ? x : 0;
   };
+  const inFY = (dateStr?: string) => {
+    if (selectedFY === 'ALL') return true;
+    const m = selectedFY.match(/(\d{4})-/);
+    if (!m || !dateStr) return true;
+    const y = Number(m[1]);
+    const d = String(dateStr).slice(0, 10);
+    return d >= `${y}-04-01` && d <= `${y + 1}-03-31`;
+  };
+  const fySales = (salesInvoices || []).filter((inv: any) => inFY(inv.invoiceDate || inv.invoice_date));
+  const fyPurchases = (purchaseInvoices || []).filter((inv: any) => inFY(inv.invoiceDate || inv.invoice_date));
+  const fyReceipts = (customerReceipts || []).filter((r: any) => inFY(r.receiptDate || r.receipt_date || r.date));
+  const fyPayments = (supplierPayments || []).filter((p: any) => inFY(p.paymentDate || p.payment_date || p.date));
+  const fyExpenses = (expenseEntries || []).filter((e: any) => inFY(e.expenseDate || e.expense_date || e.date));
+
   // Calculate 14 KPIs (Safe against undefined & DRF decimal strings)
-  const totalSalesValue = (salesInvoices || []).reduce((acc, inv) => acc + num(inv.grandTotal), 0);
-  const totalPurchaseValue = (purchaseInvoices || []).reduce((acc, inv) => acc + num(inv.grandTotal), 0);
-  const totalReceiptsValue = (customerReceipts || []).reduce((acc, r) => acc + num(r.amountPaid ?? r.amount), 0);
-  const totalPaymentsValue = (supplierPayments || []).reduce((acc, p) => acc + num(p.amountPaid ?? p.amount), 0);
+  const totalSalesValue = fySales.reduce((acc, inv) => acc + num(inv.grandTotal), 0);
+  const totalPurchaseValue = fyPurchases.reduce((acc, inv) => acc + num(inv.grandTotal), 0);
+  const totalReceiptsValue = fyReceipts.reduce((acc, r) => acc + num(r.amountPaid ?? r.amount), 0);
+  const totalPaymentsValue = fyPayments.reduce((acc, p) => acc + num(p.amountPaid ?? p.amount), 0);
   const totalBankBalance = (bankAccounts || []).reduce((acc, b) => acc + num(b.currentBalance), 0);
   const totalAR = (receivableAging || []).reduce((acc, r) => acc + num(r.totalOutstanding), 0);
   const totalAP = (payableAging || []).reduce((acc, p) => acc + num(p.totalOutstanding), 0);
@@ -113,11 +128,18 @@ export default function AccountingDashboardPage() {
   const overdueAP = (payableAging || []).reduce((acc, p) => acc + num(p.days90Plus), 0);
   const grossProfit = totalSalesValue - totalPurchaseValue;
   const grossMarginPercent = totalSalesValue > 0 ? ((grossProfit / totalSalesValue) * 100).toFixed(1) : '0';
-  const totalExpenses = (expenseEntries || []).reduce((acc, e) => acc + num(e.grandTotal ?? e.amount), 0);
+  const totalExpenses = fyExpenses.reduce((acc, e) => acc + num(e.grandTotal ?? e.amount), 0);
   const netProfit = grossProfit - totalExpenses;
-  const totalGSTLiability = (salesInvoices || []).reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal) + num(inv.sgstAmount ?? inv.sgstTotal) + num(inv.igstAmount ?? inv.igstTotal), 0);
-  const inputTaxCredit = (purchaseInvoices || []).reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal) + num(inv.sgstAmount ?? inv.sgstTotal) + num(inv.igstAmount ?? inv.igstTotal), 0);
+  const outCGST = fySales.reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal), 0);
+  const outSGST = fySales.reduce((acc, inv) => acc + num(inv.sgstAmount ?? inv.sgstTotal), 0);
+  const outIGST = fySales.reduce((acc, inv) => acc + num(inv.igstAmount ?? inv.igstTotal), 0);
+  const inCGST = fyPurchases.reduce((acc, inv) => acc + num(inv.cgstAmount ?? inv.cgstTotal), 0);
+  const inSGST = fyPurchases.reduce((acc, inv) => acc + num(inv.sgstAmount ?? inv.sgstTotal), 0);
+  const inIGST = fyPurchases.reduce((acc, inv) => acc + num(inv.igstAmount ?? inv.igstTotal), 0);
+  const totalGSTLiability = outCGST + outSGST + outIGST;
+  const inputTaxCredit = inCGST + inSGST + inIGST;
   const netGSTPayable = Math.max(0, totalGSTLiability - inputTaxCredit);
+  const totalTDSDeducted = fyPurchases.reduce((a, b) => a + num(b.tdsAmount ?? b.tdsDeducted), 0);
 
   // Live API-driven Chart Data (Zero static/mock datasets)
   const monthlyRevenueExpenseData = metrics?.monthlyRevenueExpense || [];
@@ -127,11 +149,12 @@ export default function AccountingDashboardPage() {
   const cashFlowData = metrics?.cashFlow || [];
 
   const gstBreakdownData = [
-    { type: 'CGST Collected', amount: totalGSTLiability / 2 },
-    { type: 'SGST Collected', amount: totalGSTLiability / 2 },
-    { type: 'IGST Collected', amount: 0 },
-    { type: 'CGST Paid (ITC)', amount: inputTaxCredit / 2 },
-    { type: 'SGST Paid (ITC)', amount: inputTaxCredit / 2 },
+    { type: 'CGST Collected', amount: outCGST },
+    { type: 'SGST Collected', amount: outSGST },
+    { type: 'IGST Collected', amount: outIGST },
+    { type: 'CGST Paid (ITC)', amount: inCGST },
+    { type: 'SGST Paid (ITC)', amount: inSGST },
+    { type: 'IGST Paid (ITC)', amount: inIGST },
   ];
 
   return (
@@ -158,9 +181,10 @@ export default function AccountingDashboardPage() {
             onChange={(e) => setSelectedFY(e.target.value)}
             className="bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] text-[color:var(--crm-text-primary)] text-xs rounded-xl px-3 py-2 font-mono font-medium focus:ring-2 focus:ring-emerald-500"
           >
-            <option value="FY 2025-26">FY 2025-26 (Active)</option>
+            <option value="ALL">All Financial Years</option>
+            <option value="FY 2026-27">FY 2026-27 (Active)</option>
+            <option value="FY 2025-26">FY 2025-26</option>
             <option value="FY 2024-25">FY 2024-25 (Closed)</option>
-            <option value="FY 2026-27">FY 2026-27 (Upcoming)</option>
           </select>
 
           <Link
@@ -314,7 +338,7 @@ export default function AccountingDashboardPage() {
             <span className="text-[11px] font-semibold uppercase tracking-wider">TDS Deducted</span>
             <Calculator className="w-4 h-4 text-violet-700" />
           </div>
-          <div className="text-lg font-bold text-violet-700 font-mono">₹{((purchaseInvoices || []).reduce((a, b) => a + num(b.tdsAmount), 0) / 1000).toFixed(1)}k</div>
+          <div className="text-lg font-bold text-violet-700 font-mono">₹{(totalTDSDeducted / 1000).toFixed(1)}k</div>
           <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Sec 194C / 194J</div>
         </div>
 
@@ -553,7 +577,7 @@ export default function AccountingDashboardPage() {
                   <div className="text-[11px] text-[color:var(--crm-text-secondary)] font-mono">Acc: {b.accountNumber} • IFSC: {b.ifscCode}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-bold text-emerald-700 font-mono">₹{b.currentBalance?.toLocaleString()}</div>
+                  <div className="text-sm font-bold text-emerald-700 font-mono">₹{num(b.currentBalance).toLocaleString('en-IN')}</div>
                   <div className="text-[10px] text-[color:var(--crm-text-tertiary)] font-mono">Reconciled</div>
                 </div>
               </div>
@@ -566,7 +590,7 @@ export default function AccountingDashboardPage() {
           <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
             <h3 className="text-sm font-bold text-[color:var(--crm-text-primary)] flex items-center gap-2">
               <Scale className="w-4 h-4 text-crm-brand-600" />
-              Indian GST Compliance Ledger (24AAACX0000X1Z1)
+              Indian GST Compliance Ledger ({company?.gstin || 'GSTIN not set'})
             </h3>
             <Link href="/accounting/gst" className="text-xs text-yellow-700 hover:underline">
               Filing Portal
@@ -576,26 +600,26 @@ export default function AccountingDashboardPage() {
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)]">
               <div className="text-[color:var(--crm-text-secondary)] text-[10px] uppercase font-semibold">GSTR-1 Sales Output</div>
-              <div className="text-base font-bold text-[color:var(--crm-text-primary)] font-mono mt-1">₹{totalGSTLiability?.toLocaleString()}</div>
+              <div className="text-base font-bold text-[color:var(--crm-text-primary)] font-mono mt-1">₹{num(totalGSTLiability).toLocaleString('en-IN')}</div>
               <div className="text-[10px] text-emerald-700 mt-1 font-mono">Ready to File</div>
             </div>
 
             <div className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)]">
               <div className="text-[color:var(--crm-text-secondary)] text-[10px] uppercase font-semibold">GSTR-2B Input Credit</div>
-              <div className="text-base font-bold text-crm-brand-500 font-mono mt-1">₹{inputTaxCredit?.toLocaleString()}</div>
+              <div className="text-base font-bold text-crm-brand-500 font-mono mt-1">₹{num(inputTaxCredit).toLocaleString('en-IN')}</div>
               <div className="text-[10px] text-crm-brand-500 mt-1 font-mono">100% Matched</div>
             </div>
 
             <div className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)]">
               <div className="text-[color:var(--crm-text-secondary)] text-[10px] uppercase font-semibold">Net Cash Liability</div>
-              <div className="text-base font-bold text-amber-700 font-mono mt-1">₹{netGSTPayable?.toLocaleString()}</div>
+              <div className="text-base font-bold text-amber-700 font-mono mt-1">₹{num(netGSTPayable).toLocaleString('en-IN')}</div>
               <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Due by 20th</div>
             </div>
 
             <div className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)]">
               <div className="text-[color:var(--crm-text-secondary)] text-[10px] uppercase font-semibold">TDS Deducted</div>
               <div className="text-base font-bold text-violet-700 font-mono mt-1">
-                ₹{purchaseInvoices.reduce((a, b) => a + (b.tdsAmount ?? b.tdsDeducted ?? 0), 0)?.toLocaleString()}
+                ₹{num(totalTDSDeducted).toLocaleString('en-IN')}
               </div>
               <div className="text-[10px] text-[color:var(--crm-text-secondary)] mt-1">Form 26Q Ready</div>
             </div>
@@ -615,14 +639,14 @@ export default function AccountingDashboardPage() {
           </div>
 
           <div className="space-y-3">
-            {salesInvoices.slice(0, 3).map((inv) => (
+            {fySales.slice(0, 3).map((inv) => (
               <div key={inv.id} className="p-3 bg-[color:var(--crm-bg-app)] rounded-xl border border-[color:var(--crm-border-default)] flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-[color:var(--crm-text-primary)] font-mono">{inv.invoiceNumber}</div>
                   <div className="text-[11px] text-[color:var(--crm-text-secondary)]">{inv.customerName}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs font-bold text-emerald-700 font-mono">₹{inv.grandTotal?.toLocaleString()}</div>
+                  <div className="text-xs font-bold text-emerald-700 font-mono">₹{num(inv.grandTotal).toLocaleString('en-IN')}</div>
                   <span className="inline-block text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 font-semibold uppercase">
                     {inv.status}
                   </span>

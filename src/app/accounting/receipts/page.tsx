@@ -51,14 +51,14 @@ function numberToIndianWords(num: number): string {
 function CustomerReceiptsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { customerReceipts, addCustomerReceipt, deleteCustomerReceipt, customers, salesInvoices, bankAccounts } = useERP();
+  const { currentUser, customerReceipts, addCustomerReceipt, deleteCustomerReceipt, customers, salesInvoices, bankAccounts } = useERP();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<any>(null);
   const [filterMode, setFilterMode] = useState('ALL');
 
-  const activeBankAccounts: BankAccount[] = bankAccounts || [];
+  const activeBankAccounts: BankAccount[] = useMemo(() => bankAccounts || [], [bankAccounts]);
 
   // Form State
   const [customerId, setCustomerId] = useState('');
@@ -209,13 +209,13 @@ function CustomerReceiptsContent() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cust = customers.find((c) => c.id === customerId) || customers[0];
+    const cust = customers.find((c) => c.id === customerId);
     if (!cust) {
       toast.warning('Please select a valid customer.');
       return;
     }
 
-    const bank = activeBankAccounts.find((b) => b.id === bankAccountId) || activeBankAccounts[0];
+    const bank = activeBankAccounts.find((b) => b.id === bankAccountId);
     if (!bank) {
       toast.warning('Please select a valid bank account.');
       return;
@@ -242,14 +242,14 @@ function CustomerReceiptsContent() {
         referenceNumber: referenceNo || `UTR-${Date.now().toString().slice(-8)}`,
         status: 'Received',
         remarks: notes || `Payment received & reconciled against ${finalInvoiceNumber}`,
-        createdBy: 'Accounts Team',
+        createdBy: `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Team',
       });
 
       setIsModalOpen(false);
       setAmountPaid('');
       setReferenceNo('');
       setNotes('');
-      toast.success(`Customer receipt recorded successfully!`);
+      toast.success('Customer receipt submitted (syncing to server ledger).');
     } catch (err) {
       console.error('Error recording customer receipt:', err);
       toast.error('Failed to record receipt. Please check details.');

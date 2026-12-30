@@ -97,8 +97,12 @@ export default function ContraEntriesPage() {
       return;
     }
 
-    const fromAcc = availableAccounts.find((b) => b.id === fromAccountId) || availableAccounts[0];
-    const toAcc = availableAccounts.find((b) => b.id === toAccountId) || availableAccounts[1] || availableAccounts[0];
+    const fromAcc = availableAccounts.find((b) => b.id === fromAccountId);
+    const toAcc = availableAccounts.find((b) => b.id === toAccountId);
+    if (!fromAcc || !toAcc) {
+      toast.warning('Accounts Required', 'Please select both source and destination bank/cash accounts.');
+      return;
+    }
 
     addContraEntry({
       contraDate: new Date().toISOString().split('T')[0],
@@ -113,10 +117,10 @@ export default function ContraEntriesPage() {
       referenceNumber: referenceNumber || `TRF-${Math.floor(100000 + Math.random() * 900000)}`,
       narration: narration || 'Contra Bank/Cash Transfer',
       status: 'Posted',
-      createdBy: currentUser?.name || currentUser?.username || '',
+      createdBy: `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Team',
     });
 
-    toast.success('Contra Voucher Created', `Transfer of ₹${Number(amount).toLocaleString()} posted.`);
+    toast.success('Contra Voucher Submitted', `Transfer of ₹${Number(amount).toLocaleString('en-IN')} submitted (syncing to server ledger).`);
     setIsModalOpen(false);
   };
 

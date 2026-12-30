@@ -10,9 +10,12 @@ export default function OutstandingRemindersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sentReminders, setSentReminders] = useState<string[]>([]);
 
-  const overdueInvoices = salesInvoices.filter((inv) => inv.paymentStatus !== 'Paid');
+  const today = new Date().toISOString().split('T')[0];
+  const unpaidInvoices = salesInvoices.filter((inv) => inv.paymentStatus !== 'Paid');
+  const isInvoiceOverdue = (inv: any) => Boolean(inv.dueDate && String(inv.dueDate).slice(0, 10) < today);
+  const overdueInvoices = unpaidInvoices.filter(isInvoiceOverdue);
 
-  const filtered = overdueInvoices.filter(
+  const filtered = unpaidInvoices.filter(
     (inv) =>
 
       !searchTerm?.trim() ||
@@ -23,8 +26,8 @@ export default function OutstandingRemindersPage() {
 
   const handleSendReminder = (invNumber: string, customerName: string) => {
     sendNotification({
-      title: `Payment Overdue Reminder: ${invNumber}`,
-      message: `Automated payment collection reminder sent to ${customerName} for overdue invoice ${invNumber}.`,
+      title: `Payment Follow-up Alert: ${invNumber}`,
+      message: `Internal collection alert logged for ${customerName} (${invNumber}). Send email/WhatsApp separately to the customer.`,
       type: 'warning',
       department: 'accounting',
       linkUrl: `/accounting/sales-invoices`,
@@ -90,19 +93,25 @@ export default function OutstandingRemindersPage() {
                   <td className="py-3.5 px-4 font-bold text-amber-700">{inv.invoiceNumber}</td>
                   <td className="py-3.5 px-4 font-sans font-semibold text-[color:var(--crm-text-primary)]">{inv.customerName}</td>
                   <td className="py-3.5 px-4 font-sans text-[color:var(--crm-text-secondary)]">{inv.invoiceDate}</td>
-                  <td className="py-3.5 px-4 text-rose-500 font-sans font-semibold">{inv.dueDate}</td>
+                  <td className="py-3.5 px-4 font-sans font-semibold">
+                    <span className={isInvoiceOverdue(inv) ? 'text-rose-600' : 'text-slate-600'}>{inv.dueDate || '—'}</span>
+                    <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-bold ${isInvoiceOverdue(inv) ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'}`}>
+                      {isInvoiceOverdue(inv) ? 'Overdue' : 'Upcoming'}
+                    </span>
+                  </td>
                   <td className="py-3.5 px-4 text-right font-black text-rose-700">₹{due.toLocaleString('en-IN')}</td>
                   <td className="py-3.5 px-4 text-center font-sans">
                     <div className="flex items-center justify-center gap-1.5">
                       <button
                         onClick={() => handleSendReminder(inv.invoiceNumber, inv.customerName)}
                         disabled={isReminded}
+                        title="Logs an internal team alert (does not email the customer)"
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5 ${
                           isReminded ? 'bg-slate-100 text-[color:var(--crm-text-secondary)] cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-500 text-white font-bold'
                         }`}
                       >
                         <Bell className="w-3.5 h-3.5" />
-                        <span>{isReminded ? 'Reminder Sent' : 'Send Reminder'}</span>
+                        <span>{isReminded ? 'Alert Logged' : 'Log Alert'}</span>
                       </button>
                       <Link
                         href={`/accounting/customer-receipts?customerId=${encodeURIComponent(inv.customerId || '')}&invoiceId=${encodeURIComponent(inv.invoiceNumber || inv.id)}`}

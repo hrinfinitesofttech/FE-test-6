@@ -21,6 +21,7 @@ import {
   Package,
 } from 'lucide-react';
 import { FixedAsset } from '../../../types/accounting';
+import { toast } from '../../../context/ToastContext';
 import { NumInput } from '@/components/ui/NumInput';
 
 export default function FixedAssetsPage() {
@@ -93,7 +94,15 @@ export default function FixedAssetsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!assetName.trim()) {
+      toast.warning('Asset Name Required', 'Please enter a valid asset name.');
+      return;
+    }
     const cost = Number(purchaseCost) || 0;
+    if (cost <= 0) {
+      toast.warning('Purchase Cost Required', 'Please enter a purchase cost greater than 0.');
+      return;
+    }
     const rate = Number(depreciationRate) || 0;
     const life = Number(usefulLifeYears) || 10;
     const resVal = Number(residualValue) || (cost * 0.05);

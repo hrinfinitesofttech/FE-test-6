@@ -13087,7 +13087,15 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newGrp: AccountGroup = { ...group, id };
     setAccountGroups((prev) => [newGrp, ...prev]);
     logAction('CREATE', 'Accounting', 'Account Groups', id, `Added Account Group ${group.groupName}`);
-    api.post('/chart-of-accounts/', { ...newGrp, isGroup: true, accountName: newGrp.groupName, accountType: newGrp.category }).catch(() => {});
+    const natureMap: Record<string, string> = {
+      Asset: 'CurrentAssets',
+      Liability: 'CurrentLiabilities',
+      Income: 'IndirectIncome',
+      Expense: 'IndirectExpense',
+      Equity: 'Capital',
+    };
+    const nature = natureMap[String((group as any).nature || '')] || 'CurrentAssets';
+    api.post('/accounting/account-groups/', { name: newGrp.groupName, nature }).catch((err) => saveFailed('Account group', err));
   };
 
   const addTaxMaster = (tax: Omit<TaxMaster, 'id'>) => {
@@ -13581,12 +13589,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // Update paying Bank/Cash Account balance (- Debit/Withdrawal)
-    if (payAmt > 0 && newPay.bankAccountId) {
+    // Update paying Bank/Cash Account balance (- actual cash outflow only; TDS goes to TDS Payable, not out of the bank)
+    const cashOutflow = Number(newPay.amountPaid ?? newPay.amount ?? 0);
+    if (cashOutflow > 0 && newPay.bankAccountId) {
       setBankAccounts((prev) => {
         const updated = prev.map((b) =>
           b.id === newPay.bankAccountId || b.bankName === newPay.bankName
-            ? { ...b, currentBalance: Math.max(0, Number(b.currentBalance || 0) - payAmt) }
+            ? { ...b, currentBalance: Math.max(0, Number(b.currentBalance || 0) - cashOutflow) }
             : b
         );
         if (typeof window !== 'undefined') {
@@ -13596,10 +13605,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    logAction('CREATE', 'Accounting', 'Supplier Payments', newPay.id, `Recorded Payment ${newPay.paymentNumber} to ${newPay.supplierName} (₹${(newPay.amountPaid ?? 0)?.toLocaleString()})`);
+    logAction('CREATE', 'Accounting', 'Supplier Payments', newPay.id, `Recorded Payment ${newPay.paymentNumber} to ${newPay.supplierName} (₹${cashOutflow.toLocaleString('en-IN')})`);
     sendNotification({
       title: `Supplier Payment Disbursed: ${newPay.paymentNumber}`,
-      message: `Disbursed ₹${payAmt.toLocaleString('en-IN')} to ${newPay.supplierName} via ${newPay.paymentMode}.`,
+      message: `Disbursed ₹${cashOutflow.toLocaleString('en-IN')} to ${newPay.supplierName} via ${newPay.paymentMode}.`,
       type: 'info',
       department: 'accounting',
       priority: 'normal',
@@ -13717,8 +13726,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
 
     logAction('CREATE', 'Accounting', 'Contra Entries', newContra.id, `Created Contra ${newContra.contraNumber} for ₹${newContra.amount?.toLocaleString()}`);
-    // Sync to PythonAnywhere backend
-    api.accounting.contraEntries.create(newContra).catch((err) => console.warn('Failed to sync contra entry to backend:', err));
+    api.accounting.contraEntries.create(newContra).catch((err) => saveFailed('Contra voucher', err));
   };
 
   const deleteContraEntry = (id: string) => {
@@ -13882,9 +13890,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const reconcileBankTransaction = (transactionId: string, matchedErpDocNumber: string) => {
-    setBankTransactions((prev) => prev.map((tx) => (tx.id === transactionId ? { ...tx, isReconciled: true, matchedErpDocNumber, reconciliationStatus: 'Reconciled' } : tx)));
-    logAction('UPDATE', 'Accounting', 'Bank Reconciliation', transactionId, `Reconciled bank transaction ${transactionId} with ERP Doc ${matchedErpDocNumber}`);
-    api.patch(`/bank-accounts/${transactionId}/`, { isReconciled: true, matchedErpDocNumber, reconciliationStatus: 'Reconciled' }).catch(() => {});
+    const docRef = String(matchedErpDocNumber || '').trim();
+    if (!docRef) return;
+    setBankTransactions((prev) => prev.map((tx) => (tx.id === transactionId ? { ...tx, isReconciled: true, matchedErpDocNumber: docRef, reconciliationStatus: 'Reconciled' } : tx)));
+    logAction('UPDATE', 'Accounting', 'Bank Reconciliation', transactionId, `Reconciled bank transaction ${transactionId} with ERP Doc ${docRef}`);
+    toast.success(`Matched with ${docRef}`, 'Bank transaction marked reconciled (local session only — server bank feed storage not yet configured).');
   };
 
   const addFixedAsset = (asset: Omit<FixedAsset, 'id'>) => {

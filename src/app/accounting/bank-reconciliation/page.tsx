@@ -2,21 +2,45 @@
 
 import React, { useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
-import { CheckCircle2, RefreshCw, Landmark, Search, ArrowDownRight, ArrowUpRight, Scale } from 'lucide-react';
+import { CheckCircle2, Landmark, Search, Scale, X } from 'lucide-react';
+import { toast } from '../../../context/ToastContext';
 
 export default function BankReconciliationPage() {
-  const { bankTransactions, reconcileBankTransaction, bankAccounts } = useERP();
-  const [selectedBankId, setSelectedBankId] = useState(bankAccounts[0]?.id || '');
+  const { bankTransactions, reconcileBankTransaction, bankAccounts, customerReceipts, supplierPayments, contraEntries } = useERP();
+  const [selectedBankId, setSelectedBankId] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [matchingTx, setMatchingTx] = useState<{ id: string; amt: number; refNo: string } | null>(null);
+  const [matchDocRef, setMatchDocRef] = useState('');
 
   const filtered = bankTransactions.filter((tx) => {
+    if (selectedBankId !== 'ALL' && tx.bankAccountId && tx.bankAccountId !== selectedBankId) return false;
     const ref = tx.transactionRef || tx.referenceNumber || '';
     const desc = tx.description || '';
-    return ref?.toLowerCase().includes(searchTerm?.toLowerCase()) || desc?.toLowerCase().includes(searchTerm?.toLowerCase());
+    const q = (searchTerm || '').trim().toLowerCase();
+    return !q || ref.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
   });
 
-  const matchedCount = bankTransactions.filter((tx) => tx.isReconciled || tx.reconciliationStatus === 'Matched' || tx.reconciliationStatus === 'Reconciled').length;
-  const pendingCount = bankTransactions.length - matchedCount;
+  const matchedCount = filtered.filter((tx) => tx.isReconciled || tx.reconciliationStatus === 'Matched' || tx.reconciliationStatus === 'Reconciled').length;
+  const pendingCount = filtered.length - matchedCount;
+
+  const voucherOptions = [
+    ...(customerReceipts || []).map((r) => ({ doc: r.receiptNumber, label: `Receipt · ${r.receiptNumber} · ${r.customerName} · ₹${Number(r.amountPaid ?? r.amount ?? 0).toLocaleString('en-IN')}` })),
+    ...(supplierPayments || []).map((p) => ({ doc: p.paymentNumber, label: `Payment · ${p.paymentNumber} · ${p.supplierName} · ₹${Number(p.amountPaid ?? p.amount ?? 0).toLocaleString('en-IN')}` })),
+    ...(contraEntries || []).map((c) => ({ doc: c.contraNumber, label: `Contra · ${c.contraNumber} · ₹${Number(c.amount || 0).toLocaleString('en-IN')}` })),
+  ].filter((v) => v.doc);
+
+  const confirmMatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!matchingTx) return;
+    const doc = matchDocRef.trim();
+    if (!doc) {
+      toast.warning('Select or enter the matching ERP voucher number.');
+      return;
+    }
+    reconcileBankTransaction(matchingTx.id, doc);
+    setMatchingTx(null);
+    setMatchDocRef('');
+  };
 
   return (
     <div className="p-6 space-y-6 bg-[color:var(--crm-bg-app)]  text-[color:var(--crm-text-primary)]">
@@ -37,9 +61,10 @@ export default function BankReconciliationPage() {
             onChange={(e) => setSelectedBankId(e.target.value)}
             className="bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-xs text-[color:var(--crm-text-primary)]"
           >
+            <option value="ALL">All Bank &amp; Cash Accounts</option>
             {bankAccounts.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.bankName} (Balance: ₹{(b.currentBalance || 0)?.toLocaleString()})
+                {b.bankName} (Balance: ₹{Number(b.currentBalance || 0).toLocaleString('en-IN')})
               </option>
             ))}
           </select>
@@ -51,7 +76,7 @@ export default function BankReconciliationPage() {
         <div className="bg-white p-4 rounded-xl border border-[color:var(--crm-border-default)] flex items-center justify-between">
           <div>
             <div className="text-[color:var(--crm-text-secondary)] text-xs font-semibold uppercase">Total Bank Transactions</div>
-            <div className="text-xl font-bold text-[color:var(--crm-text-primary)] font-mono mt-1">{bankTransactions.length}</div>
+            <div className="text-xl font-bold text-[color:var(--crm-text-primary)] font-mono mt-1">{filtered.length}</div>
           </div>
           <Landmark className="w-6 h-6 text-crm-brand-500" />
         </div>
@@ -114,7 +139,7 @@ export default function BankReconciliationPage() {
                 </tr>
               ) : (
                 filtered.map((tx) => {
-                  const amt = tx.amount ?? (tx.depositAmount ? tx.depositAmount : tx.withdrawalAmount ? -tx.withdrawalAmount : 0);
+                  const amt = Number(tx.amount ?? (tx.depositAmount ? tx.depositAmount : tx.withdrawalAmount ? -tx.withdrawalAmount : 0)) || 0;
                   const refNo = tx.transactionRef || tx.referenceNumber || '';
                   const isMatched = tx.isReconciled || tx.reconciliationStatus === 'Matched' || tx.reconciliationStatus === 'Reconciled';
 
@@ -123,8 +148,8 @@ export default function BankReconciliationPage() {
                       <td className="py-3 px-4 text-[color:var(--crm-text-secondary)] font-sans">{tx.transactionDate}</td>
                       <td className="py-3 px-4 font-bold text-[color:var(--crm-text-primary)]">{refNo}</td>
                       <td className="py-3 px-4 font-sans text-[color:var(--crm-text-secondary)]">{tx.description}</td>
-                      <td className="py-3 px-4 text-right text-emerald-700">{amt > 0 ? `₹${amt?.toLocaleString()}` : '-'}</td>
-                      <td className="py-3 px-4 text-right text-rose-700">{amt < 0 ? `₹${Math.abs(amt)?.toLocaleString()}` : '-'}</td>
+                      <td className="py-3 px-4 text-right text-emerald-700">{amt > 0 ? `₹${amt.toLocaleString('en-IN')}` : '-'}</td>
+                      <td className="py-3 px-4 text-right text-rose-700">{amt < 0 ? `₹${Math.abs(amt).toLocaleString('en-IN')}` : '-'}</td>
                       <td className="py-3 px-4 font-sans text-crm-brand-500">{tx.matchedErpDocNumber || 'Not Matched'}</td>
                       <td className="py-3 px-4 text-center font-sans">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${isMatched ? 'bg-emerald-500/20 text-emerald-700' : 'bg-amber-500/20 text-amber-700'}`}>
@@ -134,7 +159,7 @@ export default function BankReconciliationPage() {
                       <td className="py-3 px-4 text-center font-sans">
                         {!isMatched ? (
                             <button
-                              onClick={() => reconcileBankTransaction(tx.id, amt > 0 ? 'RCT-2026-0001' : 'PAY-2026-0001')}
+                              onClick={() => { setMatchingTx({ id: tx.id, amt, refNo }); setMatchDocRef(''); }}
                               className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold rounded-lg transition shadow-xs cursor-pointer min-h-[36px]"
                             >
                               Match Voucher
@@ -151,6 +176,46 @@ export default function BankReconciliationPage() {
           </table>
         </div>
       </div>
+
+      {matchingTx && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
+              <h3 className="text-sm font-bold text-[color:var(--crm-text-primary)]">Match Bank Transaction ({matchingTx.refNo || matchingTx.id})</h3>
+              <button type="button" onClick={() => setMatchingTx(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <form onSubmit={confirmMatch} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Select ERP Voucher</label>
+                <select
+                  value={voucherOptions.some((v) => v.doc === matchDocRef) ? matchDocRef : ''}
+                  onChange={(e) => setMatchDocRef(e.target.value)}
+                  className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2"
+                >
+                  <option value="">-- Choose Receipt / Payment / Contra --</option>
+                  {voucherOptions.map((v) => (
+                    <option key={v.doc} value={v.doc}>{v.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-[color:var(--crm-text-secondary)] mb-1">Or Enter Voucher Number</label>
+                <input
+                  type="text"
+                  value={matchDocRef}
+                  onChange={(e) => setMatchDocRef(e.target.value)}
+                  placeholder="e.g. RCT-2026-0005 / PAY-2026-0002"
+                  className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 font-mono"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setMatchingTx(null)} className="px-4 py-2 border border-[color:var(--crm-border-default)] rounded-xl font-semibold cursor-pointer">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold cursor-pointer">Confirm Match</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

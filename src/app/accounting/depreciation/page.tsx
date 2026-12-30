@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useERP } from '../../../context/ERPContext';
+import { toast } from '../../../context/ToastContext';
 import { History, Play, CheckCircle2, Calendar } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
 
@@ -11,11 +12,32 @@ export default function DepreciationSchedulePage() {
   const [period, setPeriod] = useState('FY 2025-26 Q2');
   const [depAmount, setDepAmount] = useState<number | string>('');
 
+  useEffect(() => {
+    if (!selectedAssetId && fixedAssets.length > 0) {
+      setSelectedAssetId(fixedAssets[0].id);
+    }
+  }, [fixedAssets, selectedAssetId]);
+
   const handleRunDepreciation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAssetId) return;
+    if (!selectedAssetId) {
+      toast.warning('Select Asset', 'Please select a fixed asset first.');
+      return;
+    }
+    const amt = Number(depAmount) || 0;
+    if (amt <= 0) {
+      toast.warning('Invalid Amount', 'Please enter a depreciation amount greater than 0.');
+      return;
+    }
+    const asset = fixedAssets.find((a) => a.id === selectedAssetId);
+    const bookVal = Number(asset?.currentBookValue ?? asset?.purchaseCost ?? 0);
+    if (asset && bookVal > 0 && amt > bookVal) {
+      toast.warning('Amount Exceeds Book Value', `Depreciation (₹${amt.toLocaleString('en-IN')}) cannot exceed current book value (₹${bookVal.toLocaleString('en-IN')}).`);
+      return;
+    }
 
-    runDepreciation(selectedAssetId, period, Number(depAmount) || 0);
+    runDepreciation(selectedAssetId, period, amt);
+    setDepAmount('');
   };
 
   return (

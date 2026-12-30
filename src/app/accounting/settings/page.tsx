@@ -8,7 +8,7 @@ import { request } from '../../../lib/apiClient';
 import { Settings, Lock, CheckCircle2, ShieldCheck, AlertCircle, Calendar } from 'lucide-react';
 
 export default function AccountingSettingsPage() {
-  const { financialYears, closeFinancialYear } = useERP();
+  const { currentUser, financialYears, closeFinancialYear } = useERP();
   const [lockDate, setLockDate] = useState('');
   const [lockedOnServer, setLockedOnServer] = useState('');
   useEffect(() => { request<any>('/accounting/policy/', {}, true).then((p) => { setLockDate(p.lockDate || ''); setLockedOnServer(p.lockDate || ''); }).catch(() => {}); }, []);
@@ -48,7 +48,7 @@ export default function AccountingSettingsPage() {
                 <div>
                   {fy.status === 'Active' ? (
                     <button
-                      onClick={() => closeFinancialYear(fy.id, 'Super Admin')}
+                      onClick={() => closeFinancialYear(fy.id, `${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || currentUser?.username || 'Accounts Admin')}
                       className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
                     >
                       Close Year

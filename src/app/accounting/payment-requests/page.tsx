@@ -11,16 +11,25 @@ import { NumInput } from '@/components/ui/NumInput';
 
 export default function PaymentRequestsPage() {
   const [status, setStatus] = useState('');
-  const { data, loading, error, reload } = useAsync<{ rows: any[]; summary: any }>(
-    async () => { const [rows, summary] = await Promise.all([accountsApi.paymentRequests(status ? { status } : undefined), accountsApi.paymentSummary()]); return { rows, summary }; }, [status]);
+  const { data, loading, error, reload } = useAsync<{ rows: any[]; summary: any; policy: any }>(
+    async () => {
+      const [rows, summary, policy] = await Promise.all([
+        accountsApi.paymentRequests(status ? { status } : undefined),
+        accountsApi.paymentSummary(),
+        request<any>('/accounting/policy/', {}, true).catch(() => ({ managerLimit: 10000, singlePartnerLimit: 100000 })),
+      ]);
+      return { rows, summary, policy };
+    }, [status]);
+  const mgrLimit = Number(data?.policy?.managerLimit ?? data?.policy?.manager_limit ?? 10000);
+  const singlePartnerLimit = Number(data?.policy?.singlePartnerLimit ?? data?.policy?.single_partner_limit ?? 100000);
   const [pay, setPay] = useState<any>(null);
   const [payForm, setPayForm] = useState({ amount: '', payment_mode: 'Bank Transfer', bank_name: '', reference_number: '', payment_date: new Date().toISOString().slice(0, 10), tds_section: '', tds_rate: 0, tds_amount: '' });
   const [neu, setNeu] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
-  const act = async (fn: () => Promise<any>, ok: string) => {
+  const act = async (fn: () => Promise<any>, ok: string): Promise<boolean> => {
     setBusy(true);
-    try { await fn(); toast.success(ok); reload(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    try { await fn(); toast.success(ok); reload(); return true; } catch (e) { toast.error(errMsg(e)); return false; } finally { setBusy(false); }
   };
   const openPay = (r: any) => { setPay(r); setPayForm((f) => ({ ...f, amount: String(r.balance), tds_section: '', tds_rate: 0, tds_amount: '' })); };
   const approve = async (r: any) => {
@@ -39,13 +48,13 @@ export default function PaymentRequestsPage() {
     } catch (e) { toast.error(errMsg(e)); }
   };
   const doPay = async () => {
-    await act(() => accountsApi.payRequest(pay.id, { ...payForm, amount: payForm.amount }), 'Payment posted to ledger');
-    setPay(null);
+    const ok = await act(() => accountsApi.payRequest(pay.id, { ...payForm, amount: payForm.amount }), 'Payment posted to ledger');
+    if (ok) setPay(null);
   };
   const create = async () => {
     if (!neu.supplier_name?.trim() || !(Number(neu.amount) > 0)) return toast.error('Supplier and a positive amount are required');
-    await act(() => accountsApi.createPaymentRequest({ ...neu, source_type: neu.po_number ? 'PO Advance' : 'Manual', due_date: neu.due_date || null }), 'Payment request raised');
-    setNeu(null);
+    const ok = await act(() => accountsApi.createPaymentRequest({ ...neu, source_type: neu.po_number ? 'PO Advance' : 'Manual', due_date: neu.due_date || null }), 'Payment request raised');
+    if (ok) setNeu(null);
   };
 
   const S = data?.summary;
@@ -76,7 +85,7 @@ export default function PaymentRequestsPage() {
                       <td className={td}>{r.source_ref}{r.po_number ? <div className="text-[10px] text-[color:var(--crm-text-secondary)]">PO {r.po_number}</div> : null}</td>
                       <td className={td}>{r.due_date || '-'}</td>
                       <td className={`${td} ${num}`}>{inr(r.amount)}</td><td className={`${td} ${num}`}>{inr(r.paid_amount)}</td>
-                      <td className={td}><StatusPill s={r.status} />{r.status === 'Pending' && <div className="text-[10px] text-slate-500 mt-0.5">{(r.approvals || []).length ? `Approved by ${(r.approvals || []).map((a: any) => a.by).join(', ')}` : (Number(r.amount) <= 10000 ? 'Needs Accounts Manager' : Number(r.amount) <= 100000 ? 'Needs one Partner' : 'Needs both Partners')}</div>}</td>
+                      <td className={td}><StatusPill s={r.status} />{r.status === 'Pending' && <div className="text-[10px] text-slate-500 mt-0.5">{(r.approvals || []).length ? `Approved by ${(r.approvals || []).map((a: any) => a.by).join(', ')}` : (Number(r.amount) <= mgrLimit ? 'Needs Accounts Manager' : Number(r.amount) <= singlePartnerLimit ? 'Needs one Partner' : 'Needs both Partners')}</div>}</td>
                       <td className={`${td} whitespace-nowrap`}>
                         {r.status === 'Pending' && <><button disabled={busy} className="text-blue-700 underline mr-3 cursor-pointer" onClick={() => approve(r)}>Approve</button><button disabled={busy} className="text-red-600 underline mr-3 cursor-pointer" onClick={() => { const m = prompt('Reason for rejection?'); if (m !== null) act(() => accountsApi.rejectRequest(r.id, m), 'Rejected'); }}>Reject</button></>}
                         {r.status === 'Approved' && <button disabled={busy} className="text-emerald-700 font-semibold underline cursor-pointer" onClick={() => openPay(r)}>Pay</button>}

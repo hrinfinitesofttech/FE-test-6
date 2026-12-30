@@ -68,7 +68,7 @@ export default function CashBankPage() {
   const [branchName, setBranchName] = useState('Makarpura GIDC, Vadodara');
   const [glAccountCode, setGlAccountCode] = useState('1010');
   const [openingBalance, setOpeningBalance] = useState<string | number>('2500000');
-  const [currentBalance, setCurrentBalance] = useState<string | number>('2500000');
+  const [currentBalance, setCurrentBalance] = useState<string | number>('');
 
   // Handle Copy to clipboard
   const handleCopy = (text: string, id: string) => {
