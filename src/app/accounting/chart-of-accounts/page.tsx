@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { NumInput } from '@/components/ui/NumInput';
+import { toast } from '../../../context/ToastContext';
 
 export default function ChartOfAccountsPage() {
   const { chartOfAccounts, addChartOfAccount } = useERP();
@@ -51,14 +52,24 @@ export default function ChartOfAccountsPage() {
 
   const handleAddAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accountCode || !accountName) return;
+    if (!accountCode.trim() || !accountName.trim()) {
+      toast.warning('Missing Details', 'Please enter both Account Code and Account Name.');
+      return;
+    }
 
+    const groupByType: Record<string, string> = {
+      Asset: 'Current Assets',
+      Liability: 'Current Liabilities',
+      Equity: 'Capital Account',
+      Income: 'Indirect Incomes',
+      Expense: 'Direct Expenses',
+    };
     addChartOfAccount({
-      accountCode,
-      accountName,
+      accountCode: accountCode.trim(),
+      accountName: accountName.trim(),
       accountType,
       parentGroupId,
-      parentGroupName: parentGroupId === 'AGRP-001' ? 'Current Assets' : 'Direct Expenses',
+      parentGroupName: groupByType[accountType] || 'Current Assets',
       openingBalance: openingBalance === '' ? 0 : Number(openingBalance),
       normalBalance: accountType === 'Asset' || accountType === 'Expense' ? 'Debit' : 'Credit',
       isActive: true,

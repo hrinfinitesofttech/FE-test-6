@@ -5,7 +5,7 @@ import { useERP } from '../../../context/ERPContext';
 import { Briefcase, Search, DollarSign, TrendingUp, Layers } from 'lucide-react';
 
 export default function ProjectCostingPage() {
-  const { projectJobs } = useERP();
+  const { projectJobs, jobCostings } = useERP();
   const [searchTerm, setSearchTerm] = useState('');
   // 1,300+ project cards at once made the page slow to open: show them in steps
   const STEP = 60;
@@ -47,10 +47,14 @@ export default function ProjectCostingPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {filtered.slice(0, shown).map((proj) => {
-          const contractVal = proj.totalOrderValue || 4500000;
-          const budgetCost = Math.round(contractVal * 0.7);
-          const actualCost = Math.round(contractVal * 0.68);
-          const projectMargin = contractVal - actualCost;
+          const matchedJob = (jobCostings || []).find(
+            (j: any) =>
+              (j.jobNumber && (j.jobNumber === proj.projectCode || j.jobNumber === proj.projectNumber || j.jobNumber === (proj as any).jobNumber)) ||
+              (j.projectId && j.projectId === proj.id)
+          );
+          const contractVal = Number(matchedJob?.salesValue ?? (matchedJob as any)?.salesOrderValue ?? proj.totalOrderValue ?? 0);
+          const actualCost = Number(matchedJob?.actualCost ?? (matchedJob as any)?.totalActualCost ?? 0);
+          const projectMargin = matchedJob ? Number(matchedJob?.profit ?? (matchedJob as any)?.netProfit ?? (contractVal - actualCost)) : (contractVal > 0 ? contractVal - actualCost : 0);
 
           return (
             <div key={proj.id} className="bg-white p-6 rounded-2xl border border-[color:var(--crm-border-default)] space-y-4 hover:border-sky-500/40 transition">
@@ -67,17 +71,20 @@ export default function ProjectCostingPage() {
               <div className="grid grid-cols-3 gap-2 text-xs font-mono bg-[#F4F6FA]/60 p-3 rounded-xl border border-[color:var(--crm-border-default)]">
                 <div>
                   <div className="text-[10px] text-[color:var(--crm-text-secondary)] font-sans">Contract Value</div>
-                  <div className="font-bold text-[color:var(--crm-text-primary)] mt-0.5">₹{contractVal?.toLocaleString()}</div>
+                  <div className="font-bold text-[color:var(--crm-text-primary)] mt-0.5">{contractVal > 0 ? `₹${contractVal.toLocaleString('en-IN')}` : '—'}</div>
                 </div>
                 <div>
                   <div className="text-[10px] text-[color:var(--crm-text-secondary)] font-sans">Actual Cost Incurred</div>
-                  <div className="font-bold text-amber-700 mt-0.5">₹{actualCost?.toLocaleString()}</div>
+                  <div className="font-bold text-amber-700 mt-0.5">{actualCost > 0 ? `₹${actualCost.toLocaleString('en-IN')}` : '—'}</div>
                 </div>
                 <div>
                   <div className="text-[10px] text-[color:var(--crm-text-secondary)] font-sans">Project Profit</div>
-                  <div className="font-bold text-emerald-700 mt-0.5">₹{projectMargin?.toLocaleString()}</div>
+                  <div className="font-bold text-emerald-700 mt-0.5">{matchedJob ? `₹${projectMargin.toLocaleString('en-IN')}` : '—'}</div>
                 </div>
               </div>
+              {!matchedJob && (
+                <p className="text-[10px] text-[color:var(--crm-text-secondary)]">No job costing entries recorded yet for this project.</p>
+              )}
             </div>
           );
         })}

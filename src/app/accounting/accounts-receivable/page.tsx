@@ -11,8 +11,8 @@ export default function AccountsReceivablePage() {
 
   const filtered = receivableAging.filter((r) => r.customerName?.toLowerCase().includes(searchTerm?.toLowerCase()));
 
-  const totalAR = receivableAging.reduce((acc, r) => acc + r.totalOutstanding, 0);
-  const total90Plus = receivableAging.reduce((acc, r) => acc + (r.days90Plus || 0), 0);
+  const totalAR = receivableAging.reduce((acc, r) => acc + (Number(r.totalOutstanding) || 0), 0);
+  const total90Plus = receivableAging.reduce((acc, r) => acc + (Number(r.days90Plus) || 0), 0);
 
   return (
     <div className="p-6 space-y-6 bg-[color:var(--crm-bg-app)]  text-[color:var(--crm-text-primary)]">

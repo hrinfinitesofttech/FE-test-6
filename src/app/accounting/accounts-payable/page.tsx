@@ -11,7 +11,7 @@ export default function AccountsPayablePage() {
 
   const filtered = payableAging.filter((p) => p.supplierName?.toLowerCase().includes(searchTerm?.toLowerCase()));
 
-  const totalAP = payableAging.reduce((acc, p) => acc + p.totalOutstanding, 0);
+  const totalAP = payableAging.reduce((acc, p) => acc + (Number(p.totalOutstanding) || 0), 0);
 
   return (
     <div className="p-6 space-y-6 bg-[color:var(--crm-bg-app)]  text-[color:var(--crm-text-primary)]">
