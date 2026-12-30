@@ -2,7 +2,7 @@
 
 import { DateInput } from '@/components/ui/DateInput';
 import { withPeriod } from '../../../../lib/poPeriod';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useERP } from '../../../../context/ERPContext';
@@ -34,7 +34,7 @@ import {
   FileDown,
   FileText,
 } from 'lucide-react';
-import { QuotationItem, QuotationRevision } from '../../../../types/crm';
+import { Quotation, QuotationItem, QuotationRevision } from '../../../../types/crm';
 import { Pencil, Save as SaveIcon, X as XIcon } from 'lucide-react';
 import { computeQuotationTotals, isRevisionEditable, itemAmount, rateFromTotal, validateQuotationItems } from '../../../../lib/quotationMath';
 
@@ -81,7 +81,39 @@ export default function QuotationDetailPage() {
   const { quotations, leads, enquiries, customers, addQuotationRevision, updateQuotationStatus, updateQuotationRevision, currentUser, addCustomerPO, addFollowUp, sendNotification } = useERP();
 
   const quotationId = String(params.id);
-  const quotation = quotations.find((q) => q.id === quotationId);
+  const contextQuotation = quotations.find((q) => q.id === quotationId);
+  const [freshQuotation, setFreshQuotation] = useState<Quotation | null>(null);
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
+
+  // Always refresh this quotation from the server on open / approval changes so owners never see stale "Internal Review"
+  useEffect(() => {
+    let active = true;
+    const pull = () => {
+      api.crm.quotations.get(quotationId, true).then((res) => {
+        if (active && res && (res.id || res.quotationNumber)) {
+          setFreshQuotation(res);
+        }
+      }).catch(() => {});
+    };
+    pull();
+    const onChanged = () => pull();
+    window.addEventListener('uma-approvals-changed', onChanged);
+    return () => {
+      active = false;
+      window.removeEventListener('uma-approvals-changed', onChanged);
+    };
+  }, [quotationId]);
+
+  const quotation: Quotation | undefined =
+    freshQuotation && Array.isArray(freshQuotation.revisions) && freshQuotation.revisions.length > 0
+      ? ({ ...(contextQuotation || {}), ...freshQuotation } as Quotation)
+      : contextQuotation;
+
+  // Clear local server snapshot when user mutates the quotation in context so edits/revisions appear immediately
+  useEffect(() => {
+    setFreshQuotation(null);
+  }, [contextQuotation?.revisions]);
 
   // Link lead, enquiry, customer to automatically discover contact email
   const linkedLead = leads.find(
@@ -175,13 +207,15 @@ export default function QuotationDetailPage() {
   const isApproved = isRevisionApproved(currentRev);
   const isRejected = currentRev.status === 'rejected';
   const canCreatePo = isApproved && !isRejected;
-  const rejectionReason = String(
-    (currentRev as any)?.rejectionReason ||
-    (currentRev as any)?.rejection_reason ||
-    (quotation as any)?.rejectionReason ||
-    (quotation as any)?.rejection_reason ||
-    ''
-  ).trim();
+  const rejectionReason = isRejected
+    ? String(
+        (currentRev as any)?.rejectionReason ||
+        (currentRev as any)?.rejection_reason ||
+        (quotation as any)?.rejectionReason ||
+        (quotation as any)?.rejection_reason ||
+        ''
+      ).trim()
+    : '';
   const canSend = isApproved || isApprover;
   const blockedTitle = isRejected
     ? 'Rejected quotation: revise and get approval before proceeding'
@@ -237,16 +271,32 @@ export default function QuotationDetailPage() {
 
   const handleApprove = () => {
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'approved');
+    setFreshQuotation(null);
     showFeedback('success', `Quotation revision ${currentRev.revisionNumber} officially APPROVED.`);
   };
 
   const handleReject = () => {
-    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'rejected');
-    showFeedback('info', `Quotation revision ${currentRev.revisionNumber} rejected.`);
+    setRejectReasonInput('');
+    setShowRejectModal(true);
+  };
+
+  const confirmReject = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = rejectReasonInput.trim();
+    if (!clean) {
+      toast.warning('Please enter a rejection reason.');
+      return;
+    }
+    updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'rejected', clean);
+    setFreshQuotation(null);
+    setShowRejectModal(false);
+    setRejectReasonInput('');
+    showFeedback('info', `Quotation revision ${currentRev.revisionNumber} rejected — Reason: "${clean}".`);
   };
 
   const handleRequestApproval = () => {
     updateQuotationStatus(quotation.id, currentRev.revisionNumber, 'internal_review');
+    setFreshQuotation(null);
     const equipLabel =
       currentRev.items?.[0]?.productName ||
       linkedLead?.machineType ||
@@ -337,9 +387,10 @@ export default function QuotationDetailPage() {
       );
       toast.success('PDF Downloaded', `Official PDF for ${quotation.quotationNumber} (${currentRev.revisionNumber}) downloaded.`);
     } catch (err: any) {
-      console.warn('PDF download fallback to direct window open:', err);
-      const directUrl = api.crm.quotations.getPdfUrl(quotation.id, currentRev.revisionNumber);
-      window.open(directUrl, '_blank');
+      console.error('PDF download failed:', err);
+      const msg = err?.message || 'Could not download quotation PDF. Please try again.';
+      toast.error('PDF Download Failed', msg);
+      showFeedback('error', `PDF download failed: ${msg}`, 8000);
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -716,11 +767,27 @@ export default function QuotationDetailPage() {
             <strong className="block text-[13px]">{quotation.customerName}</strong>
             <span className="block">Attn: <b>{quotation.contactPerson || linkedLead?.contactPerson || quotation.customerName}</b></span>
             {(() => {
-              const rawAddr = String(linkedCustomer?.billingAddress || linkedCustomer?.shippingAddress || linkedLead?.address || (quotation as any)?.customerAddress || '').trim();
-              const city = String(linkedCustomer?.city || linkedLead?.city || '').trim();
-              const state = String(linkedCustomer?.state || linkedLead?.state || '').trim();
-              const pin = String(linkedCustomer?.pincode || linkedLead?.pincode || '').trim();
-              const gstin = String(linkedCustomer?.gstin || linkedLead?.gstin || (quotation as any)?.gstin || '').trim();
+              // Use ONE cohesive address source (Lead or Customer) so fields from two records are never mixed
+              const leadHasAddr = Boolean(
+                linkedLead && [linkedLead.address, linkedLead.city, linkedLead.state, linkedLead.pincode].some((v) => String(v || '').trim())
+              );
+              const custHasAddr = Boolean(
+                linkedCustomer &&
+                  [linkedCustomer.billingAddress, linkedCustomer.shippingAddress, linkedCustomer.city, linkedCustomer.state, linkedCustomer.pincode].some((v) =>
+                    String(v || '').trim()
+                  )
+              );
+              const rawAddr = String(
+                leadHasAddr
+                  ? linkedLead?.address || ''
+                  : custHasAddr
+                  ? linkedCustomer?.billingAddress || linkedCustomer?.shippingAddress || ''
+                  : (quotation as any)?.customerAddress || ''
+              ).trim();
+              const city = String(leadHasAddr ? linkedLead?.city || '' : custHasAddr ? linkedCustomer?.city || '' : '').trim();
+              const state = String(leadHasAddr ? linkedLead?.state || '' : custHasAddr ? linkedCustomer?.state || '' : '').trim();
+              const pin = String(leadHasAddr ? linkedLead?.pincode || '' : custHasAddr ? linkedCustomer?.pincode || '' : '').trim();
+              const gstin = String(linkedLead?.gstin || linkedCustomer?.gstin || (quotation as any)?.gstin || '').trim();
               const low = rawAddr.toLowerCase();
               const tailParts = [city, state].filter((p) => p && !low.includes(p.toLowerCase()));
               let tail = tailParts.join(', ');
@@ -1262,6 +1329,56 @@ export default function QuotationDetailPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* Reject Quotation Reason Modal */}
+      {showRejectModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
+          <form onSubmit={confirmReject} className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-bold text-rose-700 flex items-center gap-2">
+                <XCircle className="w-4 h-4" />
+                Reject {quotation.quotationNumber} ({currentRev.revisionNumber})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRejectModal(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Rejection Reason <span className="text-rose-500">*</span>
+              </label>
+              <textarea
+                rows={3}
+                autoFocus
+                required
+                value={rejectReasonInput}
+                onChange={(e) => setRejectReasonInput(e.target.value)}
+                placeholder="Explain what needs to be changed before resubmitting..."
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:border-rose-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setShowRejectModal(false)}
+                className="px-4 py-2 border border-slate-300 rounded-lg font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!rejectReasonInput.trim()}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg font-bold cursor-pointer"
+              >
+                Confirm Reject
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -67,14 +67,17 @@ export const sheetCustomer = (s: any): string => f(s, 'customer_name') || '';
  * customer has none of their own of it left. `held` counts company sheets kept back for that reason.
  */
 export function sheetChoices(sheets: any[], customer: string) {
-  const inStore = sheets.filter((s) => s.quantity > 0);
+  const validSize = (s: any) => isStoreItem(s) || (Number(f(s, 'length_mm')) > 0 && Number(f(s, 'width_mm')) > 0);
+  const positiveQty = sheets.filter((s) => s.quantity > 0);
+  const skippedNoSize = positiveQty.filter((s) => !validSize(s)).length;
+  const inStore = positiveQty.filter(validSize);
   const mine = (s: any) => !!sheetCustomer(s) && party(sheetCustomer(s)) === party(customer);
   const ownKinds = new Set(inStore.filter(mine).map(kindOfSheet));
   const usable = inStore
     .filter((s) => (sheetCustomer(s) ? mine(s) : !ownKinds.has(kindOfSheet(s))))
     .sort((a, b) => Number(mine(b)) - Number(mine(a)) || Number(!!f(b, 'is_offcut')) - Number(!!f(a, 'is_offcut')));
   const held = inStore.filter((s) => !sheetCustomer(s) && ownKinds.has(kindOfSheet(s))).length;
-  return { usable, held, own: inStore.filter(mine).length };
+  return { usable, held, own: inStore.filter(mine).length, skippedNoSize };
 }
 
 /** A store item kept at the Nesting store (Location: Nesting), listed in the sheet pickers with the nesting lots. */

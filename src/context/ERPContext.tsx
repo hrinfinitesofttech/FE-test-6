@@ -638,7 +638,7 @@ interface ERPContextType {
   quotations: Quotation[];
   addQuotation: (quoData: Omit<Quotation, 'id' | 'quotationNumber'>) => Quotation;
   addQuotationRevision: (quotationId: string, revision: QuotationRevision) => void;
-  updateQuotationStatus: (quotationId: string, revisionNumber: string, status: QuotationRevision['status']) => void;
+  updateQuotationStatus: (quotationId: string, revisionNumber: string, status: QuotationRevision['status'], reason?: string) => void;
   /** Edit quantity / rate / discount / GST of a draft revision. Rejects (and restores the screen) when the server refuses. */
   updateQuotationRevision: (quotationId: string, revisionNumber: string, items: QuotationItem[]) => Promise<void>;
   updateQuotationFull: (quotationId: string, payload: QuotationFullUpdate) => Promise<void>;
@@ -6619,8 +6619,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       (newLead.productName && newLead.productName !== 'Process Equipment' && newLead.productName !== 'Industrial Process Equipment'
         ? newLead.productName
         : '') ||
-      newLead.machineType ||
-      newLead.productName ||
+      (newLead.machineType && newLead.machineType !== 'Process Equipment' && newLead.machineType !== 'Industrial Process Equipment'
+        ? newLead.machineType
+        : '') ||
       '';
     logAction('CREATE', 'CRM', 'Leads', newLead.id, `New Lead for ${newLead.companyName}${leadEquip ? ` (${leadEquip})` : ''}`);
     sendNotification({
@@ -7577,19 +7578,28 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateQuotationStatus = (quotationId: string, revisionNumber: string, status: QuotationRevision['status']) => {
+  const updateQuotationStatus = (quotationId: string, revisionNumber: string, status: QuotationRevision['status'], reason?: string) => {
     const approvedBy = status === 'approved' ? (`${currentUser?.firstName || ''} ${currentUser?.lastName || ''}`.trim() || currentUser?.name || 'Admin') : undefined;
+    const cleanReason = typeof reason === 'string' ? reason.trim() : '';
     const before = quotations;
     setQuotations((prev) => {
       const updated = prev.map((q) => {
         if (q.id !== quotationId) return q;
         const updatedRevs = q.revisions.map((r) =>
           r.revisionNumber === revisionNumber
-            ? { ...r, status, ...(approvedBy ? { approvedBy } : ['draft', 'internal_review', 'rejected'].includes(status) ? { approvedBy: undefined } : {}) }
+            ? {
+                ...r,
+                status,
+                ...(approvedBy ? { approvedBy, rejectionReason: undefined } : {}),
+                ...(status === 'rejected' ? { approvedBy: undefined, approvedAt: undefined, rejectionReason: cleanReason } : {}),
+                ...(['draft', 'internal_review'].includes(status) ? { approvedBy: undefined, approvedAt: undefined, rejectionReason: undefined } : {}),
+              }
             : r
         );
         return {
           ...q,
+          ...(status === 'rejected' ? { rejectionReason: cleanReason } : {}),
+          ...(['approved', 'draft', 'internal_review'].includes(status) ? { rejectionReason: '' } : {}),
           revisions: updatedRevs,
           latestSummary: {
             ...q.latestSummary,
@@ -7602,8 +7612,24 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
-    logAction('APPROVE', 'CRM', 'Quotations', quotationId, `Updated ${revisionNumber} status to ${status}`);
-    api.crm.quotations.updateStatus(quotationId, { revisionNumber, status, ...(approvedBy ? { approvedBy } : {}) }).catch((err) => {
+    logAction(
+      'APPROVE',
+      'CRM',
+      'Quotations',
+      quotationId,
+      `Updated ${revisionNumber} status to ${status}${status === 'rejected' && cleanReason ? ` — Reason: ${cleanReason}` : ''}`
+    );
+    const payload: { revisionNumber: string; status: string; approvedBy?: string; reason?: string } = {
+      revisionNumber,
+      status,
+      ...(approvedBy ? { approvedBy } : {}),
+      ...(status === 'rejected' && cleanReason ? { reason: cleanReason } : {}),
+    };
+    api.crm.quotations.updateStatus(quotationId, payload).then(() => {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('uma-approvals-changed'));
+      }
+    }).catch((err) => {
       if (status === 'approved' || status === 'rejected') {
         setQuotations(before);
         saveFailed('Quotation approval', err);

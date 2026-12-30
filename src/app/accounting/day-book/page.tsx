@@ -60,7 +60,7 @@ export default function DayBookPage() {
   const exportCsv = () => {
     if (!result) return;
     if (mode === 'ledger') downloadCSV(`ledger-${result.ledger.name}.csv`, [['Date', 'Voucher', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'], ...result.rows.map((r: any) => [r.date, r.voucher_no, r.voucher_type, r.particulars, r.debit, r.credit, `${r.balance} ${r.balance_type}`])]);
-    else downloadCSV('day-book.csv', [['Date', 'Voucher', 'Type', 'Ledger', 'Debit', 'Credit', 'Narration'], ...result.map((r: any) => [r.voucher_date, r.voucher_no, r.voucher_type, r.ledger_name, r.debit, r.credit, r.narration])]);
+    else downloadCSV('day-book.csv', [['Date', 'Voucher', 'Type', 'Status', 'Ledger', 'Debit', 'Credit', 'Narration'], ...result.map((r: any) => [r.voucher_date, r.voucher_no, r.voucher_type, r.voucher_status || (r.is_reversed ? 'Reversed' : r.is_reversal ? 'Reversal' : 'Posted'), r.ledger_name, r.debit, r.credit, r.narration])]);
   };
 
   useTallyAction((d: { action: string; payload?: any }) => {
@@ -154,13 +154,30 @@ export default function DayBookPage() {
         <div className={card}>
           <CompanyHeader title="DAY BOOK" sub={`${from} to ${to}${result.length >= 1000 ? ' (latest 1000 lines)' : ''}`} />
           <table className="w-full">
-            <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Date</th><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Ledger</th><th className={`${th} text-right`}>Debit</th><th className={`${th} text-right`}>Credit</th>{detailed && <th className={th}>Narration</th>}</tr></thead>
+            <thead className="bg-[color:var(--crm-surface-subtle)]"><tr><th className={th}>Date</th><th className={th}>Voucher</th><th className={th}>Type</th><th className={th}>Status</th><th className={th}>Ledger</th><th className={`${th} text-right`}>Debit</th><th className={`${th} text-right`}>Credit</th>{detailed && <th className={th}>Narration</th>}</tr></thead>
             <tbody>
-              {result.map((r: any) => (
-                <tr key={r.id} className="border-t border-[color:var(--crm-border-default)]/50"><td className={td}>{r.voucher_date}</td><td className={`${td} font-mono`}>{r.voucher_no}</td><td className={td}>{r.voucher_type}</td><td className={td}>{r.ledger_name}</td>
-                  <td className={`${td} ${num}`}>{inr(r.debit)}</td><td className={`${td} ${num}`}>{inr(r.credit)}</td>{detailed && <td className={`${td} text-[color:var(--crm-text-secondary)]`}>{r.narration}</td>}</tr>
-              ))}
-              {!result.length && <tr><td colSpan={detailed ? 7 : 6} className={`${td} text-center`}>No entries in this period.</td></tr>}
+              {result.map((r: any) => {
+                const isReversed = Boolean(r.is_reversed || String(r.voucher_status || '').toLowerCase() === 'reversed');
+                const isReversal = Boolean(r.is_reversal || String(r.voucher_status || '').toLowerCase() === 'reversal' || String(r.narration || '').startsWith('Reversal of '));
+                const statusLabel = isReversed ? 'Reversed' : isReversal ? 'Reversal' : (r.voucher_status || 'Posted');
+                return (
+                  <tr key={r.id} className={`border-t border-[color:var(--crm-border-default)]/50 ${isReversed ? 'bg-rose-50/40' : isReversal ? 'bg-amber-50/30' : ''}`}>
+                    <td className={td}>{r.voucher_date}</td>
+                    <td className={`${td} font-mono ${isReversed ? 'line-through text-slate-500' : ''}`}>{r.voucher_no}</td>
+                    <td className={td}>{r.voucher_type}</td>
+                    <td className={td}>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${isReversed ? 'bg-rose-50 text-rose-700 border-rose-200' : isReversal ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <td className={td}>{r.ledger_name}</td>
+                    <td className={`${td} ${num}`}>{inr(r.debit)}</td>
+                    <td className={`${td} ${num}`}>{inr(r.credit)}</td>
+                    {detailed && <td className={`${td} text-[color:var(--crm-text-secondary)]`}>{r.narration}</td>}
+                  </tr>
+                );
+              })}
+              {!result.length && <tr><td colSpan={detailed ? 8 : 7} className={`${td} text-center`}>No entries in this period.</td></tr>}
             </tbody>
           </table>
         </div>

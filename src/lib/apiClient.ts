@@ -1345,7 +1345,7 @@ export const api = {
     },
     quotations: {
       list: () => request<any[]>('/quotations/'),
-      get: (id: string) => request<any>(`/quotations/${id}/`),
+      get: (id: string, bypassCache = false) => request<any>(`/quotations/${id}/`, { method: 'GET' }, bypassCache),
       create: (data: any) => request<any>('/quotations/', { method: 'POST', body: JSON.stringify(data) }),
       update: (id: string, data: any) => request<any>(`/quotations/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
       delete: (id: string) => request<any>(`/quotations/${id}/`, { method: 'DELETE' }),
@@ -1354,7 +1354,7 @@ export const api = {
       updateFull: (id: string, data: any) =>
         request<any>(`/quotations/${id}/update-full/`, { method: 'POST', body: JSON.stringify(data) }),
       addRevision: (id: string, data: any) => request<any>(`/quotations/${id}/add-revision/`, { method: 'POST', body: JSON.stringify(data) }),
-      updateStatus: (id: string, data: { revisionNumber?: string; status: string }) =>
+      updateStatus: (id: string, data: { revisionNumber?: string; status: string; approvedBy?: string; reason?: string }) =>
         request<any>(`/quotations/${id}/update-status/`, { method: 'POST', body: JSON.stringify(data) }),
       approve: (id: string, reason?: string) =>
         request<any>(`/quotations/${id}/approve/`, { method: 'POST', body: JSON.stringify({ reason: reason || 'Approved' }) }),
@@ -1370,7 +1370,10 @@ export const api = {
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const url = `${API_BASE_URL}/quotations/${encodeURIComponent(id)}/pdf/${revision ? `?revision=${encodeURIComponent(revision)}` : ''}`;
         const res = await fetch(url, { headers });
-        if (!res.ok) throw new Error('Failed to load quotation PDF');
+        if (!res.ok) {
+          const msg = await res.text().catch(() => '');
+          throw new Error(msg || `Failed to load quotation PDF (${res.status})`);
+        }
         const blobUrl = URL.createObjectURL(await res.blob());
         document.getElementById('erp-pdf-print-frame')?.remove();
         const frame = document.createElement('iframe');
@@ -1379,6 +1382,7 @@ export const api = {
         frame.onload = () => {
           frame.contentWindow?.focus();
           frame.contentWindow?.print();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
         };
         frame.src = blobUrl;
         document.body.appendChild(frame);
@@ -1389,15 +1393,21 @@ export const api = {
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const url = `${API_BASE_URL}/quotations/${encodeURIComponent(id)}/pdf/${revision ? `?revision=${encodeURIComponent(revision)}` : ''}`;
         const res = await fetch(url, { headers });
-        if (!res.ok) throw new Error('Failed to download quotation PDF');
+        if (!res.ok) {
+          const msg = await res.text().catch(() => '');
+          throw new Error(msg || `Failed to download quotation PDF (${res.status})`);
+        }
         const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
+        link.href = blobUrl;
         link.download = filename || `Quotation_${id}_${revision || 'Rev-00'}.pdf`;
+        link.rel = 'noopener';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(link.href);
+        // Defer revoke so Chrome/Edge does not abort the download before reading the blob
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
       },
     },
     customerPos: {

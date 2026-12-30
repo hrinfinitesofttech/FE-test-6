@@ -32,6 +32,9 @@ export default function JournalEntriesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
+  const [reversingJv, setReversingJv] = useState<any | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
+  const [reverseBusy, setReverseBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +90,7 @@ export default function JournalEntriesPage() {
     setVoucherDate(v.voucher_date || today());
     setReference(v.reference || '');
     setNarration(v.narration || '');
-    const vLines: any[] = v.lines || [];
+    const vLines: any[] = v.lines?.length ? v.lines : (v.line_details || []);
     setLines(
       vLines.length >= 2
         ? vLines.map((ln) => ({
@@ -172,9 +175,16 @@ export default function JournalEntriesPage() {
       const saved: any = editing
         ? await accountsApi.updateVoucher(editing.id, body)
         : await accountsApi.createVoucher(body);
+      if (editing && saved?.total_amount !== undefined && Math.abs(Number(saved.total_amount) - totalDebit) > 0.01) {
+        toast.error(`Update did not save expected amount ₹${inr(totalDebit, false)} (server returned ₹${inr(saved.total_amount, false)}).`);
+        return;
+      }
+      if (editing && saved?.id) {
+        setVouchers((prev) => prev.map((v) => (v.id === saved.id ? saved : v)));
+      }
       const vNo = saved?.voucher_no || editing?.voucher_no || '';
       const msg = editing
-        ? `Journal Voucher ${vNo} updated & re-posted to Day Book and ledgers.`
+        ? `Journal Voucher ${vNo} updated to ₹${inr(saved?.total_amount ?? totalDebit, false)} & re-posted to Day Book and ledgers.`
         : `Journal Voucher ${vNo} posted to Day Book and real ledger balances.`;
       toast.success(msg);
       setNotice(msg);
@@ -188,21 +198,29 @@ export default function JournalEntriesPage() {
     }
   };
 
-  const handleReverse = async (jv: any) => {
-    const reason = window.prompt(
-      `Reverse ${jv.voucher_no}? This creates an offsetting reversal JV and keeps ${jv.voucher_no} for audit trail.\n\nReason (optional):`,
-      ''
-    );
-    if (reason === null) return;
+  const handleReverse = (jv: any) => {
+    setReversingJv(jv);
+    setReverseReason('');
+  };
+
+  const confirmReverse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reversingJv || reverseBusy) return;
+    setReverseBusy(true);
     try {
-      const res: any = await accountsApi.reverseVoucher(jv.id, { reason: reason.trim() });
+      const target = reversingJv;
+      const res: any = await accountsApi.reverseVoucher(target.id, { reason: reverseReason.trim() });
       const revNo = res?.reversal?.voucher_no || '';
-      const msg = `Reversed ${jv.voucher_no} via ${revNo || 'reversal JV'}. Both appear in Day Book.`;
+      const msg = `Reversed ${target.voucher_no} via ${revNo || 'reversal JV'}. Both appear in Day Book.`;
       toast.success(msg);
       setNotice(msg);
+      setReversingJv(null);
+      setReverseReason('');
       await load();
     } catch (err) {
       toast.error(errMsg(err));
+    } finally {
+      setReverseBusy(false);
     }
   };
 
@@ -507,7 +525,7 @@ export default function JournalEntriesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+            <form noValidate onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Voucher Date *</label>
@@ -530,10 +548,9 @@ export default function JournalEntriesPage() {
               </div>
 
               <div>
-                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Narration / Description *</label>
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Narration / Description</label>
                 <input
                   type="text"
-                  required
                   placeholder="e.g. Provision for factory electricity bill / monthly machine maintenance"
                   value={narration}
                   onChange={(e) => setNarration(e.target.value)}
@@ -675,6 +692,54 @@ export default function JournalEntriesPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* REVERSE JOURNAL VOUCHER MODAL */}
+      {reversingJv && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <form onSubmit={confirmReverse} className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
+              <h3 className="text-sm font-bold text-amber-800 flex items-center gap-2">
+                <RotateCcw className="w-4 h-4" />
+                Reverse {reversingJv.voucher_no}
+              </h3>
+              <button type="button" onClick={() => setReversingJv(null)} className="text-[color:var(--crm-text-secondary)] hover:text-[color:var(--crm-text-primary)] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[color:var(--crm-text-secondary)] leading-relaxed">
+              This posts an offsetting reversal Journal Voucher for <b>₹{inr(reversingJv.total_amount, false)}</b> ({reversingJv.voucher_date}) and marks <b>{reversingJv.voucher_no}</b> as <b>Reversed</b> in the register and Day Book for full audit trail.
+            </p>
+            <div>
+              <label className="block font-semibold text-[color:var(--crm-text-primary)] mb-1">Reversal Reason (optional)</label>
+              <textarea
+                rows={3}
+                autoFocus
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                placeholder="e.g. Wrong amount entered / Duplicate posting / Reclassification"
+                className="w-full bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl px-3 py-2 text-[color:var(--crm-text-primary)] focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[color:var(--crm-border-default)]">
+              <button
+                type="button"
+                disabled={reverseBusy}
+                onClick={() => setReversingJv(null)}
+                className="px-4 py-2 rounded-xl bg-[color:var(--crm-bg-app)] hover:bg-slate-200 text-[color:var(--crm-text-secondary)] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={reverseBusy}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {reverseBusy ? 'Reversing…' : 'Confirm Reverse'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

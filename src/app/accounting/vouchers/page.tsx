@@ -26,6 +26,9 @@ export default function VoucherEntryPage() {
   const [lines, setLines] = useState<Line[]>([blank(), blank()]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: number; voucher_no: string } | null>(null);
+  const [reversingV, setReversingV] = useState<any | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
+  const [reverseBusy, setReverseBusy] = useState(false);
   const [notice, setNotice] = useState<{ voucherNo: string; type: string; amount: number; message: string } | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailedView, setDetailedView] = useState(false);
@@ -140,8 +143,12 @@ export default function VoucherEntryPage() {
       const saved: any = editing
         ? await accountsApi.updateVoucher(editing.id, body)
         : await accountsApi.createVoucher(body);
+      if (editing && saved?.total_amount !== undefined && Math.abs(Number(saved.total_amount) - amt) > 0.01) {
+        toast.error(`Update did not save expected amount ₹${inr(amt, false)} (server returned ₹${inr(saved.total_amount, false)}).`);
+        return;
+      }
       const vNo = saved?.voucher_no || editing?.voucher_no || '';
-      const msg = editing ? `${type} voucher ${vNo} updated & re-posted to ledger.` : `${type} voucher ${vNo} posted to Day Book & ledger.`;
+      const msg = editing ? `${type} voucher ${vNo} updated to ₹${inr(saved?.total_amount ?? amt, false)} & re-posted to ledger.` : `${type} voucher ${vNo} posted to Day Book & ledger.`;
       toast.success(msg);
       setNotice({ voucherNo: vNo, type, amount: Number(saved?.total_amount ?? amt), message: msg });
       reset();
@@ -149,18 +156,27 @@ export default function VoucherEntryPage() {
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 
-  const reverse = async (v: any) => {
-    const reason = window.prompt(`Reverse ${v.voucher_no}? This keeps the original voucher for audit trail and posts an offsetting reversal entry.\n\nReason (optional):`, '');
-    if (reason === null) return;
+  const reverse = (v: any) => {
+    setReversingV(v);
+    setReverseReason('');
+  };
+
+  const confirmReverse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reversingV || reverseBusy) return;
+    setReverseBusy(true);
     try {
-      const res: any = await accountsApi.reverseVoucher(v.id, { reason: reason.trim() });
+      const target = reversingV;
+      const res: any = await accountsApi.reverseVoucher(target.id, { reason: reverseReason.trim() });
       const revNo = res?.reversal?.voucher_no || '';
-      const msg = `Reversed ${v.voucher_no} via ${revNo || 'reversal entry'}. Both entries remain in Day Book for audit trail.`;
+      const msg = `Reversed ${target.voucher_no} via ${revNo || 'reversal entry'}. Both entries remain in Day Book for audit trail.`;
       toast.success(msg);
-      setNotice({ voucherNo: revNo || v.voucher_no, type: 'Reversal', amount: Number(v.total_amount || 0), message: msg });
-      if (editing?.id === v.id) reset();
+      setNotice({ voucherNo: revNo || target.voucher_no, type: 'Reversal', amount: Number(target.total_amount || 0), message: msg });
+      if (editing?.id === target.id) reset();
+      setReversingV(null);
+      setReverseReason('');
       reload();
-    } catch (e) { toast.error(errMsg(e)); }
+    } catch (e) { toast.error(errMsg(e)); } finally { setReverseBusy(false); }
   };
 
   const duplicateVoucher = (v: any) => {
@@ -461,6 +477,38 @@ export default function VoucherEntryPage() {
             </table>
           </div>
         </>
+      )}
+      {reversingV && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <form onSubmit={confirmReverse} className="bg-white border border-[color:var(--crm-border-default)] rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-center justify-between border-b border-[color:var(--crm-border-default)] pb-3">
+              <h3 className="text-sm font-bold text-amber-800 flex items-center gap-2">
+                <RotateCcw className="w-4 h-4" /> Reverse {reversingV.voucher_no}
+              </h3>
+              <button type="button" onClick={() => setReversingV(null)} className="text-[color:var(--crm-text-secondary)] cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <p className="text-[color:var(--crm-text-secondary)] leading-relaxed">
+              This posts an offsetting reversal entry for <b>₹{inr(reversingV.total_amount, false)}</b> ({reversingV.voucher_date}) and marks <b>{reversingV.voucher_no}</b> as <b>Reversed</b> in the register and Day Book for full audit trail.
+            </p>
+            <div>
+              <label className="block font-semibold mb-1">Reversal Reason (optional)</label>
+              <textarea
+                rows={3}
+                autoFocus
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                placeholder="e.g. Wrong amount entered / Duplicate posting"
+                className={inputCls}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[color:var(--crm-border-default)]">
+              <button type="button" disabled={reverseBusy} onClick={() => setReversingV(null)} className={btnGhost}>Cancel</button>
+              <button type="submit" disabled={reverseBusy} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold disabled:opacity-50 cursor-pointer flex items-center gap-1.5">
+                <RotateCcw className="w-3.5 h-3.5" /> {reverseBusy ? 'Reversing…' : 'Confirm Reverse'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

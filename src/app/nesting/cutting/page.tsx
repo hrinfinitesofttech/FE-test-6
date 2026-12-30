@@ -367,7 +367,10 @@ function SendForApproval({ group, parts, sheets, approver, onClose }: {
 
   const choice = sheetChoices(sheets, group.customer || '');
   const inStore = choice.usable;
-  const note = sheetRuleNote(group.customer || '', choice.own, choice.held);
+  const note = [
+    sheetRuleNote(group.customer || '', choice.own, choice.held),
+    choice.skippedNoSize ? `${choice.skippedNoSize} sheet(s) with missing dimensions (0 × 0 mm) are hidden — update their length and width in the Sheet Store to use them.` : '',
+  ].filter(Boolean).join(' ');
   const thicknesses = Array.from(new Set(inStore.filter((s) => !kind || kindOf(s.material) === kind).map((s) => String(f(s, 'thickness_mm'))))).sort((a, b) => Number(a) - Number(b));
   const options = inStore
     .filter((s) => (!kind || kindOf(s.material) === kind) && (!thk || String(f(s, 'thickness_mm')) === thk))

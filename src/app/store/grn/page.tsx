@@ -91,6 +91,7 @@ function GoodsReceiptContent() {
   const [stockAddedBanner, setStockAddedBanner] = useState(false);
   const [directInward, setDirectInward] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const availableWarehouses = warehouses || [];
 
@@ -326,17 +327,22 @@ function GoodsReceiptContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+    setFormError('');
 
     const lines = inwardItems.filter((itm) => String(itm.itemName || itm.itemCode || itm.description || '').trim() || Number(itm.receivedQuantity) > 0);
-    const suppOk = !!(supplierName || supplierId || selectedSupplier);
+    const suppOk = !!(supplierName.trim() || supplierId || selectedSupplier);
     const problems = [
-      !suppOk && 'supplier',
+      !grnDate && 'GRN date',
+      !suppOk && 'supplier name',
       !lines.length && 'at least one item line',
-      lines.some((itm) => !String(itm.itemName || itm.itemCode || itm.description || '').trim()) && 'item on every line',
-      lines.some((itm) => !(Number(itm.receivedQuantity) > 0)) && 'received quantity on every line',
+      lines.some((itm) => !String(itm.itemCode || '').trim()) && 'item code on every line',
+      lines.some((itm) => !String(itm.description || itm.itemName || '').trim()) && 'item description on every line',
+      lines.some((itm) => !(Number(itm.receivedQuantity) > 0)) && 'received quantity > 0 on every line (scroll the item table right to fill Received Qty)',
     ].filter(Boolean);
     if (problems.length) {
-      toast.warning(`Please fill: ${problems.join(', ')}`);
+      const msg = `Cannot save GRN — please fill: ${problems.join(', ')}.`;
+      setFormError(msg);
+      toast.warning(msg);
       return;
     }
 
@@ -428,6 +434,7 @@ function GoodsReceiptContent() {
         remarks: remarks || '',
       });
 
+      setFormError('');
       setIsModalOpen(false);
       const msg = inwardNow
         ? `GRN ${finalGrnNumber} saved. Stock added.`
@@ -439,7 +446,9 @@ function GoodsReceiptContent() {
       }
     } catch (err: any) {
       console.error(err);
-      toast.error(err?.message || 'Error creating GRN');
+      const errTxt = err?.message || 'Error creating GRN';
+      setFormError(errTxt);
+      toast.error(errTxt);
     } finally {
       setIsSubmitting(false);
     }
@@ -1045,7 +1054,7 @@ function GoodsReceiptContent() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {/* SECTION 1: HEADER & DOCUMENT INFORMATION */}
               <div className="p-4 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -1674,6 +1683,13 @@ function GoodsReceiptContent() {
                   />
                 </div>
               </div>
+
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
 
               {/* Modal Actions */}
               <div className="flex items-center justify-between pt-3 border-t border-[#F1F5F9]">
