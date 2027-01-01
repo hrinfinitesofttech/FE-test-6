@@ -29,6 +29,8 @@ const KPI: { key: string; label: string; tone: string; count: (d: DailyData) => 
   { key: 'Absent', label: 'Absent', tone: 'text-rose-700', count: (d) => d.absentCount },
   { key: 'Half Day', label: 'Half day', tone: 'text-orange-700', count: (d) => d.halfDayCount },
   { key: 'On Leave', label: 'On leave', tone: 'text-blue-700', count: (d) => d.leaveCount },
+  { key: 'Holiday', label: 'Holiday', tone: 'text-indigo-700', count: (d) => d.holidayCount ?? d.employees.filter((e) => e.status === 'Holiday').length },
+  { key: 'Weekly Off', label: 'Weekly off', tone: 'text-slate-600', count: (d) => d.weeklyOffCount ?? d.employees.filter((e) => e.status === 'Weekly Off').length },
   { key: 'Missing', label: 'Missing OUT', tone: 'text-purple-700', count: (d) => d.missingPunchCount },
 ];
 
@@ -83,6 +85,14 @@ export default function DailyTab({ daily, loading, date, setDate, statusFilter, 
           <button className={btn} onClick={() => window.print()}><Printer className="w-3.5 h-3.5" /> Print</button>
         </div>
       </div>
+
+      {daily.isHoliday && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900 flex items-center gap-2">
+          <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-bold text-[10px]">PUBLIC HOLIDAY</span>
+          <span className="font-semibold">{daily.holidayName || 'Public Holiday'}</span>
+          <span className="text-indigo-700">— Excluded from expected, present, late &amp; absent working-day counts.</span>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 print:hidden" role="tablist" aria-label="Filter by status">
         {KPI.map((k) => {

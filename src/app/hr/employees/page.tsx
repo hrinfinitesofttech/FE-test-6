@@ -380,29 +380,35 @@ function EmployeeMasterContent() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleAddEmployee = (e: React.FormEvent) => {
+  const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateAddEmployee()) return;
 
     setAddSaving(true);
-    const selectedDept = departments.find((d) => d.id === addForm.departmentId);
-    addEmployee({
-      ...addForm,
-      mobile: addForm.mobile.replace(/\D/g, '').slice(0, 10),
-      email: addForm.email.trim(),
-      name: `${addForm.firstName} ${addForm.lastName}`.trim(),
-      departmentName: selectedDept?.departmentName || addForm.departmentId,
-      department: selectedDept?.departmentName || addForm.departmentId,
-      phone: addForm.mobile.replace(/\D/g, '').slice(0, 10),
-      joinedDate: addForm.joiningDate,
-      roleName: addForm.roleName || addForm.designation,
-      role: addForm.roleName || addForm.designation,
-    } as Omit<Employee, 'id'>);
-    setAddForm(defaultForm);
-    setAddErrors({});
-    setShowAddModal(false);
-    setAddSaving(false);
-    toast.success('Employee profile created successfully!');
+    try {
+      const selectedDept = departments.find((d) => d.id === addForm.departmentId);
+      const ok = await addEmployee({
+        ...addForm,
+        erpLogin: true,
+        status: String(addForm.status || 'active').toLowerCase(),
+        mobile: addForm.mobile.replace(/\D/g, '').slice(0, 10),
+        email: addForm.email.trim(),
+        name: `${addForm.firstName} ${addForm.lastName}`.trim(),
+        departmentName: selectedDept?.departmentName || addForm.departmentId,
+        department: selectedDept?.departmentName || addForm.departmentId,
+        phone: addForm.mobile.replace(/\D/g, '').slice(0, 10),
+        joinedDate: addForm.joiningDate,
+        roleName: addForm.roleName || addForm.designation,
+        role: addForm.roleName || addForm.designation,
+      } as Omit<Employee, 'id'>);
+      if (!ok) return;
+      setAddForm(defaultForm);
+      setAddErrors({});
+      setShowAddModal(false);
+      toast.success('Employee profile & login created successfully!');
+    } finally {
+      setAddSaving(false);
+    }
   };
 
   const canViewSensitiveData = currentUser?.role === 'Super Admin' || currentUser?.role === 'HR Manager' || currentUser?.role === 'Admin';

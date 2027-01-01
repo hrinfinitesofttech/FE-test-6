@@ -25,6 +25,7 @@ export interface DailyEmployeeRow {
   lateMinutes: number;
   isMissingPunch: boolean;
   isManuallyApproved: boolean;
+  workedOnHoliday?: boolean;
   source: string;
   remarks: string;
   attendanceRecordId?: string | null;
@@ -32,6 +33,11 @@ export interface DailyEmployeeRow {
 export interface DailyData {
   date: string;
   totalEmployees: number;
+  expectedCount?: number;
+  isHoliday?: boolean;
+  holidayName?: string;
+  holidayCount?: number;
+  weeklyOffCount?: number;
   presentCount: number;
   lateCount: number;
   absentCount: number;
@@ -205,11 +211,14 @@ export function Pager({ p }: { p: { page: number; pages: number; size: number; t
 
 export function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
   const esc = (v: any) => { const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 export const CsvButton = ({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) => (
   <button className={btn} onClick={onClick} disabled={disabled}><Download className="w-3.5 h-3.5" /> Export CSV</button>

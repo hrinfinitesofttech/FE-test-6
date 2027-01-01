@@ -58,9 +58,10 @@ function AttentionList({ title, tone, rows, onOpen, onAll, empty }: { title: str
 
 export default function OverviewTab({ daily, loading, date, setDate, machineStatus, mappingsSummary, unmappedCount, pendingRegs, canSync, syncing, lastSyncNote, onSyncNow, openDaily, openTab, openEmployee }: Props) {
   const today = localISO();
-  const isOffDay = daily.employees.length > 0 && daily.employees.every((e) => OFF.includes(e.status));
-  const offLabel = daily.employees.find((e) => OFF.includes(e.status))?.status;
-  const expected = daily.employees.filter((e) => !NOT_EXPECTED.includes(e.status)).length;
+  const isHoliday = Boolean(daily.isHoliday) || (daily.employees.length > 0 && daily.employees.every((e) => e.status === 'Holiday'));
+  const isOffDay = isHoliday || (daily.employees.length > 0 && daily.employees.every((e) => OFF.includes(e.status)));
+  const offLabel = isHoliday ? (daily.holidayName ? `Holiday: ${daily.holidayName}` : 'Holiday') : daily.employees.find((e) => OFF.includes(e.status))?.status;
+  const expected = typeof daily.expectedCount === 'number' ? daily.expectedCount : daily.employees.filter((e) => !NOT_EXPECTED.includes(e.status)).length;
   const attended = daily.presentCount + daily.halfDayCount;
   const pct = expected > 0 ? Math.round((attended / expected) * 100) : 0;
 

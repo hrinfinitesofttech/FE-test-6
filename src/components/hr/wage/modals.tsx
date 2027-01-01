@@ -29,14 +29,36 @@ export function RatesModal({ rows, settings, onClose }: { rows: any[]; settings:
       <p className="sm:col-span-2 lg:col-span-3 text-[11px] text-slate-500">
         Rate = salary for one full day ({settings.shiftStart} to {settings.shiftEnd}). Fill own timing only for people whose time is different.
       </p>
-      <input aria-label="Search employee" className={`${inputCls} sm:col-span-2 lg:col-span-3`} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-2">
+        <input aria-label="Search employee" className={`${inputCls} flex-1 min-w-[200px]`} placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {rows.some((r) => !r.dailyRate && r.suggestedRate > 0) && (
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() => {
+              const next = { ...edit };
+              let filled = 0;
+              rows.forEach((r) => {
+                if (!r.dailyRate && r.suggestedRate > 0) {
+                  next[r.employeeId] = { dailyRate: r.suggestedRate, shiftStart: r.ownStart, shiftEnd: r.ownEnd };
+                  filled += 1;
+                }
+              });
+              setEdit(next);
+              toast.success(`Pre-filled ${filled} suggested rate(s) from Salary Structure — click Save to confirm.`);
+            }}
+          >
+            Fill Suggested Rates
+          </button>
+        )}
+      </div>
       <div className="sm:col-span-2 lg:col-span-3 overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr>{['Employee', 'Rate per day (₹)', 'Own IN time', 'Own OUT time'].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {rows.filter((r) => matches(r, q)).map((r) => (
               <tr key={r.employeeId}>
-                <td className={cell}><b>{r.name}</b><div className="text-slate-500">{r.department}</div></td>
+                <td className={cell}><b>{r.name}</b><div className="text-slate-500">{r.department}</div>{!r.dailyRate && r.suggestedRate > 0 && <div className="text-[10px] text-indigo-600">Suggested: ₹{r.suggestedRate}/day</div>}</td>
                 <td className={cell}><NumberInput aria-label={`Daily rate ${r.name}`} min={0} step="any" value={value(r, 'dailyRate')} onValue={(v) => set(r, 'dailyRate', v)} className={`${inputCls} w-28 text-right`} /></td>
                 <td className={cell}><input aria-label={`Own IN ${r.name}`} type="time" className={`${inputCls} w-32`} value={value(r, 'shiftStart')} onChange={(e) => set(r, 'shiftStart', e.target.value)} /></td>
                 <td className={cell}><input aria-label={`Own OUT ${r.name}`} type="time" className={`${inputCls} w-32`} value={value(r, 'shiftEnd')} onChange={(e) => set(r, 'shiftEnd', e.target.value)} /></td>

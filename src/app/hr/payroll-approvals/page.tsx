@@ -1,30 +1,90 @@
 'use client';
 
+import { DateInput } from '@/components/ui/DateInput';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Undo2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Undo2, Wallet, Trash2, Pencil } from 'lucide-react';
 import { toast } from '../../../context/ToastContext';
+import { useERP } from '../../../context/ERPContext';
+import { request } from '../../../lib/apiClient';
 import { payrollApi, asList, money, errorText, currentPeriod, shiftPeriod, periodLabel } from '../../../lib/payrollApi';
-import { card, inputCls, btn, btnPrimary, thCls, Loading, ErrorBanner } from '../attendance/_parts/shared';
+import { card, inputCls, btn, btnPrimary, thCls, Loading, ErrorBanner, Modal, Field, localISO } from '../attendance/_parts/shared';
 
 const n = (v: any) => Number(v) || 0;
 
 export default function PayrollApprovalPage() {
+  const { currentUser } = useERP();
   const [period, setPeriod] = useState(currentPeriod());
   const [rows, setRows] = useState<any[]>([]);
+  const [availPeriods, setAvailPeriods] = useState<{ period: string; label: string; count: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [payRow, setPayRow] = useState<any>(null);
+  const [accounts, setAccounts] = useState<{ label: string; value: string; isCash: boolean }[]>([]);
+  const [payMode, setPayMode] = useState('Bank Transfer');
+  const [payBank, setPayBank] = useState('');
+  const [payRef, setPayRef] = useState('');
+  const [payDate, setPayDate] = useState(localISO());
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { setRows(asList(await payrollApi.list(period))); } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
+    try {
+      const [listRes, apRes] = await Promise.allSettled([payrollApi.list(period), payrollApi.availablePeriods()]);
+      if (listRes.status === 'fulfilled') setRows(asList(listRes.value).filter((r) => !r.periodYm || r.periodYm === period));
+      else throw listRes.reason;
+      if (apRes.status === 'fulfilled') setAvailPeriods(asList(apRes.value));
+    } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [period]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    Promise.allSettled([request<any>('/bank-accounts/?page_size=200', {}, true), request<any>('/ledgers/?page_size=500', {}, true)]).then(([baRes, ledRes]) => {
+      const opts: { label: string; value: string; isCash: boolean }[] = [];
+      const seen = new Set<string>();
+      const add = (label: string, value: string, isCash: boolean) => {
+        const k = value.trim().toLowerCase();
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        opts.push({ label, value, isCash });
+      };
+      if (baRes.status === 'fulfilled') {
+        asList(baRes.value).forEach((b: any) => {
+          const isCash = String(b.accountType || b.account_type || '').toLowerCase().includes('cash');
+          const name = b.accountName || b.account_name || b.bankName || b.bank_name || b.id;
+          add(name, name, isCash);
+        });
+      }
+      if (ledRes.status === 'fulfilled') {
+        asList(ledRes.value).forEach((l: any) => {
+          const g = String(l.groupName || l.group_name || l.group?.name || '').toLowerCase();
+          if (g.includes('bank') || g.includes('cash')) add(l.name, l.name, g.includes('cash'));
+        });
+      }
+      if (!opts.length) {
+        add('Bank Account (Main)', 'Bank Account (Main)', false);
+        add('Cash-in-hand', 'Cash-in-hand', true);
+      }
+      setAccounts(opts);
+      setPayBank((opts.find((o) => !o.isCash) || opts[0]).value);
+    });
+  }, []);
 
   const act = async (key: string, fn: () => Promise<any>, ok: string) => {
     setBusy(key);
     try { await fn(); toast.success(ok); await load(); } catch (e) { toast.error(errorText(e)); } finally { setBusy(''); }
+  };
+
+  const confirmPay = async () => {
+    if (!payRow) return;
+    setBusy(`pay-${payRow.id}`);
+    try {
+      await payrollApi.markPaid(payRow.id, { paidDate: payDate, paymentMode: payMode, paymentRef: payRef, bankLedger: payBank });
+      toast.success(`${payRow.employeeName} paid from ${payBank}`);
+      setPayRow(null);
+      setPayRef('');
+      await load();
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(''); }
   };
 
   const drafts = rows.filter((r) => r.status === 'Draft');
@@ -32,30 +92,55 @@ export default function PayrollApprovalPage() {
   const paid = rows.filter((r) => r.status === 'Paid');
   const sum = (l: any[]) => l.reduce((a, r) => a + n(r.netSalary), 0);
   const blocked = drafts.filter((r) => n(r.netSalary) < 0).length;
+  const me = (currentUser?.username || '').toLowerCase();
 
   const Table = ({ list, actions }: { list: any[]; actions: (r: any) => React.ReactNode }) => (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-xs">
-        <thead className="bg-slate-50 border-b border-[color:var(--crm-border-default)]"><tr><th className={thCls}>Employee</th><th className={thCls}>Paid days</th><th className={`${thCls} text-right`}>Gross</th><th className={`${thCls} text-right`}>Net</th><th className={`${thCls} text-right`}></th></tr></thead>
+      <table className="w-full min-w-[760px] text-xs">
+        <thead className="bg-slate-50 border-b border-[color:var(--crm-border-default)]">
+          <tr>
+            <th className={thCls}>Employee</th>
+            <th className={thCls}>Paid Days</th>
+            <th className={thCls}>Maker / Approver</th>
+            <th className={`${thCls} text-right`}>Gross</th>
+            <th className={`${thCls} text-right`}>Net</th>
+            <th className={`${thCls} text-right`}>Actions</th>
+          </tr>
+        </thead>
         <tbody className="divide-y divide-[color:var(--crm-border-default)]">
           {list.map((r) => (
-            <tr key={r.id}><td className="px-4 py-2.5"><div className="font-bold">{r.employeeName}</div><div className="text-[11px] text-slate-400">{r.employeeId} · {r.department}</div></td>
+            <tr key={r.id} className={n(r.netSalary) < 0 ? 'bg-rose-50/40' : ''}>
+              <td className="px-4 py-2.5">
+                <div className="font-bold text-slate-900">{r.employeeName}</div>
+                <div className="text-[11px] text-slate-400">{r.employeeId} · {r.department}</div>
+              </td>
               <td className="px-4 font-mono">{n(r.paidDays)}/{n(r.calendarDays)}{n(r.lossOfPayDays) > 0 && <span className="text-rose-600"> · LOP {n(r.lossOfPayDays)}</span>}</td>
+              <td className="px-4 text-[11px] text-slate-600">
+                <div>By: <span className="font-semibold">{r.makerName || 'HR Payroll'}</span></div>
+                <div>Approver: <span className="font-semibold text-indigo-700">{r.approverName || r.approvedBy || 'Dept / Admin Rule'}</span></div>
+                {r.paymentVoucherRef && <div className="text-emerald-700 font-mono text-[10px]">JV: {r.paymentVoucherRef}</div>}
+              </td>
               <td className="px-4 text-right font-mono">{money(r.grossEarnings)}</td>
               <td className={`px-4 text-right font-mono font-bold ${n(r.netSalary) < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{money(r.netSalary, false)}</td>
-              <td className="px-4 text-right whitespace-nowrap">{actions(r)}</td></tr>
+              <td className="px-4 text-right whitespace-nowrap space-x-1">{actions(r)}</td>
+            </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
 
+  const filteredAccts = accounts.filter((a) => (payMode === 'Cash' ? a.isCash : !a.isCash));
+  const payOpts = filteredAccts.length ? filteredAccts : accounts;
+
   return (
     <div className="p-4 md:p-6 space-y-4 text-[color:var(--crm-text-primary)]">
       <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
         <div>
           <h1 className="text-xl font-extrabold flex items-center gap-2"><ShieldCheck className="w-6 h-6 text-emerald-700" /> Payroll Approval</h1>
-          <p className="text-xs text-[color:var(--crm-text-secondary)] mt-0.5">Approving locks the payslip, reduces loan balances and posts the salary journal to Accounts. Details and adjustments are in <Link href="/hr/monthly-payroll" className="underline font-bold">Monthly Payroll</Link>.</p>
+          <p className="text-xs text-[color:var(--crm-text-secondary)] mt-0.5">
+            Respects <Link href="/settings/approval-setup" className="underline font-bold">Approval Setup</Link> routing &amp; maker-checker. Approving locks payslips, deducts loans &amp; posts the salary journal.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <button className={btn} onClick={() => setPeriod(shiftPeriod(period, -1))} aria-label="Previous month"><ChevronLeft className="w-3.5 h-3.5" /></button>
@@ -65,33 +150,120 @@ export default function PayrollApprovalPage() {
       </div>
 
       {loading ? <Loading /> : error ? <ErrorBanner msg={error} retry={load} /> : rows.length === 0 ? (
-        <div className={`${card} p-12 text-center text-xs text-slate-500`}><p className="font-bold text-slate-700">No payroll for {periodLabel(period)}</p><p className="mt-1">Run the calculation first in Monthly Payroll.</p></div>
+        <div className={`${card} p-12 text-center text-xs text-slate-500 space-y-3`}>
+          <p className="font-bold text-slate-700 text-sm">No payroll for {periodLabel(period)}</p>
+          <p>Run the calculation first in <Link href="/hr/monthly-payroll" className="underline font-bold text-indigo-700">Monthly Payroll</Link>.</p>
+          {availPeriods.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <span className="text-[11px] text-slate-400">Available months:</span>
+              {availPeriods.slice(0, 4).map((p) => (
+                <button key={p.period} onClick={() => setPeriod(p.period)} className="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px] hover:bg-indigo-100 cursor-pointer">
+                  {p.label} ({p.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {[['Awaiting approval', drafts.length, sum(drafts), 'text-amber-700'], ['Approved — to pay', approved.length, sum(approved), 'text-blue-700'], ['Paid', paid.length, sum(paid), 'text-emerald-700']].map(([l, c, a, t]) => (
-              <div key={String(l)} className={`${card} p-4`}><div className="text-[10px] font-bold uppercase text-slate-500">{l}</div><div className={`text-2xl font-black ${t}`}>{String(c)}</div><div className="text-xs font-mono text-slate-500">₹ {money(a, false)}</div></div>
+              <div key={String(l)} className={`${card} p-4`}>
+                <div className="text-[10px] font-bold uppercase text-slate-500">{l}</div>
+                <div className={`text-2xl font-black ${t}`}>{String(c)}</div>
+                <div className="text-xs font-mono text-slate-500">₹ {money(a, false)}</div>
+              </div>
             ))}
           </div>
 
           <div className={card}>
             <div className="p-4 border-b border-[color:var(--crm-border-default)] flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold">Awaiting approval ({drafts.length})</h2>
-              <button className={btnPrimary} disabled={!drafts.length || !!busy || blocked > 0} title={blocked ? 'Some payslips have negative net pay' : ''}
-                onClick={() => confirm(`Approve all ${drafts.length} payslips of ${periodLabel(period)}?`) && act('all', () => payrollApi.approveMonth(period), 'All drafts approved')}>
-                <CheckCircle2 className="w-3.5 h-3.5" /> Approve all</button>
+              <button className={btnPrimary} disabled={!drafts.length || !!busy || blocked > 0}
+                onClick={() => act('all', () => payrollApi.approveMonth(period), 'Eligible drafts approved')}>
+                <CheckCircle2 className="w-3.5 h-3.5" /> Approve all
+              </button>
             </div>
-            {blocked > 0 && <div className="m-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">{blocked} payslip(s) have negative net pay and cannot be approved. Adjust them in Monthly Payroll.</div>}
+            {blocked > 0 && (
+              <div className="m-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex flex-wrap items-center justify-between gap-2">
+                <span>{blocked} payslip(s) have negative net pay. Click <b>Defer EMI</b> or <b>Remove</b> on those row(s) below to unblock approval.</span>
+                <Link href="/hr/monthly-payroll" className="underline font-bold">Open Monthly Payroll</Link>
+              </div>
+            )}
             {drafts.length === 0 ? <p className="p-8 text-center text-xs text-slate-400">Nothing waiting for approval.</p> :
-              <Table list={drafts} actions={(r) => <button className={btn} disabled={!!busy || n(r.netSalary) < 0} onClick={() => act(r.id, () => payrollApi.approve(r.id), `${r.employeeName} approved`)}><CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Approve</button>} />}
+              <Table list={drafts} actions={(r) => {
+                const isSelfMaker = r.makerName && me && r.makerName.toLowerCase() === me;
+                return (
+                  <>
+                    {n(r.netSalary) < 0 && n(r.loanAdvanceRecovery) > 0 && (
+                      <button className={btn} disabled={!!busy} onClick={() => act(`def-${r.id}`, () => payrollApi.adjust(r.id, { deferLoan: true }), `Loan EMI deferred for ${r.employeeName}`)}>
+                        <Pencil className="w-3 h-3 text-amber-700" /> Defer EMI
+                      </button>
+                    )}
+                    <button className={btn} disabled={!!busy || n(r.netSalary) < 0} title={isSelfMaker ? 'Maker-checker: another approver may be required' : ''}
+                      onClick={() => act(r.id, () => payrollApi.approve(r.id), `${r.employeeName} approved`)}>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Approve
+                    </button>
+                    <button className={btn} disabled={!!busy} title="Remove draft" onClick={() => act(`rm-${r.id}`, () => payrollApi.remove(r.id), `Draft removed for ${r.employeeName}`)}>
+                      <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    </button>
+                  </>
+                );
+              }} />}
           </div>
 
           <div className={card}>
             <div className="p-4 border-b border-[color:var(--crm-border-default)]"><h2 className="text-sm font-bold">Approved, not yet paid ({approved.length})</h2></div>
             {approved.length === 0 ? <p className="p-8 text-center text-xs text-slate-400">No approved payslips waiting for payment.</p> :
-              <Table list={approved} actions={(r) => <button className={btn} disabled={!!busy} onClick={() => confirm(`Reopen ${r.employeeName}? Loan recovery is reversed and the payslip returns to Draft.`) && act(`ro${r.id}`, () => payrollApi.reopen(r.id), 'Reopened as Draft')}><Undo2 className="w-3.5 h-3.5" /> Reopen</button>} />}
+              <Table list={approved} actions={(r) => (
+                <>
+                  <button className={btnPrimary} disabled={!!busy} onClick={() => { setPayRow(r); setPayDate(localISO()); }}>
+                    <Wallet className="w-3.5 h-3.5" /> Pay
+                  </button>
+                  <button className={btn} disabled={!!busy} onClick={() => act(`ro${r.id}`, () => payrollApi.reopen(r.id), 'Reopened as Draft')}>
+                    <Undo2 className="w-3.5 h-3.5" /> Reopen
+                  </button>
+                </>
+              )} />}
           </div>
+
+          {paid.length > 0 && (
+            <div className={card}>
+              <div className="p-4 border-b border-[color:var(--crm-border-default)]"><h2 className="text-sm font-bold">Paid ({paid.length})</h2></div>
+              <Table list={paid} actions={(r) => (
+                <span className="text-[11px] font-bold text-emerald-700">Paid {r.paidDate || ''}</span>
+              )} />
+            </div>
+          )}
         </>
+      )}
+
+      {payRow && (
+        <Modal title={`Pay ${payRow.employeeName} — ₹ ${money(payRow.netSalary, false)}`} onClose={() => setPayRow(null)}>
+          <div className="space-y-3 text-xs">
+            <Field label="Payment date"><DateInput max={localISO()} className={`${inputCls} w-full`} value={payDate} onChange={(e) => setPayDate(e.target.value)} /></Field>
+            <Field label="Mode">
+              <select className={`${inputCls} w-full`} value={payMode} onChange={(e) => {
+                const m = e.target.value;
+                setPayMode(m);
+                const pick = accounts.find((a) => (m === 'Cash' ? a.isCash : !a.isCash));
+                if (pick) setPayBank(pick.value);
+              }}>
+                {['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </Field>
+            <Field label={payMode === 'Cash' ? 'Cash Account / Ledger' : 'Bank Account / Ledger'}>
+              <select className={`${inputCls} w-full`} value={payBank} onChange={(e) => setPayBank(e.target.value)}>
+                {payOpts.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+              </select>
+            </Field>
+            <Field label="Reference / UTR"><input className={`${inputCls} w-full`} value={payRef} onChange={(e) => setPayRef(e.target.value)} /></Field>
+            <div className="flex justify-end gap-2 pt-2">
+              <button className={btn} onClick={() => setPayRow(null)}>Cancel</button>
+              <button className={btnPrimary} disabled={!!busy} onClick={confirmPay}>{busy ? 'Posting…' : 'Confirm Payment'}</button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -2,6 +2,9 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useERP } from '../../../context/ERPContext';
+import { request } from '../../../lib/apiClient';
+import { downloadFile, money, asList } from '../../../lib/payrollApi';
+import { toast } from '../../../context/ToastContext';
 import {
   Calculator,
   DollarSign,
@@ -24,6 +27,9 @@ import {
   AlertCircle,
   Briefcase,
   Calendar,
+  Download,
+  Printer,
+  Wallet,
 } from 'lucide-react';
 import { FullAndFinalSettlementItem } from '../../../types/hr';
 import { NumInput } from '@/components/ui/NumInput';
@@ -43,6 +49,75 @@ export default function FullAndFinalSettlementPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [calcMeta, setCalcMeta] = useState<{ dailyRate: number; monthlyGross: number; note: string }>({ dailyRate: 0, monthlyGross: 0, note: '' });
+  const [liveRows, setLiveRows] = useState<any[] | null>(null);
+  const [busyId, setBusyId] = useState('');
+  const [payModalFnf, setPayModalFnf] = useState<any>(null);
+  const [payMode, setPayMode] = useState('Bank Transfer');
+  const [payBank, setPayBank] = useState('');
+  const [payRef, setPayRef] = useState('');
+  const [payAccts, setPayAccts] = useState<{ label: string; value: string; isCash: boolean }[]>([]);
+
+  const loadSettlements = async () => {
+    try {
+      const res = await request<any>('/full-final-settlements/?page_size=200', {}, true);
+      const list = asList(res).map((r: any) => ({
+        id: r.id,
+        employeeId: r.employee_id || r.employeeId || '',
+        employeeName: r.employee_name || r.employeeName || 'Staff Member',
+        exitId: r.exit_id || r.exitId || '',
+        lastWorkingDate: r.last_working_date || r.lastWorkingDate || '',
+        pendingSalaryDays: Number(r.pending_salary_days ?? r.pendingSalaryDays ?? 0),
+        pendingSalaryAmount: Number(r.pending_salary_amount ?? r.pendingSalaryAmount ?? 0),
+        leaveEncashmentDays: Number(r.leave_encashment_days ?? r.leaveEncashmentDays ?? 0),
+        leaveEncashmentAmount: Number(r.leave_encashment_amount ?? r.leaveEncashmentAmount ?? 0),
+        bonusIncentive: Number(r.bonus_incentive ?? r.bonusIncentive ?? 0),
+        overtimeAmount: Number(r.overtime_amount ?? r.overtimeAmount ?? 0),
+        reimbursementsAmount: Number(r.reimbursements_amount ?? r.reimbursementsAmount ?? 0),
+        advanceRecovery: Number(r.advance_recovery ?? r.advanceRecovery ?? 0),
+        loanRecovery: Number(r.loan_recovery ?? r.loanRecovery ?? 0),
+        noticePeriodRecovery: Number(r.notice_period_recovery ?? r.noticePeriodRecovery ?? 0),
+        otherDeductions: Number(r.other_deductions ?? r.otherDeductions ?? 0),
+        netFinalPayable: Number(r.net_final_payable ?? r.netFinalPayable ?? 0),
+        settlementDate: r.settlement_date || r.settlementDate || '',
+        paymentStatus: r.payment_status || r.paymentStatus || 'Pending Accounting Clearance',
+        accountingVoucherRef: r.accounting_voucher_ref || r.accountingVoucherRef || '',
+        paymentVoucherRef: r.payment_voucher_ref || r.paymentVoucherRef || '',
+      }));
+      setLiveRows(list);
+    } catch {
+      setLiveRows(null);
+    }
+  };
+
+  useEffect(() => {
+    loadSettlements();
+    Promise.allSettled([request<any>('/bank-accounts/?page_size=200', {}, true), request<any>('/ledgers/?page_size=500', {}, true)]).then(([baRes, ledRes]) => {
+      const opts: { label: string; value: string; isCash: boolean }[] = [];
+      const seen = new Set<string>();
+      const add = (label: string, value: string, isCash: boolean) => {
+        const k = value.trim().toLowerCase();
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        opts.push({ label, value, isCash });
+      };
+      if (baRes.status === 'fulfilled') asList(baRes.value).forEach((b: any) => {
+        const isCash = String(b.accountType || b.account_type || '').toLowerCase().includes('cash');
+        const name = b.accountName || b.account_name || b.bankName || b.bank_name || b.id;
+        add(name, name, isCash);
+      });
+      if (ledRes.status === 'fulfilled') asList(ledRes.value).forEach((l: any) => {
+        const g = String(l.groupName || l.group_name || l.group?.name || '').toLowerCase();
+        if (g.includes('bank') || g.includes('cash')) add(l.name, l.name, g.includes('cash'));
+      });
+      if (!opts.length) {
+        add('Bank Account (Main)', 'Bank Account (Main)', false);
+        add('Cash-in-hand', 'Cash-in-hand', true);
+      }
+      setPayAccts(opts);
+      setPayBank((opts.find((o) => !o.isCash) || opts[0]).value);
+    });
+  }, []);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -118,39 +193,46 @@ export default function FullAndFinalSettlementPage() {
       const lwd = exitRecord?.lastWorkingDate || new Date().toISOString().split('T')[0];
       const exitRef = exitRecord?.id || `EXIT-${empId}`;
 
-      // Calculate base salary and daily rate
-      const annualCTC = Number((selectedEmp as any)?.ctc || (selectedEmp as any)?.salary || 480000);
-      const monthlySalary = Math.round(annualCTC / 12);
-      const dailyRate = Math.round(monthlySalary / 30);
-
-      const pendingDays = 15;
-      const pendingSalary = pendingDays * dailyRate;
-      const leaveDays = 8;
-      const leaveEncashment = leaveDays * dailyRate;
-
-      setFormData({
-        employeeId: empId,
-        employeeName: empName,
-        department: dept,
-        designation: desg,
-        joiningDate: joining,
-        exitId: exitRef,
-        lastWorkingDate: lwd,
-        pendingSalaryDays: pendingDays,
-        pendingSalaryAmount: pendingSalary,
-        leaveEncashmentDays: leaveDays,
-        leaveEncashmentAmount: leaveEncashment,
-        bonusIncentive: 5000,
-        overtimeAmount: 2400,
-        reimbursementsAmount: 1800,
-        advanceRecovery: 5000,
-        loanRecovery: 0,
-        noticePeriodRecovery: 0,
-        otherDeductions: 0,
-      });
-
-      setFormLoading(false);
-    }, 250);
+      // Pull employee's REAL saved SalaryStructure, LeaveBalance, loans & reimbursements from backend
+      request<any>(`/full-final-settlements/calculate/?employee_id=${encodeURIComponent(empId)}&last_working_date=${encodeURIComponent(lwd)}`, {}, true)
+        .then((calc) => {
+          const dr = Number(calc.dailyRate ?? calc.daily_rate ?? 0);
+          const mg = Number(calc.monthlyGross ?? calc.monthly_gross ?? 0);
+          setCalcMeta({ dailyRate: dr, monthlyGross: mg, note: calc.note || '' });
+          setFormData({
+            employeeId: empId,
+            employeeName: calc.employeeName || empName,
+            department: calc.department || dept,
+            designation: calc.designation || desg,
+            joiningDate: joining,
+            exitId: calc.exitId || exitRef,
+            lastWorkingDate: calc.lastWorkingDate || lwd,
+            pendingSalaryDays: Number(calc.pendingSalaryDays ?? 0),
+            pendingSalaryAmount: Number(calc.pendingSalaryAmount ?? 0),
+            leaveEncashmentDays: Number(calc.leaveEncashmentDays ?? 0),
+            leaveEncashmentAmount: Number(calc.leaveEncashmentAmount ?? 0),
+            bonusIncentive: Number(calc.bonusIncentive ?? 0),
+            overtimeAmount: Number(calc.overtimeAmount ?? 0),
+            reimbursementsAmount: Number(calc.reimbursementsAmount ?? 0),
+            advanceRecovery: Number(calc.advanceRecovery ?? 0),
+            loanRecovery: Number(calc.loanRecovery ?? 0),
+            noticePeriodRecovery: Number(calc.noticePeriodRecovery ?? 0),
+            otherDeductions: Number(calc.otherDeductions ?? 0),
+          });
+        })
+        .catch((err) => {
+          setCalcMeta({ dailyRate: 0, monthlyGross: 0, note: 'Could not auto-fetch salary structure — please verify amounts manually.' });
+          toast.error(err?.message || 'Failed to fetch salary structure for F&F.');
+          setFormData({
+            employeeId: empId, employeeName: empName, department: dept, designation: desg,
+            joiningDate: joining, exitId: exitRef, lastWorkingDate: lwd,
+            pendingSalaryDays: 0, pendingSalaryAmount: 0, leaveEncashmentDays: 0, leaveEncashmentAmount: 0,
+            bonusIncentive: 0, overtimeAmount: 0, reimbursementsAmount: 0, advanceRecovery: 0,
+            loanRecovery: 0, noticePeriodRecovery: 0, otherDeductions: 0,
+          });
+        })
+        .finally(() => setFormLoading(false));
+    }, 100);
 
     if (formErrors.employeeId) {
       setFormErrors((prev) => {
@@ -247,6 +329,7 @@ export default function FullAndFinalSettlementPage() {
       setFormData(initialFormState);
       setFormErrors({});
       setSuccessToast(`F&F settlement calculated successfully for ${formData.employeeName} (Net: ₹${netPayable.toLocaleString()}).`);
+      setTimeout(() => loadSettlements(), 600);
       setTimeout(() => setSuccessToast(null), 4000);
     } catch (err) {
       console.error('Failed to create settlement:', err);
@@ -257,22 +340,24 @@ export default function FullAndFinalSettlementPage() {
   const executeDelete = () => {
     if (!deleteConfirmId) return;
     deleteFullAndFinalSettlement(deleteConfirmId);
+    setLiveRows((prev) => (prev ? prev.filter((x) => x.id !== deleteConfirmId) : prev));
     setSuccessToast(`Settlement record ${deleteConfirmId} deleted successfully.`);
     setDeleteConfirmId(null);
     setTimeout(() => setSuccessToast(null), 4000);
   };
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsLoading(true);
     setLoadError(null);
-    setTimeout(() => {
-      setIsLoading(false);
-    }, 400);
+    await loadSettlements();
+    setIsLoading(false);
   };
+
+  const allSettlements = liveRows ?? fullAndFinalSettlements ?? [];
 
   // Filtered settlements list
   const filteredSettlements = useMemo(() => {
-    return (fullAndFinalSettlements || []).filter((s) => {
+    return allSettlements.filter((s) => {
       const q = searchTerm.toLowerCase();
       const matchesSearch =
         s.employeeName.toLowerCase().includes(q) ||
@@ -282,20 +367,20 @@ export default function FullAndFinalSettlementPage() {
 
       const matchesStatus =
         statusFilter === 'all' ||
-        (statusFilter === 'pending' && s.paymentStatus === 'Pending Accounting Clearance') ||
+        (statusFilter === 'pending' && (s.paymentStatus === 'Pending Accounting Clearance' || s.paymentStatus === 'Cleared - Posted to Accounts')) ||
         (statusFilter === 'paid' && s.paymentStatus === 'Paid') ||
         (statusFilter === 'hold' && s.paymentStatus === 'Hold');
 
       return matchesSearch && matchesStatus;
     });
-  }, [fullAndFinalSettlements, searchTerm, statusFilter]);
+  }, [allSettlements, searchTerm, statusFilter]);
 
   // Summary Metrics
-  const totalSettlementCount = fullAndFinalSettlements.length;
-  const pendingAmount = fullAndFinalSettlements
-    .filter((s) => s.paymentStatus === 'Pending Accounting Clearance')
+  const totalSettlementCount = allSettlements.length;
+  const pendingAmount = allSettlements
+    .filter((s) => s.paymentStatus !== 'Paid')
     .reduce((sum, s) => sum + Number(s.netFinalPayable || 0), 0);
-  const paidAmount = fullAndFinalSettlements
+  const paidAmount = allSettlements
     .filter((s) => s.paymentStatus === 'Paid')
     .reduce((sum, s) => sum + Number(s.netFinalPayable || 0), 0);
 
@@ -494,11 +579,13 @@ export default function FullAndFinalSettlementPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-bold ${
                       fnf.paymentStatus === 'Paid'
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : fnf.paymentStatus === 'Cleared - Posted to Accounts'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
                         : fnf.paymentStatus === 'Hold'
                         ? 'bg-rose-50 text-rose-700 border border-rose-200'
                         : 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -508,8 +595,47 @@ export default function FullAndFinalSettlementPage() {
                   </span>
 
                   <button
+                    onClick={() => downloadFile(`/full-final-settlements/${fnf.id}/pdf/`, `FNF-${fnf.id}.pdf`).then(() => toast.success(`Downloaded FNF-${fnf.id}.pdf`)).catch((e) => toast.error(e?.message || 'PDF download failed'))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg cursor-pointer"
+                    title="Download Settlement Letter PDF"
+                  >
+                    <Download className="w-3.5 h-3.5 text-indigo-600" /> PDF
+                  </button>
+
+                  {!(fnf as any).accountingVoucherRef && fnf.paymentStatus !== 'Paid' && (
+                    <button
+                      disabled={busyId === fnf.id}
+                      onClick={async () => {
+                        setBusyId(fnf.id);
+                        try {
+                          await request(`/full-final-settlements/${fnf.id}/post-accounting/`, { method: 'POST' });
+                          toast.success(`Posted Journal Voucher FNF-${fnf.id} to Accounts!`);
+                          await loadSettlements();
+                        } catch (e: any) {
+                          toast.error(e?.message || 'Failed to post to Accounting.');
+                        } finally {
+                          setBusyId('');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Landmark className="w-3.5 h-3.5" /> Post to Accounts
+                    </button>
+                  )}
+
+                  {(fnf as any).accountingVoucherRef && fnf.paymentStatus !== 'Paid' && (
+                    <button
+                      disabled={busyId === fnf.id}
+                      onClick={() => { setPayModalFnf(fnf); setPayRef(''); }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Wallet className="w-3.5 h-3.5" /> Mark Paid
+                    </button>
+                  )}
+
+                  <button
                     onClick={() => setDeleteConfirmId(fnf.id)}
-                    className="p-1.5 text-[color:var(--crm-text-secondary)] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                    className="p-1.5 text-[color:var(--crm-text-secondary)] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                     title="Delete settlement calculation"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -672,6 +798,17 @@ export default function FullAndFinalSettlementPage() {
                     <span className="text-[color:var(--crm-text-secondary)] block">Last Working Date:</span>
                     <span className="text-amber-800 font-semibold">{formData.lastWorkingDate}</span>
                   </div>
+                  {calcMeta.dailyRate > 0 && (
+                    <div className="col-span-full text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1">
+                      Saved Salary Structure: ₹{calcMeta.monthlyGross.toLocaleString('en-IN')}/month ÷ 30 = <b>₹{calcMeta.dailyRate.toLocaleString('en-IN')}/day</b>
+                      {calcMeta.note ? ` · ${calcMeta.note}` : ''}
+                    </div>
+                  )}
+                  {calcMeta.dailyRate === 0 && calcMeta.note && (
+                    <div className="col-span-full text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                      {calcMeta.note}
+                    </div>
+                  )}
                 </div>
               ) : null}
 
@@ -691,7 +828,7 @@ export default function FullAndFinalSettlementPage() {
                         value={formData.pendingSalaryDays}
                         onChange={(e) => {
                           const d = Number(e.target.value);
-                          const amt = d * 2333;
+                          const amt = Math.round(d * calcMeta.dailyRate);
                           setFormData({ ...formData, pendingSalaryDays: d, pendingSalaryAmount: amt });
                         }}
                         className="w-full px-2.5 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded text-xs"
@@ -716,7 +853,7 @@ export default function FullAndFinalSettlementPage() {
                         value={formData.leaveEncashmentDays}
                         onChange={(e) => {
                           const d = Number(e.target.value);
-                          const amt = d * 2000;
+                          const amt = Math.round(d * calcMeta.dailyRate);
                           setFormData({ ...formData, leaveEncashmentDays: d, leaveEncashmentAmount: amt });
                         }}
                         className="w-full px-2.5 py-1.5 bg-white border border-[color:var(--crm-border-default)] rounded text-xs"
@@ -900,6 +1037,62 @@ export default function FullAndFinalSettlementPage() {
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-lg shadow transition"
               >
                 Yes, Delete Record
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {payModalFnf && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-sm p-5 space-y-3 shadow-2xl text-xs">
+            <h3 className="text-sm font-bold text-slate-900">Pay F&amp;F — {payModalFnf.employeeName}</h3>
+            <p className="text-slate-500">Ref: {payModalFnf.id} · Net ₹{Number(payModalFnf.netFinalPayable || 0).toLocaleString('en-IN')}</p>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">Mode</label>
+              <select className="w-full px-3 py-2 border border-slate-200 rounded-lg" value={payMode} onChange={(e) => {
+                const m = e.target.value;
+                setPayMode(m);
+                const pick = payAccts.find((a) => (m === 'Cash' ? a.isCash : !a.isCash));
+                if (pick) setPayBank(pick.value);
+              }}>
+                {['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">{payMode === 'Cash' ? 'Cash Account' : 'Bank Account'}</label>
+              <select className="w-full px-3 py-2 border border-slate-200 rounded-lg" value={payBank} onChange={(e) => setPayBank(e.target.value)}>
+                {(payAccts.filter((a) => (payMode === 'Cash' ? a.isCash : !a.isCash)).length ? payAccts.filter((a) => (payMode === 'Cash' ? a.isCash : !a.isCash)) : payAccts).map((a) => (
+                  <option key={a.value} value={a.value}>{a.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-600 mb-1">UTR / Reference</label>
+              <input className="w-full px-3 py-2 border border-slate-200 rounded-lg" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setPayModalFnf(null)} className="px-3 py-1.5 border border-slate-200 rounded-lg cursor-pointer">Cancel</button>
+              <button
+                disabled={busyId === payModalFnf.id}
+                onClick={async () => {
+                  setBusyId(payModalFnf.id);
+                  try {
+                    await request(`/full-final-settlements/${payModalFnf.id}/mark-paid/`, {
+                      method: 'POST',
+                      body: JSON.stringify({ paymentMode: payMode, bankLedger: payBank, paymentRef: payRef }),
+                    });
+                    toast.success(`F&F ${payModalFnf.id} marked Paid from ${payBank}!`);
+                    setPayModalFnf(null);
+                    await loadSettlements();
+                  } catch (e: any) {
+                    toast.error(e?.message || 'Could not mark F&F as paid.');
+                  } finally {
+                    setBusyId('');
+                  }
+                }}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer disabled:opacity-50"
+              >
+                Confirm Payment
               </button>
             </div>
           </div>

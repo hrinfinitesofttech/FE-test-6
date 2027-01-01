@@ -219,7 +219,11 @@ export default function SalaryStructuresPage() {
                       <td className="px-3 text-right font-mono font-bold">{money(gross(r))}</td>
                       {numCell(r, 'tdsMonthly')}
                       {chk(r, 'pfApplicable')}{chk(r, 'esiApplicable')}{chk(r, 'ptApplicable')}{chk(r, 'overtimeEligible')}
-                      <td className="px-3 text-right font-mono text-emerald-700 font-bold">{r.hasStructure && !dirty ? money(r.netSalary) : <span className="text-slate-300">{dirty ? 'unsaved' : '—'}</span>}</td>
+                      <td className="px-3 text-right font-mono text-emerald-700 font-bold">
+                        {r.hasStructure && !dirty ? money(r.netSalary) : dirty ? (
+                          <span className="text-amber-700 text-[11px]" title="Click Save changes to compute exact PF/ESI/PT & Net">~{money(gross(r) - Number(r.tdsMonthly || 0))} <span className="font-sans font-normal text-[9px]">est</span></span>
+                        ) : <span className="text-slate-300">—</span>}
+                      </td>
                       <td className="px-2"><button className={btn} onClick={() => setDetail(r.employeeId)} title="UAN, ESI no, PAN, effective date"><Settings2 className="w-3.5 h-3.5" /></button></td>
                     </tr>
                   );

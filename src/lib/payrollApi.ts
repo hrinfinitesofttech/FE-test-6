@@ -19,6 +19,7 @@ export const payrollApi = {
   markPaid: (id: string, body: any) => post(`/payroll-records/${id}/mark-paid/`, body),
   markPaidMonth: (period: string, body: any) => post('/payroll-records/mark-paid-month/', { period, ...body }),
   summary: (period: string) => get(`/payroll-records/summary/?period=${period}`),
+  availablePeriods: () => get<{ period: string; label: string; count: number }[]>('/payroll-records/available-periods/'),
   trend: () => get<any[]>('/payroll-records/trend/'),
   settings: () => get('/payroll-records/settings/'),
   saveSettings: (body: any) => post('/payroll-records/settings/', body),

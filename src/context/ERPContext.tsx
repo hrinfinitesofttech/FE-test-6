@@ -585,7 +585,7 @@ interface ERPContextType {
 
   employees: Employee[];
   /** Resolves false (after telling the user why) when the server refused the record. */
-  addEmployee: (emp: Omit<Employee, 'id'>) => Promise<boolean>;
+  addEmployee: (emp: Omit<Employee, 'id'> & { id?: string }, alreadySaved?: boolean) => Promise<boolean>;
   updateEmployee: (id: string, emp: Partial<Employee>) => Promise<boolean>;
   deleteEmployee: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   deactivateEmployee: (id: string) => Promise<{ success: boolean; message?: string; error?: string }>;
@@ -6337,9 +6337,25 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
 
   // Employee CRUD
-  const addEmployee = (emp: Omit<Employee, 'id'> & { id?: string }) => {
+  const addEmployee = (emp: Omit<Employee, 'id'> & { id?: string }, alreadySaved = false) => {
     let finish: (ok: boolean) => void = () => {};
     const saved = new Promise<boolean>((resolve) => { finish = resolve; });
+    if (alreadySaved && emp.id) {
+      setEmployees((prev) => {
+        const cleanPrev = deduplicateEmployees(prev);
+        const existingIndex = cleanPrev.findIndex((e) => e.id === emp.id);
+        const row: Employee = {
+          ...emp,
+          id: emp.id!,
+          name: emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Staff',
+        };
+        return existingIndex !== -1
+          ? cleanPrev.map((e, idx) => (idx === existingIndex ? { ...e, ...row } : e))
+          : [row, ...cleanPrev];
+      });
+      finish(true);
+      return saved;
+    }
     setEmployees((prev) => {
       const cleanPrev = deduplicateEmployees(prev);
       // Check if employee already exists by ID, username, or email

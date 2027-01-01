@@ -53,7 +53,11 @@ export default function WageSheetPage() {
           <button className={btnGhost} onClick={() => setModal('rates')}><IndianRupee className="w-3.5 h-3.5" /> Daily rates</button>
           <button className={btnPrimary} onClick={() => setModal('advance')}><HandCoins className="w-3.5 h-3.5" /> Give kharchi</button>
           <button className={btnGhost} onClick={() => setModal('settings')}><Settings2 className="w-3.5 h-3.5" /> Rules</button>
-          <button className={btnGhost} onClick={() => exportSheet(month, rows)}><Download className="w-3.5 h-3.5" /> Excel</button>
+          <button className={btnGhost} disabled={!rows.length} onClick={() => {
+            if (!rows.length) { toast.warning('No wage sheet rows to export.'); return; }
+            exportSheet(month, rows);
+            toast.success(`Downloaded wage_sheet_${month}.csv (${rows.length} rows)`);
+          }}><Download className="w-3.5 h-3.5" /> Excel / CSV</button>
           <button className={btnGhost} onClick={() => printSheet(month, rows) || toast.error('Allow pop-ups to print')}><Printer className="w-3.5 h-3.5" /> Print</button>
         </div>
       )}
@@ -110,7 +114,7 @@ export default function WageSheetPage() {
                     <button className="font-bold text-left text-crm-brand-700 hover:underline" onClick={() => setOpen(r.employeeId)}>{r.name}</button>
                     <div className="text-slate-500">{r.department}</div>
                   </td>
-                  <td className={num}>{r.dailyRate ? <>{rupees(r.dailyRate)}<div className="text-slate-400">{rupees(r.hourRate)}/hr</div></> : <span className="text-amber-700 font-bold">Not set</span>}</td>
+                  <td className={num}>{r.dailyRate ? <>{rupees(r.dailyRate)}<div className="text-slate-400">{rupees(r.hourRate)}/hr</div></> : <><span className="text-amber-700 font-bold">Not set</span>{r.suggestedRate > 0 && <div className="text-[10px] text-slate-400">Est: {rupees(r.suggestedRate)}/d</div>}</>}</td>
                   <td className={num}>{r.presentDays}{r.missingDays.length > 0 && <div className="text-amber-700 font-bold">{r.missingDays.length} missing</div>}</td>
                   <td className={num}>{hm(r.normalHours)}</td>
                   <td className={`${num} font-bold text-indigo-700`}>{hm(r.otHours)}</td>

@@ -183,6 +183,7 @@ export default function MonthlyPayrollPage() {
                     {paged.slice.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50/60">
                         <td className="px-4 py-2.5"><div className="font-bold text-slate-900">{r.employeeName}</div><div className="text-[11px] text-slate-400">{r.employeeId} · {r.department}</div>
+                          {(r.makerName || r.approverName) && <div className="text-[10px] text-slate-500 mt-0.5">{r.makerName ? `By: ${r.makerName}` : ''}{r.makerName && r.approverName ? ' · ' : ''}{r.approverName ? `Approver: ${r.approverName}` : ''}</div>}
                           {(r.calcNotes || []).length > 0 && <div className="text-[10px] text-amber-700 mt-0.5">⚠ {(r.calcNotes || []).length} note(s)</div>}</td>
                         <td className="px-4 py-2.5 font-mono text-[11px]"><div className="text-emerald-700 font-semibold">Paid {n(r.paidDays)}/{n(r.calendarDays)}</div>{n(r.lossOfPayDays) > 0 && <div className="text-rose-600">LOP {n(r.lossOfPayDays)}</div>}{n(r.overtimeHours) > 0 && <div className="text-amber-700">OT {n(r.overtimeHours)}h</div>}</td>
                         <td className="px-4 py-2.5 text-right font-mono">{money(r.grossEarnings)}</td>
@@ -277,12 +278,23 @@ function BreakdownModal({ r, onClose }: { r: any; onClose: () => void }) {
 
 function AdjustModal({ r, onClose, onSaved }: { r: any; onClose: () => void; onSaved: () => void }) {
   const [oe, setOe] = useState(r.oe), [od, setOd] = useState(r.od), [tds, setTds] = useState(r.tds), [remarks, setRemarks] = useState(r.remarks);
+  const [loan, setLoan] = useState(String(n(r.loanAdvanceRecovery)));
   const [busy, setBusy] = useState(false);
-  const save = async () => {
-    if ([oe, od, tds].some((v) => !isFinite(Number(v)) || Number(v) < 0)) return toast.error('Amounts must be zero or more');
+  const save = async (deferLoan = false) => {
+    if ([oe, od, tds, loan].some((v) => !isFinite(Number(v)) || Number(v) < 0)) return toast.error('Amounts must be zero or more');
     setBusy(true);
-    try { await payrollApi.adjust(r.id, { otherEarnings: Number(oe), otherDeductions: Number(od), tdsDeduction: Number(tds), remarks }); toast.success('Adjustment saved — totals recalculated'); onSaved(); }
-    catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
+    try {
+      await payrollApi.adjust(r.id, {
+        otherEarnings: Number(oe),
+        otherDeductions: Number(od),
+        tdsDeduction: Number(tds),
+        loanAdvanceRecovery: deferLoan ? 0 : Number(loan),
+        deferLoan,
+        remarks,
+      });
+      toast.success(deferLoan ? 'Loan EMI deferred — totals recalculated' : 'Adjustment saved — totals recalculated');
+      onSaved();
+    } catch (e) { toast.error(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal title={`Adjust — ${r.employeeName}`} onClose={onClose}>
@@ -290,9 +302,17 @@ function AdjustModal({ r, onClose, onSaved }: { r: any; onClose: () => void; onS
         <Field label="Other earnings (bonus, arrears) ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={oe} onChange={(e) => setOe(e.target.value)} /></Field>
         <Field label="Other deductions (canteen, fines) ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={od} onChange={(e) => setOd(e.target.value)} /></Field>
         <Field label="TDS this month ₹"><NumInput type="number" min={0} className={`${inputCls} w-full`} value={tds} onChange={(e) => setTds(e.target.value)} /></Field>
+        <Field label="Loan / Advance EMI recovery ₹">
+          <div className="flex items-center gap-2">
+            <NumInput type="number" min={0} className={`${inputCls} flex-1`} value={loan} onChange={(e) => setLoan(e.target.value)} />
+            {n(r.loanAdvanceRecovery) > 0 && (
+              <button type="button" className={btn} disabled={busy} onClick={() => save(true)}>Defer EMI (₹0)</button>
+            )}
+          </div>
+        </Field>
         <Field label="Remarks (printed for HR reference)"><textarea rows={2} className={`${inputCls} w-full`} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field>
-        <p className="text-[11px] text-slate-500">PF/ESI/PT are recalculated on the new gross. Adjustments survive “Recalculate drafts”.</p>
-        <div className="flex justify-end gap-2"><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
+        <p className="text-[11px] text-slate-500">PF/ESI/PT are recalculated on the new gross. Deferring loan EMI keeps the loan open for future months.</p>
+        <div className="flex justify-end gap-2"><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} onClick={() => save(false)} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </div>
     </Modal>
   );
@@ -301,7 +321,53 @@ function AdjustModal({ r, onClose, onSaved }: { r: any; onClose: () => void; onS
 function PayModal({ target, period, count, onClose, onDone }: { target: any; period: string; count: number; onClose: () => void; onDone: () => void }) {
   const all = target === 'ALL';
   const [mode, setMode] = useState('Bank Transfer'), [ref, setRef] = useState(''), [date, setDate] = useState(localISO()), [bank, setBank] = useState('');
+  const [accounts, setAccounts] = useState<{ label: string; value: string; isCash: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    import('../../../lib/apiClient').then(({ request }) => {
+      Promise.allSettled([request<any>('/bank-accounts/?page_size=200', {}, true), request<any>('/ledgers/?page_size=500', {}, true)])
+        .then(([baRes, ledRes]) => {
+          if (!active) return;
+          const opts: { label: string; value: string; isCash: boolean }[] = [];
+          const seen = new Set<string>();
+          const add = (label: string, value: string, isCash: boolean) => {
+            const k = value.trim().toLowerCase();
+            if (!k || seen.has(k)) return;
+            seen.add(k);
+            opts.push({ label, value, isCash });
+          };
+          const baList = baRes.status === 'fulfilled' ? asList(baRes.value) : [];
+          baList.forEach((b: any) => {
+            const isCash = String(b.accountType || b.account_type || '').toLowerCase().includes('cash');
+            const name = b.accountName || b.account_name || b.bankName || b.bank_name || b.id;
+            const bal = b.currentBalance ?? b.current_balance;
+            add(`${name}${bal !== undefined ? ` (₹${money(bal, false)})` : ''}`, name, isCash);
+          });
+          const ledList = ledRes.status === 'fulfilled' ? asList(ledRes.value) : [];
+          ledList.forEach((l: any) => {
+            const g = String(l.groupName || l.group_name || l.group?.name || '').toLowerCase();
+            if (g.includes('bank') || g.includes('cash')) {
+              const name = l.name || '';
+              if (name) add(name, name, g.includes('cash'));
+            }
+          });
+          if (!opts.length) {
+            add('Bank Account (Main)', 'Bank Account (Main)', false);
+            add('Cash-in-hand', 'Cash-in-hand', true);
+          }
+          setAccounts(opts);
+          const def = opts.find((o) => !o.isCash) || opts[0];
+          if (def) setBank(def.value);
+        });
+    });
+    return () => { active = false; };
+  }, []);
+
+  const filteredAccounts = accounts.filter((a) => (mode === 'Cash' ? a.isCash : !a.isCash));
+  const displayAccounts = filteredAccounts.length ? filteredAccounts : accounts;
+
   const submit = async () => {
     setBusy(true);
     const body = { paidDate: date, paymentMode: mode, paymentRef: ref, bankLedger: bank };
@@ -315,10 +381,23 @@ function PayModal({ target, period, count, onClose, onDone }: { target: any; per
     <Modal title={all ? `Pay all approved salaries (${count})` : `Pay ${target.employeeName} — ₹ ${money(target.netSalary, false)}`} onClose={onClose}>
       <div className="space-y-3">
         <Field label="Payment date"><DateInput max={localISO()} className={`${inputCls} w-full`} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="Mode"><select className={`${inputCls} w-full`} value={mode} onChange={(e) => setMode(e.target.value)}>{['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}</select></Field>
-        {mode !== 'Cash' && <Field label="Bank account used (ledger name, optional)"><input className={`${inputCls} w-full`} value={bank} onChange={(e) => setBank(e.target.value)} placeholder="Bank Account (Main)" /></Field>}
+        <Field label="Mode">
+          <select className={`${inputCls} w-full`} value={mode} onChange={(e) => {
+            const nextMode = e.target.value;
+            setMode(nextMode);
+            const match = accounts.find((a) => (nextMode === 'Cash' ? a.isCash : !a.isCash));
+            if (match) setBank(match.value);
+          }}>
+            {['Bank Transfer', 'Cheque', 'UPI', 'Cash'].map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </Field>
+        <Field label={mode === 'Cash' ? 'Cash Account / Ledger' : 'Bank Account / Ledger'}>
+          <select className={`${inputCls} w-full`} value={bank} onChange={(e) => setBank(e.target.value)}>
+            {displayAccounts.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+          </select>
+        </Field>
         <Field label="Batch / UTR / cheque reference"><input className={`${inputCls} w-full`} value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
-        <p className="text-[11px] text-slate-500">Posts “Salary Payable → Bank/Cash” in Accounts. This cannot be undone from here.</p>
+        <p className="text-[11px] text-slate-500">Posts “Salary Payable → {bank || (mode === 'Cash' ? 'Cash-in-hand' : 'Bank')}” in Accounts and updates the bank/cash balance immediately.</p>
         <div className="flex justify-end gap-2"><button className={btn} onClick={onClose}>Cancel</button><button className={btnPrimary} onClick={submit} disabled={busy}>{busy ? 'Posting…' : 'Confirm payment'}</button></div>
       </div>
     </Modal>

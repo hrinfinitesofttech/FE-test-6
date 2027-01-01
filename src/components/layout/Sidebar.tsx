@@ -1745,7 +1745,7 @@ export function Sidebar() {
               {pageVisible('/hr/wage-sheet') && (
 <Link href="/hr/wage-sheet" className={subNavItemClass('/hr/wage-sheet')}>
                 <Banknote className="w-3.5 h-3.5 flex-shrink-0 text-[color:var(--crm-text-tertiary)] group-hover:text-[color:var(--crm-text-primary)] transition-colors" />
-                {!sidebarCollapsed && <span>Wage Sheet (પગાર)</span>}
+                {!sidebarCollapsed && <span>Wage Sheet (Daily)</span>}
               </Link>
 )}
               {pageVisible('/hr/salary-structures') && (

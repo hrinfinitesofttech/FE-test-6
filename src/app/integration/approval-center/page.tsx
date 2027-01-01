@@ -103,6 +103,8 @@ export default function ApprovalCenterPage() {
       'Design Approval',
       'BOM',
       'Leave',
+      'Attendance Correction',
+      'Payroll',
       'Invoice',
       'Sales Order',
       'Material Issue',

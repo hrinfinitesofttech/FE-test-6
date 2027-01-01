@@ -52,7 +52,8 @@ export default function AddEmployeePage() {
     reportingManagerId: '',
     joiningDate: todayStr,
     employmentType: 'full_time' as 'full_time' | 'contract' | 'probation',
-    status: 'Active',
+    status: 'active',
+    erpLogin: true,
     username: '',
     password: '',
     canAssignTasks: false,
@@ -153,7 +154,8 @@ export default function AddEmployeePage() {
         joiningDate: form.joiningDate,
         joinedDate: form.joiningDate,
         employmentType: form.employmentType,
-        status: form.status,
+        status: (form.status || 'active').toLowerCase(),
+        erpLogin: form.erpLogin,
         username: form.username.trim(),
         password: form.password,
         canAssignTasks: form.canAssignTasks,
@@ -368,6 +370,17 @@ export default function AddEmployeePage() {
 
       {/* SECTION 3: SYSTEM CREDENTIALS & ACCESS */}
       <ERPFormSection title="3. System Credentials & ERP Module Access">
+        <div className="mb-4 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-blue-900">Create ERP Login (show in Users &amp; Employees)</p>
+            <p className="text-[11px] text-blue-700">When enabled, this employee gets a login account and appears in Settings → Users &amp; Employees immediately.</p>
+          </div>
+          <ERPCheckbox
+            label="Enabled"
+            checked={form.erpLogin}
+            onChange={v => setForm({ ...form, erpLogin: v })}
+          />
+        </div>
         <ERPFormGrid>
           <ERPInput
             label="ERP Username / Login ID"

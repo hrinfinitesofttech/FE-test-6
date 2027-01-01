@@ -246,7 +246,7 @@ export default function EarlyCheckoutPage() {
     <div className="p-6 space-y-6 bg-white min-h-screen text-[color:var(--crm-text-primary)]">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-600 text-white rounded-xl shadow-2xl border border-emerald-400 animate-bounce">
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 px-4 py-3 bg-emerald-600 text-white rounded-xl shadow-xl border border-emerald-400">
           <CheckCircle2 className="w-5 h-5 text-white flex-shrink-0" />
           <span className="text-sm font-semibold">{toastMessage}</span>
           <button onClick={() => setToastMessage(null)} className="ml-2 text-white/80 hover:text-white">

@@ -31,13 +31,19 @@ export default function SalaryRegisterPage() {
   const [period, setPeriod] = useState(currentPeriod());
   const [unit, setUnit] = useState('');
   const [data, setData] = useState<any>(null);
+  const [availPeriods, setAvailPeriods] = useState<{ period: string; label: string; count: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      setData(await request<any>(`/payroll-records/register/?period=${period}${unit ? `&location=${encodeURIComponent(unit)}` : ''}`, {}, true));
+      const [reg, ap] = await Promise.all([
+        request<any>(`/payroll-records/register/?period=${period}${unit ? `&location=${encodeURIComponent(unit)}` : ''}`, {}, true),
+        request<any>('/payroll-records/available-periods/', {}, true).catch(() => []),
+      ]);
+      setData(reg);
+      setAvailPeriods(Array.isArray(ap) ? ap : []);
     } catch (e) { setData(null); setError(errorText(e, 'Could not load the salary register')); } finally { setLoading(false); }
   }, [period, unit]);
   useEffect(() => { load(); }, [load]);
@@ -72,9 +78,19 @@ export default function SalaryRegisterPage() {
       </div>
 
       {loading ? <Loading /> : error ? <ErrorBanner msg={error} retry={load} /> : !data?.rows?.length ? (
-        <div className={`${card} p-12 text-center text-xs text-slate-500`}>
+        <div className={`${card} p-12 text-center text-xs text-slate-500 space-y-2`}>
           <p className="font-bold text-slate-700">No payroll for {periodLabel(period)}</p>
-          <p className="mt-1">Run the month first: HR → Monthly Payroll.</p>
+          <p>Run the month first: HR → Monthly Payroll.</p>
+          {availPeriods.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <span className="text-[11px] text-slate-400">Available months:</span>
+              {availPeriods.slice(0, 4).map((p) => (
+                <button key={p.period} onClick={() => setPeriod(p.period)} className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px] hover:bg-indigo-100 cursor-pointer">
+                  {p.label} ({p.count})
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div id="printable-salary-register" className={`${card} overflow-x-auto bg-white`}>

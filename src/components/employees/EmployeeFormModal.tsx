@@ -270,21 +270,31 @@ export function EmployeeFormModal({
     }));
   };
 
+  const nameRegex = new RegExp("^[\\p{L}\\p{M}\\s.'-]+$", 'u');
+  const validateNameField = (field: 'firstName' | 'lastName', val: string) => {
+    const trimmed = val.trim();
+    if (field === 'firstName') {
+      if (!trimmed) return 'First name is required.';
+      if (!nameRegex.test(trimmed)) return 'Numbers and symbols are not allowed.';
+      if (trimmed.length < 2) return 'At least 2 characters.';
+      return '';
+    }
+    if (trimmed && !nameRegex.test(trimmed)) return 'Numbers and symbols are not allowed.';
+    return '';
+  };
+
   const validate = () => {
     const errs: Record<string, string> = {};
     // Names like "Mr. Hardik", "D'Souza", "Anne-Marie" or Gujarati script are valid
-    const nameRegex = new RegExp("^[\\p{L}\\p{M}\\s.'-]+$", 'u');
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-    const fn = formData.firstName.trim();
-    if (!fn) errs.firstName = 'First name is required.';
-    else if (!nameRegex.test(fn)) errs.firstName = 'Numbers and symbols are not allowed.';
-    else if (fn.length < 2) errs.firstName = 'At least 2 characters.';
+    const fnErr = validateNameField('firstName', formData.firstName);
+    if (fnErr) errs.firstName = fnErr;
 
     // Only First Name is mandatory. Everything else is optional,
     // but if a value IS entered it must still be well-formed.
-    const ln = formData.lastName.trim();
-    if (ln && !nameRegex.test(ln)) errs.lastName = 'Numbers and symbols are not allowed.';
+    const lnErr = validateNameField('lastName', formData.lastName);
+    if (lnErr) errs.lastName = lnErr;
 
     const cleanMobile = formData.mobile.replace(/\D/g, '');
     if (cleanMobile && cleanMobile.length !== 10) errs.mobile = 'Must be exactly 10 digits.';
@@ -349,7 +359,7 @@ export function EmployeeFormModal({
         onClose();
       } else {
         const res = await api.employees.create(payload);
-        addEmployee(res);
+        (addEmployee as any)(res, true); // already persisted on server — skip duplicate POST
         onSaved(res);
         onClose();
       }
@@ -423,7 +433,19 @@ export function EmployeeFormModal({
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              type="button"
+              onClick={() => {
+                const target = tab.id as 'personal' | 'employment' | 'login' | 'access';
+                if (activeTab === 'personal' && target !== 'personal') {
+                  const fnErr = validateNameField('firstName', formData.firstName);
+                  const lnErr = validateNameField('lastName', formData.lastName);
+                  if (fnErr || lnErr) {
+                    setErrors((prev) => ({ ...prev, firstName: fnErr, lastName: lnErr }));
+                    return;
+                  }
+                }
+                setActiveTab(target);
+              }}
               className={cn(
                 'px-4 py-2 text-xs font-semibold rounded-t-lg transition-colors border-b-2',
                 activeTab === tab.id
@@ -465,7 +487,13 @@ export function EmployeeFormModal({
                 <input
                   type="text"
                   value={formData.firstName}
-                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFormData({ ...formData, firstName: v });
+                    const msg = v.trim() ? validateNameField('firstName', v) : '';
+                    setErrors((prev) => ({ ...prev, firstName: msg }));
+                  }}
+                  onBlur={() => setErrors((prev) => ({ ...prev, firstName: validateNameField('firstName', formData.firstName) }))}
                   placeholder="e.g. Ramesh"
                   className={cn(
                     'w-full px-3 py-2 text-xs border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-crm-brand-700',
@@ -482,7 +510,12 @@ export function EmployeeFormModal({
                 <input
                   type="text"
                   value={formData.lastName}
-                  onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFormData({ ...formData, lastName: v });
+                    setErrors((prev) => ({ ...prev, lastName: validateNameField('lastName', v) }));
+                  }}
+                  onBlur={() => setErrors((prev) => ({ ...prev, lastName: validateNameField('lastName', formData.lastName) }))}
                   placeholder="e.g. Patel"
                   className={cn(
                     'w-full px-3 py-2 text-xs border rounded-lg focus:outline-hidden focus:ring-2 focus:ring-crm-brand-700',
@@ -889,21 +922,55 @@ export function EmployeeFormModal({
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2 text-xs font-semibold text-white bg-crm-brand-800 hover:bg-crm-brand-900 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Saving...
-                </>
-              ) : (
-                <>
-                  <Save className="w-3.5 h-3.5" /> {isEditing ? 'Save Changes' : 'Create Employee'}
-                </>
+            <div className="flex items-center gap-2">
+              {activeTab !== 'personal' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const order: Array<'personal' | 'employment' | 'login' | 'access'> = ['personal', 'employment', 'login', 'access'];
+                    setActiveTab(order[Math.max(0, order.indexOf(activeTab) - 1)]);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-stone-700 border border-stone-300 hover:bg-stone-100 rounded-lg transition-colors"
+                >
+                  Back
+                </button>
               )}
-            </button>
+              {activeTab !== 'access' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeTab === 'personal') {
+                      const fnErr = validateNameField('firstName', formData.firstName);
+                      const lnErr = validateNameField('lastName', formData.lastName);
+                      if (fnErr || lnErr) {
+                        setErrors((prev) => ({ ...prev, firstName: fnErr, lastName: lnErr }));
+                        return;
+                      }
+                    }
+                    const order: Array<'personal' | 'employment' | 'login' | 'access'> = ['personal', 'employment', 'login', 'access'];
+                    setActiveTab(order[Math.min(order.length - 1, order.indexOf(activeTab) + 1)]);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-stone-700 bg-stone-100 hover:bg-stone-200 rounded-lg transition-colors"
+                >
+                  Next Step
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-5 py-2 text-xs font-semibold text-white bg-crm-brand-800 hover:bg-crm-brand-900 rounded-lg shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isSubmitting ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" /> {isEditing ? 'Save Changes' : 'Create Employee'}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

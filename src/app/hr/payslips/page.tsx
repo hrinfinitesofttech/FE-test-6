@@ -24,7 +24,7 @@ export default function PayslipsPage() {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const list = asList(await payrollApi.list(period)).filter((r) => r.status !== 'Draft');
+      const list = asList(await payrollApi.list(period)).filter((r) => r.status !== 'Draft' && (!r.periodYm || r.periodYm === period));
       setRows(list);
       setSel((cur) => (list.some((r) => r.id === cur) ? cur : list[0]?.id || ''));
     } catch (e) { setError(errorText(e, 'Could not load payslips')); } finally { setLoading(false); }

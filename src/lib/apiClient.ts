@@ -2322,7 +2322,7 @@ export const api = {
       },
       create: (data: any) => request<any>('/attendance-regularizations/', { method: 'POST', body: JSON.stringify(data) }),
       approve: (id: string) => request<any>(`/attendance-regularizations/${id}/approve/`, { method: 'POST' }),
-      reject: (id: string) => request<any>(`/attendance-regularizations/${id}/reject/`, { method: 'POST' }),
+      reject: (id: string, data?: any) => request<any>(`/attendance-regularizations/${id}/reject/`, { method: 'POST', body: JSON.stringify(data || {}) }),
     },
     salaryStructures: () => request<any[]>('/salary-structures/'),
     payroll: {

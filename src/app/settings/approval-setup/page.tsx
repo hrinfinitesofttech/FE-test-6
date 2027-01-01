@@ -176,7 +176,7 @@ export default function ApprovalSetupPage() {
   return (
     <div className="p-4 space-y-3">
       <Header title="Approval Setup" problem={problem}
-        hint="Choose who approves each employee's requests: quotations, purchase requisitions and orders, design, nesting, leave and attendance. Without a choice the department head or admin approves, as before." />
+        hint="Choose who approves each employee's requests: quotations, purchase requisitions and orders, design, nesting, leave, attendance, payroll and full & final settlements. Without a choice the department head or admin approves, as before." />
 
       {people && (() => {
         const deptsWithoutFixed = Array.from(new Set(

@@ -166,37 +166,52 @@ export default function LeaveManagementPage() {
 
   const [newTypeData, setNewTypeData] = useState(initialTypeForm);
 
+  const [selectedBalanceEmpId, setSelectedBalanceEmpId] = useState<string>('');
+  useEffect(() => {
+    if (!selectedBalanceEmpId && currentUser?.id) {
+      setSelectedBalanceEmpId(String(currentUser.id));
+    }
+  }, [currentUser?.id, selectedBalanceEmpId]);
+
+  const asList = (res: any): any[] =>
+    Array.isArray(res) ? res : Array.isArray(res?.results) ? res.results : [];
+
   // Fetch Live Data from Backend
-  const loadLiveData = useCallback(async () => {
+  const loadLiveData = useCallback(async (balanceEmpOverride?: string) => {
     setIsLoading(true);
     setLoadError(null);
+    const balEmp = balanceEmpOverride || selectedBalanceEmpId || currentUser?.id || '';
     try {
       const [typesRes, reqsRes, balancesRes] = await Promise.allSettled([
         api.hr.leaveTypes.list(),
         api.hr.leaves.list(),
-        api.hr.leaveBalances.list(),
+        api.hr.leaveBalances.list(balEmp ? { employeeId: balEmp } : undefined),
       ]);
 
-      if (typesRes.status === 'fulfilled' && Array.isArray(typesRes.value)) {
-        setLiveLeaveTypes(
-          typesRes.value.map((t: any) => ({
-            id: t.id,
-            leaveCode: t.leave_code || t.leaveCode || 'LV',
-            leaveName: t.leave_name || t.leaveName || 'Leave',
-            annualQuota: Number(t.annual_quota ?? t.annualQuota ?? 12),
-            monthlyAccrual: Number(t.monthly_accrual ?? t.monthlyAccrual ?? 1),
-            carryForwardAllowed: Boolean(t.carry_forward_allowed ?? t.carryForwardAllowed),
-            maxConsecutiveDays: Number(t.max_consecutive_days ?? t.maxConsecutiveDays ?? 5),
-            halfDayAllowed: Boolean(t.half_day_allowed ?? t.halfDayAllowed ?? true),
-            attachmentRequired: Boolean(t.attachment_required ?? t.attachmentRequired ?? false),
-            status: t.status || 'Active',
-          }))
-        );
+      if (typesRes.status === 'fulfilled') {
+        const list = asList(typesRes.value);
+        if (list.length > 0) {
+          setLiveLeaveTypes(
+            list.map((t: any) => ({
+              id: t.id,
+              leaveCode: t.leave_code || t.leaveCode || 'LV',
+              leaveName: t.leave_name || t.leaveName || 'Leave',
+              annualQuota: Number(t.annual_quota ?? t.annualQuota ?? 12),
+              monthlyAccrual: Number(t.monthly_accrual ?? t.monthlyAccrual ?? 1),
+              carryForwardAllowed: Boolean(t.carry_forward_allowed ?? t.carryForwardAllowed),
+              maxConsecutiveDays: Number(t.max_consecutive_days ?? t.maxConsecutiveDays ?? 5),
+              halfDayAllowed: Boolean(t.half_day_allowed ?? t.halfDayAllowed ?? true),
+              attachmentRequired: Boolean(t.attachment_required ?? t.attachmentRequired ?? false),
+              status: t.status || 'Active',
+            }))
+          );
+        }
       }
 
-      if (reqsRes.status === 'fulfilled' && Array.isArray(reqsRes.value)) {
+      if (reqsRes.status === 'fulfilled') {
+        const list = asList(reqsRes.value);
         setLiveLeaveRequests(
-          reqsRes.value.map((r: any) => ({
+          list.map((r: any) => ({
             id: r.id,
             leaveNumber: r.leave_number || r.leaveNumber || r.id,
             employeeId: r.employee || r.employee_id || r.employeeId,
@@ -216,15 +231,15 @@ export default function LeaveManagementPage() {
         );
       }
 
-      if (balancesRes.status === 'fulfilled' && Array.isArray(balancesRes.value)) {
-        setLiveLeaveBalances(balancesRes.value);
+      if (balancesRes.status === 'fulfilled') {
+        setLiveLeaveBalances(asList(balancesRes.value));
       }
     } catch (err: any) {
       console.warn('Backend load notice:', err);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [currentUser?.id, selectedBalanceEmpId]);
 
   useEffect(() => {
     loadLiveData();
@@ -328,15 +343,16 @@ export default function LeaveManagementPage() {
     const selectedLeaveType = activeLeaveTypes.find((l) => l.id === formData.leaveTypeId);
     const annualQuota = selectedLeaveType?.annualQuota || 12;
 
-    // Check live balances if present
+    // Check live balances if present (handles both camelCase and snake_case API payloads)
     const balanceRecord = liveLeaveBalances.find(
       (b: any) =>
-        (b.employee === formData.employeeId || b.employee_id === formData.employeeId) &&
-        (b.leave_type === formData.leaveTypeId || b.leave_type_id === formData.leaveTypeId)
+        String(b.employeeId ?? b.employee_id ?? b.employee ?? '') === String(formData.employeeId) &&
+        (String(b.leaveTypeId ?? b.leave_type_id ?? b.leaveType ?? '') === String(formData.leaveTypeId) ||
+          String(b.leaveCode ?? b.leave_code ?? '').toLowerCase() === String(selectedLeaveType?.leaveCode || '').toLowerCase())
     );
 
     const availableBalance = balanceRecord
-      ? Number(balanceRecord.available_balance ?? balanceRecord.availableBalance ?? annualQuota)
+      ? Number(balanceRecord.availableBalance ?? balanceRecord.available_balance ?? annualQuota)
       : annualQuota;
 
     if (calculatedDays > availableBalance) {
@@ -562,7 +578,7 @@ export default function LeaveManagementPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={loadLiveData}
+            onClick={() => loadLiveData()}
             disabled={isLoading}
             className="flex items-center gap-1.5 px-3 py-2 bg-white border border-[color:var(--crm-border-default)] hover:bg-[color:var(--crm-bg-app)] text-[color:var(--crm-text-secondary)] font-semibold text-xs rounded-xl transition shadow-xs cursor-pointer"
             title="Reload live leave records"
@@ -608,22 +624,49 @@ export default function LeaveManagementPage() {
 
       {/* Active Leave Types Quota Grid */}
       <div className="space-y-3">
-        <h2 className="text-xs font-bold text-[color:var(--crm-text-secondary)] uppercase tracking-wider flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-crm-brand-600" /> Active Leave Quotas & Rules ({activeLeaveTypes.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-bold text-[color:var(--crm-text-secondary)] uppercase tracking-wider flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-crm-brand-600" /> Active Leave Quotas &amp; Rules ({activeLeaveTypes.length})
+          </h2>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-slate-500">Viewing balance for:</span>
+            <select
+              value={selectedBalanceEmpId}
+              onChange={(e) => {
+                setSelectedBalanceEmpId(e.target.value);
+                loadLiveData(e.target.value);
+              }}
+              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-emerald-500"
+            >
+              {(availableEmployees || []).map((emp: any) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.username} ({emp.id})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {activeLeaveTypes.map((type) => {
-            // Find live balance for active user or default
+            // Find live balance for selected employee (handles camelCase & snake_case)
+            const targetEmpId = String(selectedBalanceEmpId || currentUser?.id || '');
             const userBalance = liveLeaveBalances.find(
               (b: any) =>
-                (b.employee === currentUser?.id || b.employee_id === currentUser?.id) &&
-                (b.leave_type === type.id || b.leave_type_id === type.id)
+                String(b.employeeId ?? b.employee_id ?? b.employee ?? '') === targetEmpId &&
+                (String(b.leaveTypeId ?? b.leave_type_id ?? b.leaveType ?? '') === String(type.id) ||
+                  String(b.leaveCode ?? b.leave_code ?? '').toLowerCase() === String(type.leaveCode || '').toLowerCase() ||
+                  String(b.leaveName ?? b.leave_name ?? '').toLowerCase() === String(type.leaveName || '').toLowerCase())
             );
 
-            const quota = userBalance ? Number(userBalance.allocated_days ?? type.annualQuota) : type.annualQuota;
-            const used = userBalance ? Number(userBalance.used_days ?? 0) : 0;
-            const available = userBalance ? Number(userBalance.available_balance ?? quota - used) : quota;
+            const quota = userBalance
+              ? Number(userBalance.totalCredited ?? userBalance.total_credited ?? userBalance.allocated_days ?? type.annualQuota)
+              : type.annualQuota;
+            const used = userBalance ? Number(userBalance.used ?? userBalance.used_days ?? 0) : 0;
+            const pending = userBalance ? Number(userBalance.pendingApproval ?? userBalance.pending_approval ?? 0) : 0;
+            const available = userBalance
+              ? Number(userBalance.availableBalance ?? userBalance.available_balance ?? Math.max(0, quota - used - pending))
+              : quota;
 
             return (
               <div
@@ -651,8 +694,8 @@ export default function LeaveManagementPage() {
                   <span className="font-mono font-bold text-emerald-700 text-xs">{available} Days</span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-[color:var(--crm-text-secondary)]">
-                  <span>Used Days:</span>
-                  <span className="font-semibold text-rose-700">{used} Days</span>
+                  <span>Used / Pending:</span>
+                  <span className="font-semibold text-rose-700">{used} Used{pending > 0 ? ` · ${pending} Pending` : ''}</span>
                 </div>
               </div>
             );

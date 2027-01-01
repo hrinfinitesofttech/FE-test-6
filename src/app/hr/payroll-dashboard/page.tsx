@@ -11,12 +11,16 @@ export default function PayrollDashboardPage() {
   const [period, setPeriod] = useState(currentPeriod());
   const [sum, setSum] = useState<any>(null);
   const [trend, setTrend] = useState<any[]>([]);
+  const [availPeriods, setAvailPeriods] = useState<{ period: string; label: string; count: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { const [s, t] = await Promise.all([payrollApi.summary(period), payrollApi.trend()]); setSum(s); setTrend(t); }
+    try {
+      const [s, t, ap] = await Promise.all([payrollApi.summary(period), payrollApi.trend(), payrollApi.availablePeriods().catch(() => [])]);
+      setSum(s); setTrend(t); setAvailPeriods(Array.isArray(ap) ? ap : []);
+    }
     catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }, [period]);
   useEffect(() => { load(); }, [load]);
@@ -42,7 +46,19 @@ export default function PayrollDashboardPage() {
       {loading ? <Loading /> : error ? <ErrorBanner msg={error} retry={load} /> : (
         <>
           {sum.headcount === 0 ? (
-            <div className={`${card} p-10 text-center text-xs text-slate-500`}>No payroll processed for {periodLabel(period)}. <Link className="underline font-bold" href="/hr/monthly-payroll">Run payroll</Link></div>
+            <div className={`${card} p-10 text-center text-xs text-slate-500 space-y-2`}>
+              <p>No payroll processed for <b>{periodLabel(period)}</b>. <Link className="underline font-bold text-indigo-700" href="/hr/monthly-payroll">Run payroll</Link></p>
+              {availPeriods.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <span className="text-[11px] text-slate-400">Available months:</span>
+                  {availPeriods.slice(0, 4).map((p) => (
+                    <button key={p.period} onClick={() => setPeriod(p.period)} className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[11px] hover:bg-indigo-100 cursor-pointer">
+                      {p.label} ({p.count})
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
