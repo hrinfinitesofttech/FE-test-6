@@ -175,8 +175,11 @@ export default function SupplierQuotationsPage() {
   }, [quoteItems]);
 
   const taxTotalCalculated = useMemo(() => {
-    return subTotalCalculated * 0.18;
-  }, [subTotalCalculated]);
+    return quoteItems.reduce((acc, it) => {
+      const rate = Number(it.gstPercentage ?? it.taxPercent ?? 18);
+      return acc + ((Number(it.totalPrice) || 0) * rate) / 100;
+    }, 0);
+  }, [quoteItems]);
 
   const totalAdditionalCharges = useMemo(() => {
     return additionalCharges.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
@@ -468,7 +471,7 @@ export default function SupplierQuotationsPage() {
             {formatCurrency(sq.grandTotal || 0)}
           </div>
           <div className="text-[10px] text-[color:var(--crm-text-tertiary)]">
-            +GST ({formatCurrency(sq.taxTotal || 0)})
+            Incl. GST ({formatCurrency(sq.taxTotal || 0)})
           </div>
         </div>
       ),
@@ -1034,8 +1037,18 @@ export default function SupplierQuotationsPage() {
                     )}
                   </>
                 )}
+                <div className="flex justify-between">
+                  <span className="text-[color:var(--crm-text-tertiary)]">Material Subtotal:</span>
+                  <span className="font-bold text-[color:var(--crm-text-primary)] font-mono">
+                    {formatCurrency(viewQuote.subTotal ?? (viewQuote as any).subtotal ?? Math.max(0, Number(viewQuote.grandTotal || 0) - Number(viewQuote.taxTotal || 0) - Number(viewQuote.otherCharges || 0)))}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[color:var(--crm-text-tertiary)]">GST ({viewQuote.gstTaxRate || 18}%):</span>
+                  <span className="font-bold text-[color:var(--crm-text-primary)] font-mono">{formatCurrency(viewQuote.taxTotal || 0)}</span>
+                </div>
                 <div className="flex justify-between pt-1 border-t border-[color:var(--crm-border-default)]">
-                  <span className="text-sm font-black text-[color:var(--crm-text-primary)]">Grand Total (incl. Taxes):</span>
+                  <span className="text-sm font-black text-[color:var(--crm-text-primary)]">Grand Total (incl. GST):</span>
                   <span className="text-sm font-black text-emerald-800 font-mono">
                     {formatCurrency(viewQuote.grandTotal)}
                   </span>

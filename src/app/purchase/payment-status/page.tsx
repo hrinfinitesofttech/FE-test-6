@@ -37,7 +37,7 @@ export default function PurchasePaymentStatusPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-t border-[color:var(--crm-border-default)]/50">
-                    <td className={td}>{r.supplier_name}</td><td className={td}>{r.po_number || '-'}</td><td className={td}>{r.source_ref}<div className="text-[10px] text-[color:var(--crm-text-secondary)]">{r.source_type}</div></td>
+                    <td className={td}>{r.supplier_name}</td><td className={td}>{r.po_number || '-'}</td><td className={td}>{r.source_ref}<div className="text-[10px] text-[color:var(--crm-text-secondary)]">{r.source_type === 'GRN' ? 'GRN — Awaiting Vendor Bill' : r.source_type}</div></td>
                     <td className={td}>{r.due_date || '-'}</td><td className={`${td} ${num}`}>{inr(r.amount)}</td><td className={`${td} ${num}`}>{inr(r.paid_amount)}</td>
                     <td className={td}><StatusPill s={r.status} />{r.status === 'Rejected' && r.remarks ? <div className="text-[10px] text-red-600 mt-1">{r.remarks}</div> : null}</td>
                     <td className={`${td} font-mono`}>{r.payment_number || '-'}</td>

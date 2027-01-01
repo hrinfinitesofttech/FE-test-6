@@ -1286,7 +1286,7 @@ export default function PurchaseRequestsPage() {
                     <option value="">-- Select Project Reference --</option>
                     {projects.map((p) => (
                       <option key={p.id} value={p.projectNumber || p.id}>
-                        {p.projectNumber || p.id} - {p.projectName} {p.customerName ? `(${p.customerName})` : ''}
+                        {[p.projectNumber || p.jobNumber || p.id, p.projectName || p.productName || (p as any).machineProduct || ''].filter(Boolean).join(' - ')}{p.customerName ? ` (${p.customerName})` : ''}
                       </option>
                     ))}
                   </select>

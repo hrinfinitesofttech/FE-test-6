@@ -563,11 +563,45 @@ function GoodsReceiptContent() {
           );
         }
         if (isPending) {
+          const needsQc = (g as any).inspectionRequired !== 'No';
           return (
-            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 animate-pulse">
-              <Clock className="w-3 h-3 text-crm-brand-600" />
-              Inspection Pending
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+                <Clock className="w-3 h-3 text-crm-brand-600" />
+                Inspection Pending
+              </span>
+              {perms.edit && (
+                needsQc ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQcLines((g.items || []).map((i: any) => {
+                        const qty = Number(i.acceptedQuantity || i.receivedQuantity || i.quantity || 0);
+                        return { itemCode: i.itemCode || i.partNumber || '', itemName: i.itemName || i.description || '', qty, accepted: qty };
+                      }));
+                      setQcGrn(g);
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                    title="Complete QC inspection & add accepted quantity to stock"
+                  >
+                    <CheckCircle className="w-3 h-3" /> Inspect QC
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      inwardGRNToStock(g.grnNumber || g.id);
+                      setSuccessMessage(`Direct inward completed for ${g.grnNumber}! Stock updated.`);
+                      setStockAddedBanner(true);
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                    title="Add received goods directly to stock"
+                  >
+                    <CheckCircle className="w-3 h-3" /> Inward Stock
+                  </button>
+                )
+              )}
+            </div>
           );
         }
         return (

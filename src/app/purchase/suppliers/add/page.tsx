@@ -14,6 +14,7 @@ import {
 } from '../../../../components/ui/ERPFormLayout';
 import { Plus, Trash2, MapPin, Phone, Mail, Building, X } from 'lucide-react';
 import { Supplier } from '../../../../types/purchase';
+import { toast } from '../../../../context/ToastContext';
 
 interface AddressItem {
   id: string;
@@ -86,16 +87,21 @@ export default function CreateVendorMasterPage() {
 
   // Validation & Submission
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [addrModalError, setAddrModalError] = useState('');
+  const [contactModalError, setContactModalError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorSummary, setErrorSummary] = useState('');
 
   const validate = () => {
     const errs: Record<string, string> = {};
+    if (!formData.activity.trim()) {
+      errs.activity = 'Activity is required.';
+    }
     if (!formData.vendorName.trim()) {
       errs.vendorName = 'Vendor Name is required.';
     }
-    if (!formData.creditDays || Number(formData.creditDays) < 0) {
-      errs.creditDays = 'Valid Credit Days is required.';
+    if (formData.creditDays === undefined || formData.creditDays === null || Number.isNaN(Number(formData.creditDays)) || Number(formData.creditDays) < 0) {
+      errs.creditDays = 'Valid Credit Days (0 or more) is required.';
     }
     if (formData.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(formData.pan.trim())) {
       errs.pan = 'Invalid PAN format (e.g. ABCDE1234F).';
@@ -107,50 +113,71 @@ export default function CreateVendorMasterPage() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleAddAddress = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAddr.addressLine.trim() || !newAddr.city.trim()) return;
+  const pushAddress = (keepOpen: boolean) => {
+    if (!newAddr.addressLine.trim() || !newAddr.city.trim()) {
+      setAddrModalError('Please enter Address Line and City.');
+      return;
+    }
+    setAddrModalError('');
     setAddresses((prev) => [
       ...prev,
       {
-        id: `ADDR-${Date.now().toString().slice(-4)}`,
+        id: `ADDR-${Date.now()}-${prev.length + 1}`,
         ...newAddr,
+        addressType: newAddr.addressType || 'Registered Office',
       },
     ]);
     setNewAddr({
-      addressType: 'Branch Office',
+      addressType: '',
       addressLine: '',
-      city: 'Ahmedabad',
-      state: 'Gujarat',
+      city: '',
+      state: '',
       pinCode: '',
     });
-    setShowAddressModal(false);
+    if (!keepOpen) setShowAddressModal(false);
+    else toast.success('Address added. You can enter another address.');
   };
 
-  const handleAddContact = (e: React.FormEvent) => {
+  const handleAddAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newContact.contactPerson.trim() || !newContact.phone.trim()) return;
+    pushAddress(false);
+  };
+
+  const pushContact = (keepOpen: boolean) => {
+    if (!newContact.contactPerson.trim() || !newContact.phone.trim()) {
+      setContactModalError('Please enter Contact Person Name and Phone / Mobile.');
+      return;
+    }
+    setContactModalError('');
     setContacts((prev) => [
       ...prev,
       {
-        id: `CONT-${Date.now().toString().slice(-4)}`,
+        id: `CONT-${Date.now()}-${prev.length + 1}`,
         ...newContact,
       },
     ]);
     setNewContact({
       contactPerson: '',
-      designation: 'Accounts Executive',
+      designation: '',
       phone: '',
       email: '',
     });
-    setShowContactModal(false);
+    if (!keepOpen) setShowContactModal(false);
+    else toast.success('Contact added. You can enter another contact.');
+  };
+
+  const handleAddContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    pushContact(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorSummary('');
     if (!validate()) {
-      setErrorSummary('Please review and resolve the highlighted errors before submitting.');
+      const msg = 'Please fill all required fields (Activity, Vendor Name, Credit Days) and fix highlighted errors.';
+      setErrorSummary(msg);
+      toast.warning(msg);
       return;
     }
 
@@ -184,9 +211,19 @@ export default function CreateVendorMasterPage() {
         gstRetentionApplicable: formData.isGstRetention,
         createdBy: 'darshit.admin',
         approvedBy: 'darshit.admin',
-        approvalStatus: 'Approved',
+        approvalStatus:
+          formData.vendorStatus === 'Approved' || formData.vendorStatus === 'Running'
+            ? 'Approved'
+            : formData.vendorStatus === 'Blacklisted'
+            ? 'Rejected'
+            : 'Pending',
         docStatus: 'Submit',
-        status: 'Approved',
+        status:
+          formData.vendorStatus === 'Approved' || formData.vendorStatus === 'Running'
+            ? 'Approved'
+            : formData.vendorStatus === 'Blacklisted'
+            ? 'Blacklisted'
+            : 'Pending Verification',
         contactPerson: primaryContact?.contactPerson || '',
         phone: primaryContact?.phone || '',
         email: primaryContact?.email || '',
@@ -252,7 +289,11 @@ export default function CreateVendorMasterPage() {
             label="Activity"
             required
             value={formData.activity}
-            onChange={(e) => setFormData({ ...formData, activity: e.target.value })}
+            onChange={(e) => {
+              setFormData({ ...formData, activity: e.target.value });
+              if (errors.activity) setErrors({ ...errors, activity: '' });
+            }}
+            error={errors.activity}
             options={[
               { label: 'Purchase', value: 'Purchase' },
               { label: 'Transport', value: 'Transport' },
@@ -427,8 +468,8 @@ export default function CreateVendorMasterPage() {
 
           {/* Sub-Card 1: Address Details */}
           <ERPSubTableCard
-            title="Address Details"
-            onAdd={() => setShowAddressModal(true)}
+            title={`Address Details (${addresses.length})`}
+            onAdd={() => { setAddrModalError(''); setShowAddressModal(true); }}
             addLabel="+ Add Address"
             isEmpty={addresses.length === 0}
             emptyText="No Records Found"
@@ -472,8 +513,8 @@ export default function CreateVendorMasterPage() {
 
           {/* Sub-Card 2: Contact Details */}
           <ERPSubTableCard
-            title="Contact Details"
-            onAdd={() => setShowContactModal(true)}
+            title={`Contact Details (${contacts.length})`}
+            onAdd={() => { setContactModalError(''); setShowContactModal(true); }}
             addLabel="+ Add Contact"
             isEmpty={contacts.length === 0}
             emptyText="No Records Found"
@@ -571,18 +612,30 @@ export default function CreateVendorMasterPage() {
                 placeholder="e.g. 382445"
               />
             </div>
+            {addrModalError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {addrModalError}
+              </div>
+            )}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#F1F5F9]">
               <button
                 type="button"
                 onClick={() => setShowAddressModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#F1F5F9] rounded-lg transition"
+                className="px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                onClick={() => pushAddress(true)}
+                className="px-3.5 py-2 text-xs font-bold border border-[color:var(--crm-brand-600)] text-[color:var(--crm-brand-600)] hover:bg-blue-50 rounded-lg transition cursor-pointer"
+              >
+                Save &amp; Add Another
+              </button>
+              <button
+                type="button"
                 onClick={handleAddAddress}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-lg transition shadow-xs"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-lg transition shadow-xs cursor-pointer"
               >
                 Add Address
               </button>
@@ -634,18 +687,30 @@ export default function CreateVendorMasterPage() {
                 placeholder="name@vendor.com"
               />
             </div>
+            {contactModalError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                {contactModalError}
+              </div>
+            )}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#F1F5F9]">
               <button
                 type="button"
                 onClick={() => setShowContactModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#F1F5F9] rounded-lg transition"
+                className="px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#F1F5F9] rounded-lg transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                onClick={() => pushContact(true)}
+                className="px-3.5 py-2 text-xs font-bold border border-[color:var(--crm-brand-600)] text-[color:var(--crm-brand-600)] hover:bg-blue-50 rounded-lg transition cursor-pointer"
+              >
+                Save &amp; Add Another
+              </button>
+              <button
+                type="button"
                 onClick={handleAddContact}
-                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-lg transition shadow-xs"
+                className="px-4 py-2 text-xs font-bold bg-[color:var(--crm-brand-600)] hover:bg-[var(--crm-brand-700)] text-white rounded-lg transition shadow-xs cursor-pointer"
               >
                 Add Contact
               </button>

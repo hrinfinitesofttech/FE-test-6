@@ -122,10 +122,28 @@ export default function SupplierMasterListPage() {
       ),
     },
     {
+      key: 'gstin',
+      header: 'GSTIN',
+      cell: (s) => (
+        <span className="font-mono text-[#334155] text-[11px]">
+          {s.gstin || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'pan',
+      header: 'PAN',
+      cell: (s) => (
+        <span className="font-mono text-[#334155] text-[11px]">
+          {s.pan || s.panNumber || '—'}
+        </span>
+      ),
+    },
+    {
       key: 'vendorStatus',
       header: 'VENDOR STATUS',
       cell: (s) => {
-        const vStatus = s.vendorStatus || (s.status === 'Approved' ? 'Running' : 'Under Review');
+        const vStatus = s.vendorStatus || (s.approvalStatus === 'Approved' || s.status === 'Approved' ? 'Running' : 'Under Review');
         return getStatusBadge(vStatus, 'vendor');
       },
     },
@@ -161,7 +179,11 @@ export default function SupplierMasterListPage() {
     {
       key: 'appStatus',
       header: 'APP STATUS',
-      cell: (s) => getStatusBadge(s.approvalStatus || 'Approved', 'app'),
+      cell: (s) => {
+        const vLow = String(s.vendorStatus || '').toLowerCase();
+        const derivedApp = vLow === 'under review' ? 'Pending' : vLow === 'blacklisted' ? 'Rejected' : (s.approvalStatus || 'Approved');
+        return getStatusBadge(derivedApp, 'app');
+      },
     },
     {
       key: 'docStatus',

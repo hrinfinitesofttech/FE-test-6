@@ -1,7 +1,8 @@
 'use client';
 
 import { DateInput } from '@/components/ui/DateInput';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useERP } from '../../../context/ERPContext';
 import {
   CornerUpLeft,
@@ -19,9 +20,39 @@ import { ERPListPageLayout } from '../../../components/ui/ERPListPageLayout';
 import { toast } from '../../../context/ToastContext';
 
 export default function PurchaseReturnsPage() {
-  const { purchaseReturns, purchaseOrders, suppliers, addPurchaseReturn, currentUser } = useERP();
+  const { purchaseReturns, debitNotes, purchaseOrders, suppliers, addPurchaseReturn, currentUser } = useERP();
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+
+  // Merge physical Purchase Returns with Accounting Debit Notes so the register never shows 0 when Debit Notes exist
+  const combinedReturns = useMemo<PurchaseReturn[]>(() => {
+    const existingDnRefs = new Set(
+      (purchaseReturns || []).map((r) => String(r.debitNoteNumber || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const dnRows: PurchaseReturn[] = (debitNotes || [])
+      .filter((dn: any) => {
+        const ref = String(dn.debitNoteNumber || dn.debit_note_number || dn.id || '').trim().toLowerCase();
+        return ref && !existingDnRefs.has(ref);
+      })
+      .map((dn: any) => ({
+        id: dn.id || dn.debitNoteNumber,
+        returnNumber: `ACCT-${dn.debitNoteNumber || dn.id}`,
+        poId: dn.originalInvoiceNumber || dn.purchaseInvoiceNumber || '',
+        poNumber: dn.originalInvoiceNumber || dn.purchaseInvoiceNumber || '—',
+        supplierId: dn.supplierId || '',
+        supplierName: dn.supplierName || 'Supplier',
+        returnDate: dn.debitNoteDate || dn.date || '',
+        debitNoteNumber: dn.debitNoteNumber || dn.id || '',
+        totalReturnAmount: Number(dn.grandTotal ?? dn.totalAmount ?? dn.subTotal ?? 0),
+        reasonForReturn: dn.reason || 'Accounting Debit Note',
+        status: dn.status || 'Issued',
+        actionRequested: 'Debit Note',
+        items: [],
+        createdBy: dn.createdBy || 'Accounts',
+        createdAt: dn.createdAt || dn.debitNoteDate || '',
+      }));
+    return [...(purchaseReturns || []), ...dnRows];
+  }, [purchaseReturns, debitNotes]);
 
   // Form State
   const [selectedPoId, setSelectedPoId] = useState('');
@@ -156,9 +187,9 @@ export default function PurchaseReturnsPage() {
   ];
 
   const handleExport = () => {
-    if (purchaseReturns.length === 0) return;
-    const headers = ['Return Note No', 'Debit Note Ref', 'PO Number', 'Supplier', 'Return Date', 'Action', 'Value (INR)', 'Status'];
-    const rows = purchaseReturns.map((r) => [
+    if (combinedReturns.length === 0) return;
+    const headers = ['Return Note No', 'Debit Note Ref', 'PO / Bill Number', 'Supplier', 'Return Date', 'Action', 'Value (INR)', 'Status'];
+    const rows = combinedReturns.map((r) => [
       r.returnNumber,
       `"${r.debitNoteNumber}"`,
       `"${r.poNumber}"`,
@@ -180,10 +211,18 @@ export default function PurchaseReturnsPage() {
 
   return (
     <div className="space-y-4">
+      <div className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          Financial <b>Debit Notes</b> are booked in Accounting (single source of truth). This register displays both physical returns and posted Accounting Debit Notes.
+        </span>
+        <Link href="/accounting/debit-notes" className="font-bold text-blue-700 hover:underline whitespace-nowrap">
+          Open Accounting → Debit Notes →
+        </Link>
+      </div>
       <ERPListPageLayout<PurchaseReturn>
         breadcrumbs={['DASHBOARD', 'PURCHASE', 'PURCHASE RETURNS & DEBIT NOTES']}
         columns={columns}
-        data={purchaseReturns}
+        data={combinedReturns}
         addNewLabel="+ Create Purchase Return Note"
         onAddNew={() => setShowAddModal(true)}
         onExport={handleExport}

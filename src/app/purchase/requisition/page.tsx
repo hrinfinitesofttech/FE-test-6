@@ -721,7 +721,7 @@ export default function PurchaseRequisitionPage() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleCreateSubmit} className="space-y-4">
               <ERPFormSection number="1." title="Requisition Header" defaultExpanded={true}>
                 <ERPFormGrid>
                   <ERPSelect
@@ -731,10 +731,15 @@ export default function PurchaseRequisitionPage() {
                     onChange={(e) => setNewProjectId(e.target.value)}
                     options={
                       projects.length > 0
-                        ? projects.map((p) => ({
-                            label: `${p.projectNumber || p.id} - ${p.projectName} (${p.customerName || 'Client'})`,
-                            value: p.projectNumber || p.id,
-                          }))
+                        ? projects.map((p) => {
+                            const projTitle = p.projectName || p.productName || (p as any).machineProduct || (p as any).scope || '';
+                            const code = p.projectNumber || p.jobNumber || p.id;
+                            const head = [code, projTitle].filter(Boolean).join(' - ');
+                            return {
+                              label: p.customerName ? `${head} (${p.customerName})` : head,
+                              value: code,
+                            };
+                          })
                         : projectJobs.map((j) => ({
                             label: `${j.jobNumber} - ${j.productName}`,
                             value: j.jobNumber || j.id,

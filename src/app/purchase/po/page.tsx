@@ -1404,9 +1404,39 @@ function PurchaseOrdersHubContent() {
                           </table>
                         </div>
 
-                        <div className="flex justify-between items-center pt-2 border-t border-[color:var(--crm-border-default)]">
-                          <span className="font-bold text-[color:var(--crm-text-secondary)]">Grand Total (incl. Taxes & Charges):</span>
-                          <span className="text-base font-black text-emerald-800 font-mono">{formatCurrency(q.grandTotal)}</span>
+                        <div className="space-y-1.5 pt-2 border-t border-[color:var(--crm-border-default)] text-xs">
+                          {(() => {
+                            const sub = Number(
+                              (q as any).subTotal ??
+                              (q as any).subtotal ??
+                              (q.items || []).reduce((s: number, it: any) => s + Number(it.totalPrice || 0), 0)
+                            );
+                            const other = Number((q as any).otherCharges || (q as any).freightCharges || 0);
+                            const rawTax = Number((q as any).taxTotal ?? 0);
+                            const tax = rawTax > 0 ? rawTax : Math.max(0, Number(q.grandTotal || 0) - sub - other);
+                            return (
+                              <>
+                                <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
+                                  <span>Material Subtotal:</span>
+                                  <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{formatCurrency(sub)}</span>
+                                </div>
+                                <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
+                                  <span>GST ({(q as any).gstTaxRate || 18}%):</span>
+                                  <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{formatCurrency(tax)}</span>
+                                </div>
+                                {other > 0 && (
+                                  <div className="flex justify-between text-[color:var(--crm-text-secondary)]">
+                                    <span>Other / Freight Charges:</span>
+                                    <span className="font-mono font-semibold text-[color:var(--crm-text-primary)]">{formatCurrency(other)}</span>
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                          <div className="flex justify-between items-center pt-1.5 border-t border-[color:var(--crm-border-default)]">
+                            <span className="font-bold text-[color:var(--crm-text-secondary)]">Grand Total (incl. Taxes &amp; Charges):</span>
+                            <span className="text-base font-black text-emerald-800 font-mono">{formatCurrency(q.grandTotal)}</span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -1508,7 +1538,7 @@ function PurchaseOrdersHubContent() {
                         <option value="">-- Choose Project --</option>
                         {(projectJobs || []).map((p) => (
                           <option key={p.id} value={p.projectNumber || p.id}>
-                            {p.projectNumber || p.id} • {p.projectName?.slice(0, 25)}
+                            {[p.projectNumber || p.jobNumber || p.id, p.projectName || p.productName || (p as any).machineProduct || ''].filter(Boolean).join(' • ').slice(0, 42)}
                           </option>
                         ))}
                       </select>

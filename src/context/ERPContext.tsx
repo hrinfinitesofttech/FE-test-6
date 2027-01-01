@@ -13350,8 +13350,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           inv.id === id ||
           inv.invoiceNumber === id ||
           (inv as any).invoice_number === id ||
+          (inv as any).vendorInvoiceNumber === id ||
           String(inv.id).toLowerCase() === String(id).toLowerCase() ||
-          String(inv.invoiceNumber).toLowerCase() === String(id).toLowerCase()
+          String(inv.invoiceNumber).toLowerCase() === String(id).toLowerCase() ||
+          String((inv as any).vendorInvoiceNumber || '').toLowerCase() === String(id).toLowerCase()
         ) {
           const newPaid = paymentData.paidAmount !== undefined ? paymentData.paidAmount : (paymentData.paymentStatus === 'Paid' ? inv.grandTotal : inv.paidAmount || 0);
           const grand = Number(inv.grandTotal || 0);
@@ -13651,7 +13653,17 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       priority: 'normal',
       linkUrl: '/accounting/payments',
     });
-    api.accounting.supplierPayments.create(newPay).catch((err) => saveFailed('Supplier payment', err));
+    api.accounting.supplierPayments.create(newPay).then(() => {
+      // Refresh purchase invoices from server so Paid/Partially Paid & Due match backend recomputation
+      api.accounting.purchaseInvoices.list().then((invs) => {
+        if (Array.isArray(invs) && invs.length > 0) {
+          setPurchaseInvoices(invs);
+          if (typeof window !== 'undefined') {
+            try { localStorage.setItem('UMA_ERP_purchaseInvoices', JSON.stringify(invs)); } catch (_) {}
+          }
+        }
+      }).catch(() => {});
+    }).catch((err) => saveFailed('Supplier payment', err));
   };
 
   const deleteSupplierPayment = (id: string) => {

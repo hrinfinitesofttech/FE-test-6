@@ -170,8 +170,14 @@ export default function EditVendorMasterPage() {
     if (!formData.vendorName.trim()) {
       errs.vendorName = 'Vendor Name is required.';
     }
-    if (!formData.creditDays || Number(formData.creditDays) < 0) {
-      errs.creditDays = 'Valid Credit Days is required.';
+    if (formData.creditDays === undefined || formData.creditDays === null || Number.isNaN(Number(formData.creditDays)) || Number(formData.creditDays) < 0) {
+      errs.creditDays = 'Valid Credit Days (0 or more) is required.';
+    }
+    if (formData.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(formData.pan.trim())) {
+      errs.pan = 'Invalid PAN format (e.g. ABCDE1234F).';
+    }
+    if (formData.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(formData.gstin.trim())) {
+      errs.gstin = 'Invalid GSTIN format (15 characters).';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -247,6 +253,19 @@ export default function EditVendorMasterPage() {
         alias: formData.alias.trim(),
         panNumber: formData.pan.toUpperCase().trim(),
         pan: formData.pan.toUpperCase().trim(),
+        gstin: formData.gstin.toUpperCase().trim(),
+        approvalStatus:
+          formData.vendorStatus === 'Approved' || formData.vendorStatus === 'Running'
+            ? 'Approved'
+            : formData.vendorStatus === 'Blacklisted'
+            ? 'Rejected'
+            : 'Pending',
+        status:
+          formData.vendorStatus === 'Approved' || formData.vendorStatus === 'Running'
+            ? 'Approved'
+            : formData.vendorStatus === 'Blacklisted'
+            ? 'Blacklisted'
+            : 'Pending Verification',
         aadhar: formData.aadhar.trim(),
         cin: formData.cin.trim(),
         creditDays: Number(formData.creditDays) || 30,
@@ -424,6 +443,17 @@ export default function EditVendorMasterPage() {
             value={formData.cin}
             onChange={(e) => setFormData({ ...formData, cin: e.target.value })}
             placeholder="Enter CIN Number"
+          />
+
+          <ERPInput
+            label="GSTIN"
+            value={formData.gstin}
+            onChange={(e) => {
+              setFormData({ ...formData, gstin: e.target.value.toUpperCase() });
+              if (errors.gstin) setErrors({ ...errors, gstin: '' });
+            }}
+            placeholder={formData.vendorTaxType === 'Unregistered' ? 'Leave blank (Unregistered)' : '15-char GSTIN (optional)'}
+            error={errors.gstin}
           />
 
           <ERPInput

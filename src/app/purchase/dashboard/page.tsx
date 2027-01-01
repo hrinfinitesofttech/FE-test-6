@@ -72,7 +72,8 @@ export default function PurchaseDashboardPage() {
   const pendingRFQCount = rfqs.filter(r => r.status === 'Sent to Suppliers' || r.status === 'Draft').length;
   const supplierQuotesReceived = supplierQuotations.length;
   const pendingPOApprovalCount = filteredPOs.filter(po => po.status === 'Submitted' || po.status === 'Pending Approval').length;
-  const openPOCount = filteredPOs.filter(po => po.status === 'Approved' || po.status === 'Partially Received' || po.status === 'Ordered').length;
+  const CLOSED_PO = new Set(['received', 'fully received', 'completed', 'closed', 'cancelled', 'canceled', 'rejected']);
+  const openPOCount = filteredPOs.filter(po => !CLOSED_PO.has(String(po.status || '').trim().toLowerCase())).length;
   const partiallyReceivedPOCount = filteredPOs.filter(po => po.status === 'Partially Received').length;
   const overdueDeliveriesCount = filteredPOs.filter(po => {
     const isPast = new Date(po.expectedDeliveryDate) < new Date();

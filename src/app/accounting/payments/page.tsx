@@ -211,6 +211,7 @@ function SupplierPaymentsContent() {
         paymentMode,
         bankAccountId: bank.id,
         bankName: bank.bankName,
+        amount: finalAmount,
         amountPaid: finalAmount,
         tdsSection: tdsSection || '',
         tdsRate: tdsSection ? tdsRate : 0,

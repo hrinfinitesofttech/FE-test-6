@@ -321,7 +321,7 @@ export function ERPFormLayout({
   const titleCase = (t: string) => t.toLowerCase().replace(/(^|\s)(\S)/g, (_m, sp, c) => sp + c.toUpperCase());
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col text-slate-700 space-y-4 relative max-w-6xl mx-auto pb-4">
+    <form noValidate onSubmit={onSubmit} className="flex flex-col text-slate-700 space-y-4 relative max-w-6xl mx-auto pb-4">
       {/* Page title row */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
