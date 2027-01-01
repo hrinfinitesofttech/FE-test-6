@@ -172,6 +172,7 @@ const ACTION_ICONS: [RegExp, string][] = [
 
 function iconActions(root: Element) {
   root.querySelectorAll('table').forEach((table) => {
+    if (table.hasAttribute('data-keep-labels')) return;
     const heads = Array.from(table.querySelectorAll('thead tr:last-child > th'));
     const cols = heads.map((th, i) => (/action/i.test(th.textContent || '') ? i : -1)).filter((i) => i >= 0);
     if (!cols.length) return;
@@ -182,8 +183,10 @@ function iconActions(root: Element) {
         if (!cell || cell.hasAttribute('colspan')) return;
         cell.setAttribute('data-actions', '');
         cell.querySelectorAll<HTMLElement>('button, a').forEach((el) => {
-          const hint = `${el.getAttribute('title') || ''} ${el.textContent || ''} ${el.querySelector('svg')?.getAttribute('class') || ''}`;
-          el.setAttribute('data-act', /delete|trash|remove/i.test(hint) ? 'delete' : /edit|pencil|pen-/i.test(hint) ? 'edit' : 'other');
+          if (!el.hasAttribute('data-act')) {
+            const hint = `${el.getAttribute('title') || el.getAttribute('data-tip') || ''} ${el.textContent || ''} ${el.querySelector('svg')?.getAttribute('class') || ''}`;
+            el.setAttribute('data-act', /delete|trash|remove/i.test(hint) ? 'delete' : /edit|pencil|pen-/i.test(hint) ? 'edit' : 'other');
+          }
           if (el.hasAttribute('data-icon-only') || el.hasAttribute('data-act-icon')) return;
           const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
           if (!text) return; // already an icon
