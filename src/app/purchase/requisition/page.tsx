@@ -564,12 +564,12 @@ export default function PurchaseRequisitionPage() {
       {/* 2. MAIN TABLE RENDERING */}
       {viewMode === 'items' ? (
         <ERPListPageLayout<RequisitionLineItemRow>
-          breadcrumbs={['DASHBOARD', 'PROCUREMENT', 'REQUISITION ITEMS']}
+          breadcrumbs={['DASHBOARD', 'PROCUREMENT', 'STORE MATERIAL REQUISITION']}
           data={allRequisitionItems}
           columns={itemColumns}
           searchPlaceholder="Search Item Name, Code, Project Reference or PR #..."
           onAddNew={openCreate}
-          addNewLabel="Create Purchase Requisition"
+          addNewLabel="Create Store Material Requisition"
           onView={(row) => handleViewItem(row)}
           isLoading={isInitialLoading}
           defaultPageSize={50}
@@ -578,12 +578,12 @@ export default function PurchaseRequisitionPage() {
         />
       ) : (
         <ERPListPageLayout<PurchaseRequisition>
-          breadcrumbs={['DASHBOARD', 'PROCUREMENT', 'PURCHASE REQUISITION']}
+          breadcrumbs={['DASHBOARD', 'PROCUREMENT', 'STORE MATERIAL REQUISITION']}
           data={purchaseRequisitions}
           columns={dossierColumns}
           searchPlaceholder="Search PR #, project reference or requester..."
           onAddNew={openCreate}
-          addNewLabel="Create Purchase Requisition"
+          addNewLabel="Create Store Material Requisition"
           onView={(pr) => handleViewPR(pr)}
           isLoading={isInitialLoading}
           defaultPageSize={50}
@@ -711,7 +711,7 @@ export default function PurchaseRequisitionPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
           <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
-              <h3 className="text-sm font-bold text-[#1E293B] uppercase">Create Manual Purchase Requisition</h3>
+              <h3 className="text-sm font-bold text-[#1E293B] uppercase">Create Store Material Requisition</h3>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}

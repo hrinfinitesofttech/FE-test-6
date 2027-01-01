@@ -582,31 +582,77 @@ function SupplierPaymentsContent() {
                 </div>
 
                 <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="text-[11px] font-bold text-slate-700">TDS section
-                      <select value={tdsSection} onChange={(e) => { setTdsSection(e.target.value); setTdsAmount(''); }} className="block mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
-                        <option value="">No TDS</option>{['194C', '194H', '194I', '194J', '194A', '194Q'].map((x) => <option key={x}>{x}</option>)}
-                      </select>
-                    </label>
-                    {tdsSection && (
-                      <button type="button" className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold hover:bg-slate-100 cursor-pointer"
-                        onClick={async () => {
-                          const sp: any = suppliers.find((x) => x.id === supplierId) || {};
-                          try {
-                            const r: any = await request<any>('/accounting/tds-entries/calculate/', { method: 'POST', body: JSON.stringify({ section: tdsSection, amount: Number(amountPaid) || 0, party_pan: sp.pan || sp.panNumber || '', party_id: supplierId, date: paymentDate }) });
-                            setTdsRate(r.rate); setTdsAmount(r.tds);
-                            toast.info(r.applicable ? `TDS ${r.rate}% = ₹${r.tds}` : (r.reason || 'TDS not applicable'));
-                          } catch (e: any) { toast.error(e?.message || 'Could not calculate TDS'); }
-                        }}>Calculate TDS</button>
-                    )}
-                    {tdsSection && (
-                      <label className="text-[11px] font-bold text-slate-700">TDS amount (₹)
-                        <NumInput type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" />
-                      </label>
-                    )}
-                  </div>
+                  {(() => {
+                    const selectedSupp: any = suppliers.find((x) => x.id === supplierId) || {};
+                    const hasPan = Boolean(String(selectedSupp.pan || selectedSupp.panNumber || '').trim());
+                    const grossAmt = Number(amountPaid) || 0;
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-end gap-2">
+                          <label className="text-[11px] font-bold text-slate-700">TDS section
+                            <select value={tdsSection} onChange={(e) => { setTdsSection(e.target.value); setTdsAmount(''); setTdsRate(0); }} className="block mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                              <option value="">No TDS</option>{['194C', '194H', '194I', '194J', '194A', '194Q'].map((x) => <option key={x}>{x}</option>)}
+                            </select>
+                          </label>
+                          {tdsSection && (
+                            <button type="button" className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold hover:bg-slate-100 cursor-pointer"
+                              onClick={async () => {
+                                try {
+                                  const r: any = await request<any>('/accounting/tds-entries/calculate/', { method: 'POST', body: JSON.stringify({ section: tdsSection, amount: grossAmt, party_pan: selectedSupp.pan || selectedSupp.panNumber || '', party_id: supplierId, date: paymentDate }) });
+                                  setTdsRate(r.rate); setTdsAmount(r.tds);
+                                  toast.info(r.applicable ? `TDS ${r.rate}% = ₹${r.tds}${!hasPan ? ' (no PAN — 20% applies)' : ''}` : (r.reason || 'TDS not applicable'));
+                                } catch (e: any) { toast.error(e?.message || 'Could not calculate TDS'); }
+                              }}>Calculate TDS</button>
+                          )}
+                          {tdsSection && (
+                            <label className="text-[11px] font-bold text-slate-700">Rate (%)
+                              <NumInput
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="100"
+                                value={tdsRate || ''}
+                                onChange={(e) => {
+                                  const nr = e.target.value === '' ? 0 : Number(e.target.value);
+                                  setTdsRate(nr);
+                                  if (grossAmt > 0 && nr >= 0) {
+                                    setTdsAmount(Math.round((grossAmt * nr) / 100 * 100) / 100);
+                                  }
+                                }}
+                                className="block mt-1 w-20 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono"
+                              />
+                            </label>
+                          )}
+                          {tdsSection && (
+                            <label className="text-[11px] font-bold text-slate-700">TDS amount (₹)
+                              <NumInput
+                                type="number"
+                                step="0.01"
+                                value={tdsAmount}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? '' : Number(e.target.value);
+                                  setTdsAmount(val);
+                                  if (val !== '' && grossAmt > 0) {
+                                    setTdsRate(Math.round(((Number(val) / grossAmt) * 100) * 100) / 100);
+                                  } else if (val === '') {
+                                    setTdsRate(0);
+                                  }
+                                }}
+                                className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono"
+                              />
+                            </label>
+                          )}
+                        </div>
+                        {tdsSection && !hasPan && (
+                          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            No PAN on file for this vendor — Calculate applies the 20% Sec. 206AA rate. Add the vendor&apos;s PAN or adjust <b>Rate %</b> / <b>TDS amount</b> (the register rate updates automatically to match).
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
                   {tdsSection && Number(amountPaid) > 0 && (
-                    <p className="text-[11px] text-slate-600">The amount above is the <b>gross</b> amount settled. Cash paid from the bank = <b>₹ {(Number(amountPaid) - (Number(tdsAmount) || 0)).toLocaleString('en-IN')}</b>; TDS ₹ {(Number(tdsAmount) || 0).toLocaleString('en-IN')} goes to TDS Payable and is deposited by challan.</p>
+                    <p className="text-[11px] text-slate-600">The amount above is the <b>gross</b> amount settled. Cash paid from the bank = <b>₹ {(Number(amountPaid) - (Number(tdsAmount) || 0)).toLocaleString('en-IN')}</b>; TDS ₹ {(Number(tdsAmount) || 0).toLocaleString('en-IN')} ({tdsRate}%) goes to TDS Payable and is deposited by challan.</p>
                   )}
                   {!invoiceNumber && <p className="text-[11px] text-amber-700">No bill selected: this payment is recorded as a <b>vendor advance</b> and can be adjusted against the bill later (Accounting → Advances).</p>}
                 </div>

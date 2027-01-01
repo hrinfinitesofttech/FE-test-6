@@ -784,7 +784,7 @@ interface ERPContextType {
 
   // Module 4: Purchase Management Entities
   suppliers: Supplier[];
-  addSupplier: (supplier: Omit<Supplier, 'id'>) => void;
+  addSupplier: (supplier: Omit<Supplier, 'id'>) => Promise<Supplier>;
   updateSupplier: (id: string, updates: Partial<Supplier>) => void;
   deleteSupplier: (id: string) => void;
   supplierContacts: SupplierContact[];
@@ -983,7 +983,7 @@ interface ERPContextType {
   updateFixedAsset: (id: string, asset: Partial<FixedAsset>) => void;
   deleteFixedAsset: (id: string) => void;
   depreciationEntries: DepreciationEntry[];
-  runDepreciation: (assetId: string, period: string, amount: number) => void;
+  runDepreciation: (assetId: string, period: string, amount: number) => boolean;
   jobCostings: JobCostingSummary[];
   receivableAging: ReceivableAging[];
   payableAging: PayableAging[];
@@ -10898,9 +10898,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Module 4: Purchase Management Handlers
-  const addSupplier = (data: Omit<Supplier, 'id'>) => {
+  const addSupplier = async (data: Omit<Supplier, 'id'>): Promise<Supplier> => {
     const id = `SUP-${new Date().getFullYear()}-${String(suppliers.length + 1).padStart(3, '0')}`;
     const newSup: Supplier = { ...data, id };
+    const before = suppliers;
     setSuppliers((prev) => {
       const next = [newSup, ...prev];
       if (typeof window !== 'undefined') {
@@ -10908,19 +10909,29 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-    logAction('CREATE', 'Purchase', 'Supplier Master', id, `Added supplier ${data.supplierName}`);
-    // Sync to PythonAnywhere backend
-    api.purchase.suppliers.create(newSup).then((res) => {
+    try {
+      const res = await api.purchase.suppliers.create(newSup);
+      const saved: Supplier = res && res.id ? { ...newSup, ...res } : newSup;
       if (res && res.id) {
         setSuppliers((prev) => {
-          const next = prev.map((s) => (s.id === id ? { ...s, ...res } : s));
+          const next = prev.map((s) => (s.id === id ? saved : s));
           if (typeof window !== 'undefined') {
             try { localStorage.setItem('UMA_ERP_suppliers', JSON.stringify(next)); } catch (_) {}
           }
           return next;
         });
       }
-    }).catch((err) => saveFailed('Supplier', err));
+      logAction('CREATE', 'Purchase', 'Supplier Master', saved.id, `Added supplier ${data.supplierName}`);
+      return saved;
+    } catch (err) {
+      // Roll back optimistic insert so unsaved vendor never lingers in UI
+      setSuppliers(before);
+      if (typeof window !== 'undefined') {
+        try { localStorage.setItem('UMA_ERP_suppliers', JSON.stringify(before)); } catch (_) {}
+      }
+      saveFailed('Supplier', err);
+      throw err;
+    }
   };
 
   const updateSupplier = (id: string, updates: Partial<Supplier>) => {
@@ -13878,8 +13889,17 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addBankAccount = (bank: Omit<BankAccount, 'id' | 'currentBalance'>) => {
-    const id = `BANK-${String(bankAccounts.length + 1).padStart(2, '0')}`;
-    const newBank: BankAccount = { ...bank, id, currentBalance: bank.openingBalance };
+    // Pick next free numeric BANK-NN instead of length + 1 to avoid PK collisions after deletions
+    const usedNums = bankAccounts
+      .map((b) => String(b.id || '').match(/^BANK-(\d+)$/i))
+      .filter((m): m is RegExpMatchArray => Boolean(m))
+      .map((m) => Number(m[1]));
+    const nextNum = usedNums.length ? Math.max(...usedNums) + 1 : 1;
+    const id = `BANK-${String(nextNum).padStart(2, '0')}`;
+    const openBal = Number(bank.openingBalance) || 0;
+    const accNum = String(bank.accountNumber || '').trim() || (String(bank.accountType || '').toLowerCase() === 'cash' ? 'CASH' : '');
+    const newBank: BankAccount = { ...bank, id, accountNumber: accNum, openingBalance: openBal, currentBalance: openBal };
+    const before = bankAccounts;
     setBankAccounts((prev) => {
       const updated = [newBank, ...prev];
       if (typeof window !== 'undefined') {
@@ -13887,8 +13907,24 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return updated;
     });
-    logAction('CREATE', 'Accounting', 'Cash & Bank', id, `Added Bank Account ${bank.bankName} - ${bank.accountNumber}`);
-    api.accounting.bankAccounts.create(newBank).catch((err) => console.warn('Failed to add bank account on backend:', err));
+    logAction('CREATE', 'Accounting', 'Cash & Bank', id, `Added Bank Account ${bank.bankName} - ${accNum}`);
+    api.accounting.bankAccounts.create(newBank).then((res) => {
+      if (res && res.id) {
+        setBankAccounts((prev) => {
+          const updated = prev.map((b) => (b.id === id ? { ...b, ...res } : b));
+          if (typeof window !== 'undefined') {
+            try { localStorage.setItem('UMA_ERP_bankAccounts', JSON.stringify(updated)); } catch (_) {}
+          }
+          return updated;
+        });
+      }
+    }).catch((err) => {
+      setBankAccounts(before);
+      if (typeof window !== 'undefined') {
+        try { localStorage.setItem('UMA_ERP_bankAccounts', JSON.stringify(before)); } catch (_) {}
+      }
+      saveFailed('Bank account', err);
+    });
   };
 
   const updateBankAccount = (id: string, bankData: Partial<BankAccount>) => {
@@ -13955,41 +13991,75 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     api.delete(`/fixed-assets/${id}/`).catch((err) => console.warn('Failed to delete fixed asset from DB:', err));
   };
 
-  const runDepreciation = (assetId: string, period: string, amount: number) => {
+  const runDepreciation = (assetId: string, period: string, amount: number): boolean => {
+    const asset = fixedAssets.find((a) => a.id === assetId || a.assetCode === assetId);
+    const amt = Number(amount) || 0;
+    if (!asset || amt <= 0) return false;
+    const purchase = Number(asset.purchaseCost ?? 0);
+    const prevAccum = Number(asset.accumulatedDepreciation ?? 0);
+    const currentBook = Math.max(
+      0,
+      asset.currentBookValue !== undefined && asset.currentBookValue !== null
+        ? Number(asset.currentBookValue)
+        : purchase - prevAccum
+    );
+    if (currentBook <= 0) {
+      toast.warning('Fully Depreciated', `${asset.assetName} already has remaining book value ₹0.`);
+      return false;
+    }
+    if (amt > currentBook) {
+      toast.warning('Amount Exceeds Book Value', `Depreciation (₹${amt.toLocaleString('en-IN')}) cannot exceed remaining book value (₹${currentBook.toLocaleString('en-IN')}).`);
+      return false;
+    }
+    const newAccum = prevAccum + amt;
+    const newBook = Math.max(0, currentBook - amt);
     const entry: DepreciationEntry = {
       id: `DEP-${Date.now().toString().slice(-6)}`,
-      assetId,
+      assetId: asset.id,
       period,
       depreciationDate: new Date().toISOString().split('T')[0],
-      amount,
-      accumulatedDepreciationAfter: (fixedAssets.find((a) => a.id === assetId)?.accumulatedDepreciation || 0) + amount,
-      bookValueAfter: (fixedAssets.find((a) => a.id === assetId)?.currentBookValue || 0) - amount,
+      amount: amt,
+      accumulatedDepreciationAfter: newAccum,
+      bookValueAfter: newBook,
       journalEntryNumber: `JV-DEP-${Date.now().toString().slice(-4)}`,
     };
-    setDepreciationEntries((prev) => [entry, ...prev]);
-    setFixedAssets((prev) =>
-      prev.map((a) =>
-        a.id === assetId
+    setDepreciationEntries((prev) => {
+      const updated = [entry, ...prev];
+      try { localStorage.setItem('UMA_ERP_depreciationEntries', JSON.stringify(updated)); } catch (_) {}
+      return updated;
+    });
+    setFixedAssets((prev) => {
+      const updated = prev.map((a) =>
+        a.id === asset.id
           ? {
               ...a,
-              accumulatedDepreciation: a.accumulatedDepreciation + amount,
-              currentBookValue: Math.max(0, a.currentBookValue - amount),
+              accumulatedDepreciation: newAccum,
+              currentBookValue: newBook,
             }
           : a
-      )
-    );
-    logAction('CREATE', 'Accounting', 'Depreciation', assetId, `Ran Depreciation of ₹${amount?.toLocaleString()} for ${period}`);
+      );
+      try { localStorage.setItem('UMA_ERP_fixedAssets', JSON.stringify(updated)); } catch (_) {}
+      return updated;
+    });
+    api.patch(`/fixed-assets/${asset.id}/`, {
+      accumulatedDepreciation: newAccum,
+      accumulated_depreciation: newAccum,
+      currentBookValue: newBook,
+      current_book_value: newBook,
+    }).catch((err) => saveFailed('Fixed asset depreciation', err));
+    logAction('CREATE', 'Accounting', 'Depreciation', asset.id, `Ran Depreciation of ₹${amt.toLocaleString()} for ${period}`);
     api.post('/journal-entries/', {
       entryNumber: entry.journalEntryNumber,
       date: entry.depreciationDate,
       referenceType: 'Depreciation',
-      referenceNumber: assetId,
-      narration: `Depreciation for ${period} on Asset ${assetId}`,
+      referenceNumber: asset.id,
+      narration: `Depreciation for ${period} on Asset ${asset.id}`,
       debitAccount: 'Depreciation Expense',
       creditAccount: 'Accumulated Depreciation',
-      amount: amount,
-      totalAmount: amount,
+      amount: amt,
+      totalAmount: amt,
     }).catch(() => {});
+    return true;
   };
 
   // Module 8 Maintenance & Services State

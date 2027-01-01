@@ -37,7 +37,7 @@ export const QUICK_ACTIONS: Record<string, Action[]> = {
     { label: 'Sheet Store', href: '/nesting/store', page: 'nesting.cutting-store', icon: PackageCheck, view: true },
   ],
   purchase: [
-    { label: 'Material Requisition', href: '/purchase/requisition?new=1', page: 'purchase.requisition', icon: ClipboardList },
+    { label: 'Store Material Requisition', href: '/purchase/requisition?new=1', page: 'purchase.requisition', icon: ClipboardList },
     { label: 'Purchase Request', href: '/purchase/requests?new=1', page: 'purchase.requests', icon: Plus },
     { label: 'Purchase Order', href: '/purchase/po?new=1', page: 'purchase.po', icon: ShoppingCart },
     { label: 'New Supplier', href: '/purchase/suppliers/add', page: 'purchase.suppliers', icon: UserPlus },

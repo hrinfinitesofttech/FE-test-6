@@ -541,7 +541,7 @@ export default function ExpensesPage() {
                     <input value={vendorPan} onChange={(e) => setVendorPan(e.target.value.toUpperCase())} placeholder="Optional" className="block mt-1 w-32 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" />
                   </label>
                   <label className="text-[11px] font-semibold">TDS section
-                    <select value={tdsSection} onChange={(e) => { setTdsSection(e.target.value); setTdsAmount(''); }} className="block mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                    <select value={tdsSection} onChange={(e) => { setTdsSection(e.target.value); setTdsAmount(''); setTdsRate(0); }} className="block mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
                       <option value="">No TDS</option>{['194C', '194H', '194I', '194J', '194A'].map((x) => <option key={x}>{x}</option>)}
                     </select>
                   </label>
@@ -554,9 +554,52 @@ export default function ExpensesPage() {
                         } catch (e) { /* the amount can be typed by hand */ }
                       }}>Calculate TDS on base amount</button>
                   )}
-                  {tdsSection && <label className="text-[11px] font-semibold">TDS (₹)<NumInput type="number" step="0.01" value={tdsAmount} onChange={(e) => setTdsAmount(e.target.value === '' ? '' : Number(e.target.value))} className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono" /></label>}
+                  {tdsSection && (
+                    <label className="text-[11px] font-semibold">Rate (%)
+                      <NumInput
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        value={tdsRate || ''}
+                        onChange={(e) => {
+                          const nr = e.target.value === '' ? 0 : Number(e.target.value);
+                          setTdsRate(nr);
+                          if (numSubTotal > 0 && nr >= 0) {
+                            setTdsAmount(Math.round((numSubTotal * nr) / 100 * 100) / 100);
+                          }
+                        }}
+                        className="block mt-1 w-20 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono"
+                      />
+                    </label>
+                  )}
+                  {tdsSection && (
+                    <label className="text-[11px] font-semibold">TDS (₹)
+                      <NumInput
+                        type="number"
+                        step="0.01"
+                        value={tdsAmount}
+                        onChange={(e) => {
+                          const val = e.target.value === '' ? '' : Number(e.target.value);
+                          setTdsAmount(val);
+                          if (val !== '' && grandTotal > 0) {
+                            const denom = numSubTotal > 0 ? numSubTotal : grandTotal;
+                            setTdsRate(Math.round(((Number(val) / denom) * 100) * 100) / 100);
+                          } else if (val === '') {
+                            setTdsRate(0);
+                          }
+                        }}
+                        className="block mt-1 w-28 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-mono"
+                      />
+                    </label>
+                  )}
                 </div>
-                {tdsSection && <p className="text-[11px] text-slate-600">Paid from the bank / cash: ₹{(grandTotal - (Number(tdsAmount) || 0)).toLocaleString('en-IN')}. TDS goes to TDS Payable and is deposited by challan.</p>}
+                {tdsSection && !vendorPan.trim() && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    No PAN entered — Calculate applies the 20% Sec. 206AA rate. Add payee PAN or adjust Rate % / TDS amount manually.
+                  </p>
+                )}
+                {tdsSection && <p className="text-[11px] text-slate-600">Paid from the bank / cash: ₹{(grandTotal - (Number(tdsAmount) || 0)).toLocaleString('en-IN')}. TDS ({tdsRate}%) goes to TDS Payable and is deposited by challan.</p>}
               </div>
 
               <div>

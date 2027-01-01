@@ -146,7 +146,7 @@ export default function CreateVendorMasterPage() {
     setShowContactModal(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorSummary('');
     if (!validate()) {
@@ -176,7 +176,7 @@ export default function CreateVendorMasterPage() {
         pan: formData.pan.toUpperCase().trim(),
         aadhar: formData.aadhar.trim(),
         cin: formData.cin.trim(),
-        gstin: formData.gstin.toUpperCase().trim() || '24AAACU1234D1Z5',
+        gstin: formData.gstin.toUpperCase().trim(),
         creditDays: Number(formData.creditDays) || 30,
         creditPeriodDays: Number(formData.creditDays) || 30,
         msmeRegistered: formData.isMsme,
@@ -218,15 +218,18 @@ export default function CreateVendorMasterPage() {
         updatedAt: new Date().toISOString(),
       };
 
-      addSupplier(newSupplier);
+      await addSupplier(newSupplier);
 
-      // Redirect to vendor list with success notification
-      setTimeout(() => {
-        router.push('/purchase/suppliers?created=' + encodeURIComponent(formData.vendorName));
-      }, 300);
+      // Only redirect with success banner AFTER the server confirms the vendor was saved
+      router.push('/purchase/suppliers?created=' + encodeURIComponent(formData.vendorName.trim()));
     } catch (err: any) {
       console.error(err);
-      setErrorSummary(err?.message || 'Failed to register vendor.');
+      const d = err?.data;
+      const msg =
+        (d && (d.error || d.detail || (typeof d === 'object' ? Object.entries(d).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' ') : v}`).join('; ') : String(d)))) ||
+        err?.message ||
+        'Failed to register vendor.';
+      setErrorSummary(msg);
       setIsSubmitting(false);
     }
   };
@@ -357,6 +360,17 @@ export default function CreateVendorMasterPage() {
             value={formData.cin}
             onChange={(e) => setFormData({ ...formData, cin: e.target.value })}
             placeholder="Enter CIN Number"
+          />
+
+          <ERPInput
+            label="GSTIN"
+            value={formData.gstin}
+            onChange={(e) => {
+              setFormData({ ...formData, gstin: e.target.value.toUpperCase() });
+              if (errors.gstin) setErrors({ ...errors, gstin: '' });
+            }}
+            placeholder={formData.vendorTaxType === 'Unregistered' ? 'Leave blank (Unregistered)' : '15-char GSTIN (optional)'}
+            error={errors.gstin}
           />
 
           <ERPInput

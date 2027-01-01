@@ -18,9 +18,25 @@ export default function DepreciationSchedulePage() {
     }
   }, [fixedAssets, selectedAssetId]);
 
+  const getBookValue = (asset: any) => {
+    if (!asset) return 0;
+    const purchase = Number(asset.purchaseCost ?? asset.purchase_cost ?? 0);
+    const accum = Number(asset.accumulatedDepreciation ?? asset.accumulated_depreciation ?? 0);
+    const raw =
+      asset.currentBookValue !== undefined && asset.currentBookValue !== null
+        ? Number(asset.currentBookValue)
+        : asset.current_book_value !== undefined && asset.current_book_value !== null
+        ? Number(asset.current_book_value)
+        : Math.max(0, purchase - accum);
+    return Math.max(0, Number.isFinite(raw) ? raw : 0);
+  };
+
+  const selectedAsset = fixedAssets.find((a) => a.id === selectedAssetId || a.assetCode === selectedAssetId);
+  const selectedBookVal = getBookValue(selectedAsset);
+
   const handleRunDepreciation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAssetId) {
+    if (!selectedAssetId || !selectedAsset) {
       toast.warning('Select Asset', 'Please select a fixed asset first.');
       return;
     }
@@ -29,15 +45,20 @@ export default function DepreciationSchedulePage() {
       toast.warning('Invalid Amount', 'Please enter a depreciation amount greater than 0.');
       return;
     }
-    const asset = fixedAssets.find((a) => a.id === selectedAssetId);
-    const bookVal = Number(asset?.currentBookValue ?? asset?.purchaseCost ?? 0);
-    if (asset && bookVal > 0 && amt > bookVal) {
-      toast.warning('Amount Exceeds Book Value', `Depreciation (₹${amt.toLocaleString('en-IN')}) cannot exceed current book value (₹${bookVal.toLocaleString('en-IN')}).`);
+    if (selectedBookVal <= 0) {
+      toast.warning('Fully Depreciated', `${selectedAsset.assetName} already has remaining book value ₹0. No further depreciation can be posted.`);
+      return;
+    }
+    if (amt > selectedBookVal) {
+      toast.warning('Amount Exceeds Book Value', `Depreciation (₹${amt.toLocaleString('en-IN')}) cannot exceed remaining book value (₹${selectedBookVal.toLocaleString('en-IN')}).`);
       return;
     }
 
-    runDepreciation(selectedAssetId, period, amt);
-    setDepAmount('');
+    const ok = runDepreciation(selectedAsset.id, period, amt);
+    if (ok !== false) {
+      setDepAmount('');
+      toast.success('Depreciation Posted', `₹${amt.toLocaleString('en-IN')} posted for ${selectedAsset.assetName}. Remaining book value: ₹${(selectedBookVal - amt).toLocaleString('en-IN')}.`);
+    }
   };
 
   return (
@@ -62,7 +83,7 @@ export default function DepreciationSchedulePage() {
             Post Periodical Depreciation
           </h3>
 
-          <form onSubmit={handleRunDepreciation} className="space-y-3 text-xs">
+          <form noValidate onSubmit={handleRunDepreciation} className="space-y-3 text-xs">
             <div>
               <label className="block text-[color:var(--crm-text-secondary)] mb-1">Select Asset</label>
               <select
@@ -72,10 +93,18 @@ export default function DepreciationSchedulePage() {
               >
                 {fixedAssets.map((a) => (
                   <option key={a.id} value={a.id}>
-                    [{a.assetCode}] {a.assetName}
+                    [{a.assetCode}] {a.assetName} (Book Val: ₹{getBookValue(a).toLocaleString('en-IN')})
                   </option>
                 ))}
               </select>
+              {selectedAsset && (
+                <div className="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-600">Remaining Book Value</span>
+                  <span className={`font-mono font-bold ${selectedBookVal > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    ₹{selectedBookVal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div>
@@ -92,6 +121,9 @@ export default function DepreciationSchedulePage() {
               <label className="block text-[color:var(--crm-text-secondary)] mb-1">Depreciation Amount (₹)</label>
               <NumInput
                 type="number"
+                min="0.01"
+                step="0.01"
+                max={selectedBookVal > 0 ? selectedBookVal : undefined}
                 placeholder="0"
                 value={depAmount}
                 onChange={(e) => setDepAmount(e.target.value === '' ? '' : Number(e.target.value))}
@@ -99,7 +131,11 @@ export default function DepreciationSchedulePage() {
               />
             </div>
 
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs transition cursor-pointer">
+            <button
+              type="submit"
+              disabled={selectedAsset ? selectedBookVal <= 0 : false}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold shadow-xs transition cursor-pointer"
+            >
               Run Depreciation &amp; Post JV
             </button>
           </form>

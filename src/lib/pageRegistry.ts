@@ -85,7 +85,7 @@ export const PAGE_REGISTRY: ModuleDef[] = [
     name: 'Purchase & RFQ',
     pages: [
       { key: 'purchase.dashboard', label: 'Purchase Dashboard', href: '/purchase/dashboard', readOnly: true },
-      { key: 'purchase.requisition', label: 'Material Requisition', href: '/purchase/requisition' },
+      { key: 'purchase.requisition', label: 'Store Material Requisition', href: '/purchase/requisition' },
       { key: 'purchase.requests', label: 'Purchase Requests (REQUIRE)', href: '/purchase/requests' },
       { key: 'purchase.quotations', label: 'Supplier Quotations', href: '/purchase/quotations' },
       { key: 'purchase.po', label: 'Purchase Orders & Approvals', href: '/purchase/po' },

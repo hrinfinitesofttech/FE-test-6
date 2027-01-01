@@ -239,12 +239,12 @@ export const ERP_PAGES_MASTER: PageItem[] = [
   },
   {
     id: 'page-purchase-pr',
-    title: 'Material Requisitions (PR)',
+    title: 'Store Material Requisition',
     category: 'Purchase',
     path: '/purchase/requisition',
     icon: ClipboardList,
     description: 'Material indents from Store/Production, required dates, and procurement indents.',
-    keywords: ['requisition', 'pr', 'purchase indent', 'material request', 'indent'],
+    keywords: ['store material requisition', 'requisition', 'pr', 'purchase indent', 'material request', 'indent'],
   },
   {
     id: 'page-purchase-requests',
