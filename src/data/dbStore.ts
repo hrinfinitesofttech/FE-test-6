@@ -55,10 +55,10 @@ export const INITIAL_NUMBERING: NumberingSetting[] = [
     id: 'NUM-001',
     module: 'CRM & Sales',
     docType: 'lead',
-    prefix: 'LEAD-2026-',
+    prefix: 'LEAD-',
     currentNumber: 100,
     digitCount: 4,
-    samplePreview: 'LEAD-2026-0101',
+    samplePreview: 'LEAD-0101',
   },
   {
     id: 'NUM-002',

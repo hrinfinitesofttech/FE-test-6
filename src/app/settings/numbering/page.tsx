@@ -35,7 +35,7 @@ export default function NumberingSettingsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newModule, setNewModule] = useState('CRM & Sales');
   const [newDocType, setNewDocType] = useState<NumberingSetting['docType']>('lead');
-  const [newPrefix, setNewPrefix] = useState('LEAD-2026-');
+  const [newPrefix, setNewPrefix] = useState('LEAD-');
   const [newStartNum, setNewStartNum] = useState(1);
   const [newDigits, setNewDigits] = useState(4);
 

@@ -5642,13 +5642,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       if (docType === 'customer_po') prefix = 'CPO-2026-';
       else if (docType === 'sales_order') prefix = 'SO-2026-';
       else if (docType === 'quotation') prefix = 'QT-2026-';
-      else if (docType === 'lead') prefix = 'LEAD-2026-';
+      else if (docType === 'lead') prefix = 'LEAD-';
       else if (docType === 'enquiry') prefix = 'ENQ-2026-';
       else if (docType === 'opportunity') prefix = 'OPP-2026-';
       else if (docType === 'visit') prefix = 'VIS-2026-';
       else if (docType === 'project') prefix = fillYear('UTF-{YY}-');
       else if (docType === 'job') prefix = 'JOB-2026-';
       else prefix = `${docType?.toUpperCase()}-2026-`;
+    }
+    if (docType === 'lead' && /^LEAD-\d{4}-$/.test(prefix)) {
+      prefix = 'LEAD-';
     }
 
     // Collect all existing IDs in state for this document type
@@ -5677,8 +5680,17 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const newYear = Boolean(numConfig?.prefix && /\{YY/.test(numConfig.prefix) && numConfig.samplePreview && !numConfig.samplePreview.startsWith(prefix));
     let maxNum = newYear ? 0 : numConfig?.currentNumber || 0;
     // Only numbers in THIS format count (an old PRJ-2026-0809 must not make the next UTF-26 number 810)
+    // For leads with prefix LEAD-, count legacy LEAD-YYYY-NNNN rows too so numbering continues without jumping back
     existingIds.forEach((idStr) => {
       const s = String(idStr);
+      if (docType === 'lead' && prefix === 'LEAD-' && !suffix) {
+        const m = s.match(/^LEAD-(?:\d{4}-)?(\d+)$/);
+        if (m) {
+          const parsed = parseInt(m[1], 10);
+          if (parsed > maxNum) maxNum = parsed;
+        }
+        return;
+      }
       if (!s.startsWith(prefix) || (suffix && !s.endsWith(suffix))) return;
       const middle = s.slice(prefix.length, suffix ? s.length - suffix.length : undefined);
       if (!/^\d+$/.test(middle)) return;

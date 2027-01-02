@@ -14,12 +14,22 @@ async function nextNumberer(list: () => Promise<any[]>, fields: string[], prefix
   let max = 0;
   try {
     const rows = await list();
+    const leadPattern = prefix === 'LEAD-' ? /^LEAD-(?:\d{4}-)?(\d+)$/ : null;
     for (const r of rows || []) {
       for (const f of fields) {
-        const v = String(r?.[f] ?? '');
-        if (v.startsWith(prefix)) {
-          const n = parseInt(v.slice(prefix.length), 10);
-          if (!isNaN(n) && n > max) max = n;
+        const v = String(r?.[f] ?? '').trim();
+        if (leadPattern) {
+          const m = v.match(leadPattern);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (!isNaN(n) && n > max) max = n;
+          }
+        } else if (v.startsWith(prefix)) {
+          const rest = v.slice(prefix.length);
+          if (/^\d+$/.test(rest)) {
+            const n = parseInt(rest, 10);
+            if (!isNaN(n) && n > max) max = n;
+          }
         }
       }
     }
@@ -55,7 +65,7 @@ export function LeadsExcelImport() {
   return (
     <ExcelImport entity="Leads" columns={LEAD_COLS}
       onImportRow={async (r) => {
-        if (!num.current) num.current = await nextNumberer(() => api.crm.leads.list(true), ['id', 'leadNo', 'lead_no'], 'LEAD-2026-', 4);
+        if (!num.current) num.current = await nextNumberer(() => api.crm.leads.list(true), ['id', 'leadNo', 'lead_no'], 'LEAD-', 4);
         const leadNo = num.current();
         await api.crm.leads.create({
           id: leadNo, leadNo, companyName: r.companyName, contactPerson: r.contactPerson, mobile: r.mobile, email: r.email,
