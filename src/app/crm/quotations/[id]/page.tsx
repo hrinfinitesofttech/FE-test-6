@@ -751,13 +751,6 @@ export default function QuotationDetailPage() {
             <p>GSTIN: 24AABCU9821R1ZX • PAN: AABCU9821R • CIN: U28112GJ2015PTC084221</p>
             <p>Email: sales@umatechnofab.com • Web: www.umatechnofab.com</p>
           </div>
-          <div className="sm:text-right text-[11px] flex-shrink-0">
-            <span className="block font-bold text-[13px] text-[#174373]">COMMERCIAL QUOTATION</span>
-            <span className="block"><b>Quotation No:</b> {quotation.quotationNumber}</span>
-            <span className="block"><b>Revision:</b> {currentRev.revisionNumber}</span>
-            <span className="block"><b>Date:</b> {formatDate(currentRev.date)}</span>
-            <span className="block"><b>Valid Until:</b> {formatDate(quotation.validUntil)}</span>
-          </div>
         </div>
 
         {/* Customer and proposal details */}
@@ -804,11 +797,11 @@ export default function QuotationDetailPage() {
             <span className="block text-slate-500">Phone / Mobile: {quotation.contactMobile || 'N/A'}</span>
           </div>
           <div className="p-3">
-            <span className="block font-bold uppercase text-[#174373]">Proposal Information</span>
-            <span className="block">Equipment Scope: <b>{currentRev.items?.[0]?.productName || linkedLead?.machineType || (quotation as any)?.machineProduct || '—'}</b></span>
-            <span className="block">Prepared By: <b>{currentRev.preparedBy || 'Sales & Engineering Division'}</b></span>
-            <span className="block">Approval Status: <b>{currentRev.approvedBy ? 'Approved' : 'Official Proposal'}</b></span>
-            <span className="block text-slate-500">Linked Enquiry: {quotation.enquiryId || 'Direct Commercial'}</span>
+            <span className="block font-bold uppercase text-[#174373]">Commercial Quotation</span>
+            <span className="block">Quotation No: <b>{quotation.quotationNumber}</b></span>
+            <span className="block">Revision: <b>{currentRev.revisionNumber}</b></span>
+            <span className="block">Date: <b>{formatDate(currentRev.date)}</b></span>
+            <span className="block">Valid Until: <b>{formatDate(quotation.validUntil)}</b></span>
           </div>
         </div>
 
