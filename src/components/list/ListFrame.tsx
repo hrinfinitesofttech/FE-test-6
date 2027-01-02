@@ -361,8 +361,10 @@ export function ListFrame<T extends Record<string, any>>({
       <div className="erp-panel erp-listbar relative z-30 px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <div className="min-w-0 flex-1 overflow-hidden flex items-center gap-2 whitespace-nowrap">
           <h1 className="sr-only">{title}</h1>
-          <Breadcrumbs />
-          <span className="text-[11px] text-[color:var(--muted)] erp-num rounded-full border border-[color:var(--line)] px-2 leading-5 flex-shrink-0">
+          <div className="lg:hidden min-w-0 overflow-hidden">
+            <Breadcrumbs />
+          </div>
+          <span className="text-[12px] font-medium text-[color:var(--muted)] erp-num rounded-full border border-[color:var(--line)] bg-[color:var(--panel)] px-2.5 leading-6 flex-shrink-0">
             {isLoading && data.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'record' : 'records'}${search ? ' found' : ''}`}
           </span>
         </div>

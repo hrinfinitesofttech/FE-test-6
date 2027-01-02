@@ -170,6 +170,11 @@ select {
   cursor: pointer !important;
   transition: all 0.15s ease-in-out !important;
 }
+select[data-no-arrow] {
+  background-image: none !important;
+  padding-right: 1.35rem !important;
+  border-radius: 0 !important;
+}
 
 select:hover {
   border-color: var(--crm-brand-500, #14B8A6) !important;

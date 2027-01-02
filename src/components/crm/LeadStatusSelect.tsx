@@ -32,7 +32,7 @@ export function LeadStatusSelect({
 
   const wrapperClass =
     variant === 'inline'
-      ? `relative inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${meta.bg} ${meta.text} ${meta.border} ${disabled || saving ? 'opacity-70' : 'hover:brightness-95'} ${className}`
+      ? `relative inline-flex items-center rounded-lg border px-2 py-0.5 text-[11.5px] font-semibold shadow-2xs transition ${meta.bg} ${meta.text} ${meta.border} ${disabled || saving ? 'opacity-70' : 'hover:brightness-95'} ${className}`
       : `relative flex items-center w-full rounded-xl border bg-[color:var(--crm-bg-app)] border-[color:var(--crm-border-default)] px-3 py-2 text-xs font-semibold text-[color:var(--crm-text-primary)] focus-within:border-[color:var(--crm-brand-700)] focus-within:ring-2 focus-within:ring-crm-brand-700/15 ${className}`;
 
   return (
@@ -42,6 +42,7 @@ export function LeadStatusSelect({
     >
       <span className={`w-2 h-2 rounded-full shrink-0 mr-1.5 ${meta.dot}`} aria-hidden="true" />
       <select
+        data-no-arrow=""
         value={normalized}
         disabled={disabled || saving}
         onChange={(e) => {
@@ -50,7 +51,7 @@ export function LeadStatusSelect({
         }}
         onClick={(e) => e.stopPropagation()}
         aria-label="Lead status"
-        className={`appearance-none bg-transparent pr-5 focus:outline-none cursor-pointer disabled:cursor-wait ${variant === 'field' ? 'w-full' : 'max-w-[148px] truncate'}`}
+        className={`appearance-none bg-transparent pr-5 py-0.5 focus:outline-none cursor-pointer disabled:cursor-wait ${variant === 'field' ? 'w-full' : 'w-auto'}`}
       >
         {!known && (
           <option value={normalized}>{meta.label}</option>

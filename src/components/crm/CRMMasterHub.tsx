@@ -421,7 +421,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
               <Link
                 href={lead.lifecycleLink || '#'}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 hover:text-crm-brand-700 hover:underline max-w-[200px] truncate"
+                className="inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-600 hover:text-crm-brand-700 hover:underline max-w-[270px] truncate"
                 title={`${lead.lifecycleLabel} • ${lead.lifecycleRef}`}
               >
                 <span className="font-mono text-slate-500">{lead.lifecycleRef}</span>
