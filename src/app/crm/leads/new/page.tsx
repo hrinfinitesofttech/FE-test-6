@@ -16,7 +16,6 @@ import {
   Save,
   Loader2,
   UserPlus,
-  Wrench,
 } from 'lucide-react';
 import { UmaLoader } from '@/components/common/UmaLoader';
 
@@ -51,7 +50,6 @@ function NewLeadForm() {
     contactPerson: '',
     mobile: '',
     email: '',
-    machineType: '',
     address: '',
   });
 
@@ -157,8 +155,8 @@ function NewLeadForm() {
         additionalContacts: cleanExtraContacts(extraContacts, formData.mobile.trim()),
         industry: '',
         designation: '',
-        machineType: formData.machineType.trim(),
-        productName: formData.machineType.trim(),
+        machineType: '',
+        productName: '',
         source: leadSource,
         exhibitionId: expoIdParam || undefined,
         exhibitionName: expoNameParam || undefined,
@@ -362,26 +360,7 @@ function NewLeadForm() {
               </div>
             </div>
 
-            {/* Field 5: Machine Type / Product Requirement */}
-            <div>
-              <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
-                Machine Type / Equipment Requirement <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[color:var(--crm-text-tertiary)]">
-                  <Wrench className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  value={formData.machineType}
-                  onChange={(e) => handleInputChange('machineType', e.target.value)}
-                  placeholder="e.g. Chemical Process Equipment, SS Reactor 13 KL, Pressure Vessel"
-                  className="w-full pl-9 pr-3.5 py-2.5 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] placeholder:text-[color:var(--crm-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-crm-brand-700/20 focus:border-[color:var(--crm-brand-700)] transition"
-                />
-              </div>
-            </div>
-
-            {/* Field 6: Address */}
+            {/* Field 5: Address */}
             <div>
               <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">
                 Address <span className="text-rose-500">*</span>
