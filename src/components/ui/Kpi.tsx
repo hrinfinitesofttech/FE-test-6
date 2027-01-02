@@ -76,10 +76,10 @@ export function Panel({
 }) {
   return (
     <section className={cn('erp-card overflow-hidden', className)}>
-      <header className="px-3.5 py-2 border-b border-[color:var(--crm-border-default)] flex items-center justify-between gap-3">
-        <div className="min-w-0 flex items-baseline gap-2">
+      <header className="px-3.5 py-2 border-b border-[color:var(--crm-border-default)] flex items-start justify-between gap-3">
+        <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
           <h3 className="text-[13.5px] font-semibold text-slate-900 whitespace-nowrap">{title}</h3>
-          {subtitle && <p className="text-[11.5px] text-slate-500 truncate">{subtitle}</p>}
+          {subtitle && <p className="text-[11.5px] text-slate-500 leading-snug">{subtitle}</p>}
         </div>
         {action && <div className="flex-shrink-0">{action}</div>}
       </header>

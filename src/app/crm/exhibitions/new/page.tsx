@@ -25,7 +25,7 @@ import { UmaLoader } from '@/components/common/UmaLoader';
 
 function ExhibitionFormContent() {
   const router = useRouter();
-  const { addExhibition, assignableStaff: availableEmployees } = useERP();
+  const { addExhibition, exhibitions, assignableStaff: availableEmployees } = useERP();
   const employees = availableEmployees;
 
   const allStaff =
@@ -72,6 +72,13 @@ function ExhibitionFormContent() {
       setFormError('End Date cannot be before Start Date.');
       return;
     }
+    const isDuplicate = (exhibitions || []).some(
+      (ex) => ex.expoName.trim().toLowerCase() === expoName.trim().toLowerCase() && ex.startDate === startDate
+    );
+    if (isDuplicate) {
+      setFormError(`"${expoName.trim()}" starting on ${startDate} already exists. Please open the existing record instead of creating a duplicate.`);
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -82,7 +89,7 @@ function ExhibitionFormContent() {
         location: location.trim(),
         startDate,
         endDate,
-        stallNumber: stallNumber.trim() || 'TBD',
+        stallNumber: stallNumber.trim(),
         contactPerson: '',
         budget: typeof budget === 'number' ? budget : 0,
         assignedTeam,

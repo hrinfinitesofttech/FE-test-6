@@ -435,11 +435,12 @@ export default function EnquiriesRegisterPage() {
       header: 'Customer',
       cell: (e) => {
         const res = resolveEnquiry(e);
+        const sub = `${res.contactPerson || '—'}${res.contactMobile ? ` · ${res.contactMobile}` : ''}`;
         return (
-          <div className="leading-tight max-w-[180px] min-w-[140px]">
+          <div className="leading-tight min-w-[180px] max-w-[280px]">
             <div className="font-semibold text-slate-900 truncate" title={res.customerName}>{res.customerName}</div>
-            <div className="text-xs text-slate-500 truncate mt-0.5">
-              {res.contactPerson || '—'}{res.contactMobile ? ` · ${res.contactMobile}` : ''}
+            <div className="text-xs text-slate-500 truncate mt-0.5" title={sub}>
+              {sub}
             </div>
           </div>
         );
@@ -450,16 +451,16 @@ export default function EnquiriesRegisterPage() {
       header: 'Equipment',
       cell: (e) => {
         const res = resolveEnquiry(e);
+        const qtyTxt = (e.products || []).length > 1 ? `· ${(e.products || []).length} products, ${e.quantity || 1} pcs` : `× ${e.quantity || 1}`;
+        const sub = e.expectedDelivery ? `Due ${formatDate(e.expectedDelivery)}` : res.leadId ? `Lead ${res.leadId}` : 'Direct';
         return (
-          <div className="leading-tight max-w-[210px] min-w-[140px]">
-            <div className="text-slate-800 truncate" title={res.machineProduct}>
+          <div className="leading-tight min-w-[190px] max-w-[320px]">
+            <div className="text-slate-800 truncate" title={`${res.machineProduct} ${qtyTxt}`}>
               {res.machineProduct}{' '}
-              <span className="text-slate-400">
-                {(e.products || []).length > 1 ? `· ${(e.products || []).length} products, ${e.quantity || 1} pcs` : `× ${e.quantity || 1}`}
-              </span>
+              <span className="text-slate-400">{qtyTxt}</span>
             </div>
-            <div className="text-xs text-slate-500 truncate mt-0.5">
-              {e.expectedDelivery ? `Due ${formatDate(e.expectedDelivery)}` : res.leadId ? `Lead ${res.leadId}` : 'Direct'}
+            <div className="text-xs text-slate-500 truncate mt-0.5" title={sub}>
+              {sub}
             </div>
           </div>
         );
@@ -492,9 +493,6 @@ export default function EnquiriesRegisterPage() {
 
         return (
           <div className="flex items-center justify-end gap-0.5 whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
-            <button onClick={() => setViewingEnquiry(e)} className={cn(base, idle)} title="View details">
-              <Eye className="w-4 h-4" />
-            </button>
             <button
               onClick={() =>
                 existingFollowUp
@@ -503,6 +501,7 @@ export default function EnquiriesRegisterPage() {
               }
               className={cn(base, existingFollowUp ? done : idle)}
               title={existingFollowUp ? `View follow-up (${existingFollowUp.followUpNo || existingFollowUp.id})` : 'Schedule follow-up'}
+              aria-label={existingFollowUp ? 'View follow-up' : 'Schedule follow-up'}
             >
               <PhoneCall className="w-4 h-4" />
             </button>
@@ -513,7 +512,8 @@ export default function EnquiriesRegisterPage() {
                   : router.push(`/crm/quotations/new?enquiryId=${encodeURIComponent(e.id || e.enquiryNo)}`)
               }
               className={cn(base, existingQtn ? done : idle)}
-              title={existingQtn ? `View quotation (${existingQtn.quotationNumber || existingQtn.id})` : 'Create quotation'}
+              title={existingQtn ? `Open quotation (${existingQtn.quotationNumber || existingQtn.id})` : 'Create quotation'}
+              aria-label={existingQtn ? 'Open quotation' : 'Create quotation'}
             >
               <FileCheck2 className="w-4 h-4" />
             </button>
@@ -538,7 +538,7 @@ export default function EnquiriesRegisterPage() {
   ];
 
   return (
-    <div className="space-y-4 text-[13px] pb-10">
+    <div className="space-y-3 text-[13px]">
       {/* Toast Alert */}
       {successToast && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg font-medium flex items-center justify-between animate-in fade-in">
@@ -567,7 +567,7 @@ export default function EnquiriesRegisterPage() {
         }
         columns={columns}
         data={filteredEnquiries}
-        searchPlaceholder="Search by number, customer, product…"
+        searchPlaceholder="Search enquiry, customer…"
         addNewLabel="New enquiry"
         onAddNew={() => router.push('/crm/enquiries/new')}
         onExport={handleExportCSV}

@@ -13,6 +13,7 @@ import {
   FilterX,
   LayoutGrid,
   Loader2,
+  MoreHorizontal,
   Plus,
   Printer,
   Search,
@@ -65,9 +66,12 @@ export interface ListFrameProps<T extends Record<string, any>> {
     onView?: (row: T) => void;
     onRowClick?: (row: T) => void;
   };
+  /** Optional summary rendered inside the footer beside the record count (e.g. total amount). */
+  footerSummary?: React.ReactNode;
 }
 
 const CARDS_KEY = 'uma-list-cards';
+const DENSITY_KEY = 'uma-list-density';
 
 const toolBtn = (active?: boolean) =>
   cn(
@@ -96,6 +100,7 @@ export function ListFrame<T extends Record<string, any>>({
   defaultPageSize = 50,
   pageSizeOptions = [10, 25, 50, 100],
   split,
+  footerSummary,
 }: ListFrameProps<T>) {
   const [view, setView] = useListView();
   const perms = usePagePerms();
@@ -118,20 +123,34 @@ export function ListFrame<T extends Record<string, any>>({
     Object.fromEntries(columns.filter((c) => c.hidden || c.header.trim() === '#').map((c) => [c.key, true]))
   );
   const [showColumns, setShowColumns] = useState(false);
+  const [showTools, setShowTools] = useState(false);
+  const [density, setDensity] = useState<'comfortable' | 'compact'>('comfortable');
   const [showFilters, setShowFilters] = useState(false);
   const [showCards, setShowCards] = useState(false);
   const [pageHas, setPageHas] = useState({ cards: false, bars: false });
   const rootRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
       setShowCards(localStorage.getItem(CARDS_KEY) === '1');
+      if (localStorage.getItem(DENSITY_KEY) === 'compact') setDensity('compact');
     } catch {
       /* ignore */
     }
   }, []);
+
+  const toggleDensity = () => {
+    const next = density === 'compact' ? 'comfortable' : 'compact';
+    setDensity(next);
+    try {
+      localStorage.setItem(DENSITY_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const toggleCards = () => {
     const next = !showCards;
@@ -192,7 +211,13 @@ export function ListFrame<T extends Record<string, any>>({
   });
   useEffect(() => {
     window.addEventListener('resize', fitHeight);
-    return () => window.removeEventListener('resize', fitHeight);
+    const main = rootRef.current?.closest('main');
+    const ro = typeof ResizeObserver !== 'undefined' && main ? new ResizeObserver(() => fitHeight()) : null;
+    if (ro && main) ro.observe(main);
+    return () => {
+      window.removeEventListener('resize', fitHeight);
+      ro?.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -223,13 +248,14 @@ export function ListFrame<T extends Record<string, any>>({
   }, [hasFilters]);
 
   useEffect(() => {
-    if (!showColumns) return;
+    if (!showColumns && !showTools) return;
     const onDown = (e: MouseEvent) => {
       if (columnsRef.current && !columnsRef.current.contains(e.target as Node)) setShowColumns(false);
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) setShowTools(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [showColumns]);
+  }, [showColumns, showTools]);
 
   const effectiveColumns = useMemo<ListColumn<T>[]>(() => {
     const alreadyHasActor = columns.some(
@@ -242,7 +268,7 @@ export function ListFrame<T extends Record<string, any>>({
     const actorCol: ListColumn<T> = {
       key: '__actors',
       header: 'By',
-      className: 'w-[76px] text-center',
+      className: 'w-[96px] min-w-[96px] text-center',
       exportValue: (row) => formatActorsExport(row),
       render: (row) => <ActorAvatars row={row} />,
     };
@@ -330,20 +356,19 @@ export function ListFrame<T extends Record<string, any>>({
     'w-8 h-8 flex items-center justify-center rounded-[10px] bg-crm-brand-700 hover:bg-crm-brand-800 text-white transition-colors cursor-pointer flex-shrink-0';
 
   return (
-    <div ref={rootRef} className="erp-listframe">
-      {/* ───── one slim bar: path and record count on the left, every list tool on the right (the tools
-          drop to a second line only when they cannot fit), so the list itself gets the height ───── */}
+    <div ref={rootRef} className="erp-listframe" data-density={density}>
+      {/* ───── one slim bar: path and record count on the left, clean list tools on the right ───── */}
       <div className="erp-panel erp-listbar relative z-30 px-2.5 py-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <div className="min-w-0 flex-1 flex items-center gap-2 whitespace-nowrap">
+        <div className="min-w-0 flex-1 overflow-hidden flex items-center gap-2 whitespace-nowrap">
           <h1 className="sr-only">{title}</h1>
           <Breadcrumbs />
-          <span className="text-[11px] text-[color:var(--muted)] erp-num rounded-full border border-[color:var(--line)] px-2 leading-5">
+          <span className="text-[11px] text-[color:var(--muted)] erp-num rounded-full border border-[color:var(--line)] px-2 leading-5 flex-shrink-0">
             {isLoading && data.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'record' : 'records'}${search ? ' found' : ''}`}
           </span>
         </div>
 
-        <div className="ml-auto max-w-full flex flex-wrap items-center justify-end gap-1">
-        <div className="relative w-full sm:w-36 xl:w-48 2xl:w-72">
+        <div className="ml-auto max-w-full flex flex-wrap items-center justify-end gap-1.5">
+        <div className="relative w-full sm:w-52 lg:w-60 xl:w-64 2xl:w-72">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--muted)] pointer-events-none" />
           <input
             type="text"
@@ -361,8 +386,7 @@ export function ListFrame<T extends Record<string, any>>({
         {hasFilters && (
           <button type="button" className={toolBtn(showFilters)} aria-pressed={showFilters} onClick={() => setShowFilters((v) => !v)} title="Show / hide filters (F)">
             <Filter className="w-4 h-4" />
-            <span className="hidden 2xl:inline">Filter</span>
-            <kbd className="hidden 2xl:inline px-1.5 rounded border border-[color:var(--line)] text-[10.5px] text-[color:var(--muted)]">F</kbd>
+            <span className="hidden xl:inline">Filter</span>
           </button>
         )}
         {hasCards && (
@@ -374,46 +398,87 @@ export function ListFrame<T extends Record<string, any>>({
 
         <ViewToggle view={view} onChange={setView} />
 
-        <div ref={columnsRef} className="relative">
-          <button type="button" className={toolBtn(showColumns)} aria-expanded={showColumns} onClick={() => setShowColumns((v) => !v)} title="Show / hide columns" aria-label="Columns">
-            <Columns3 className="w-4 h-4" />
+        {/* Secondary tools grouped cleanly in a popover so the toolbar stays uncluttered */}
+        <div ref={toolsRef} className="relative">
+          <button
+            type="button"
+            className={toolBtn(showTools)}
+            aria-expanded={showTools}
+            onClick={() => {
+              setShowTools((v) => !v);
+              setShowColumns(false);
+            }}
+            title="More options (Columns, Density, Export, Print)"
+            aria-label="More options"
+          >
+            <MoreHorizontal className="w-4 h-4" />
           </button>
-          {showColumns && (
-            <div className="erp-popover absolute right-0 top-full mt-2 w-60 p-2 z-40">
-              <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[color:var(--muted)]">Columns</div>
-              <div className="max-h-72 overflow-y-auto">
-                {effectiveColumns
-                  .filter((c) => !c.isActions)
-                  .map((c) => (
-                    <label key={c.key} className="flex items-center justify-between gap-2 px-2 py-2 rounded-lg cursor-pointer text-[13px] hover:bg-crm-brand-50">
-                      <span>{c.header || c.key}</span>
-                      <input type="checkbox" checked={!hiddenCols[c.key]} onChange={() => setHiddenCols((h) => ({ ...h, [c.key]: !h[c.key] }))} className="w-4 h-4" />
-                    </label>
-                  ))}
-              </div>
+          {showTools && (
+            <div className="erp-popover absolute right-0 top-full mt-2 w-60 p-1.5 z-50 text-[13px]">
+              <button
+                type="button"
+                onClick={toggleDensity}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-crm-brand-50 cursor-pointer text-left"
+              >
+                <span>Row density</span>
+                <span className="text-[11px] font-bold uppercase text-crm-brand-700">{density}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowColumns((v) => !v)}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-crm-brand-50 cursor-pointer text-left"
+              >
+                <span className="inline-flex items-center gap-2"><Columns3 className="w-4 h-4 text-[color:var(--muted)]" />Columns</span>
+                <span className="text-[11px] text-[color:var(--muted)]">{showColumns ? 'Hide' : 'Edit'}</span>
+              </button>
+              {showColumns && (
+                <div className="max-h-52 overflow-y-auto px-1 py-1 border-y border-[color:var(--line)] my-1">
+                  {effectiveColumns
+                    .filter((c) => !c.isActions)
+                    .map((c) => (
+                      <label key={c.key} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-[12.5px] hover:bg-crm-brand-50">
+                        <span className="truncate">{c.header || c.key}</span>
+                        <input type="checkbox" checked={!hiddenCols[c.key]} onChange={() => setHiddenCols((h) => ({ ...h, [c.key]: !h[c.key] }))} className="w-3.5 h-3.5" />
+                      </label>
+                    ))}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => { resetAll(); setShowTools(false); }}
+                disabled={!search && !sort}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-crm-brand-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed text-left"
+              >
+                <FilterX className="w-4 h-4 text-[color:var(--muted)]" />
+                <span>Clear search &amp; sort</span>
+              </button>
+              {perms.export && (
+                <button
+                  type="button"
+                  onClick={() => { exportCsv(); setShowTools(false); }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-crm-brand-50 cursor-pointer text-left"
+                >
+                  <Download className="w-4 h-4 text-[color:var(--muted)]" />
+                  <span>Export CSV</span>
+                </button>
+              )}
+              {printable && perms.print && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowTools(false);
+                    if (tableRef.current) printContent(tableRef.current, { title: `${title.replace(/\s+/g, '_')}_Report` });
+                    else window.print();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-crm-brand-50 cursor-pointer text-left"
+                >
+                  <Printer className="w-4 h-4 text-[color:var(--muted)]" />
+                  <span>Print</span>
+                </button>
+              )}
             </div>
           )}
         </div>
-
-        <button type="button" className={toolBtn()} onClick={resetAll} disabled={!search && !sort} title="Clear search and sorting" aria-label="Clear search and sorting">
-          <FilterX className={cn('w-4 h-4', !search && !sort && 'opacity-40')} />
-        </button>
-        {perms.export && (
-          <button type="button" className={toolBtn()} onClick={exportCsv} title="Download CSV" aria-label="Download CSV">
-            <Download className="w-4 h-4" />
-          </button>
-        )}
-        {printable && perms.print && (
-          <button
-            type="button"
-            className={toolBtn()}
-            onClick={() => (tableRef.current ? printContent(tableRef.current, { title: `${title.replace(/\s+/g, '_')}_Report` }) : window.print())}
-            title="Print"
-            aria-label="Print"
-          >
-            <Printer className="w-4 h-4" />
-          </button>
-        )}
         {extra}
         {!perms.create ? null : addHref ? (
           <Link href={addHref} className={addCls} title={label} aria-label={label}>
@@ -447,8 +512,8 @@ export function ListFrame<T extends Record<string, any>>({
           />
         </div>
       ) : (
-        <div className="erp-panel flex-1 min-h-[260px] flex flex-col overflow-hidden">
-          <div ref={tableRef} className="erp-grid-scroll flex-1 min-h-0 overflow-auto">
+        <div className="erp-panel flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div ref={tableRef} className="erp-grid-scroll flex-1 min-h-0 overflow-auto pb-2">
             <table className="erp-grid w-full text-left text-[13px] whitespace-nowrap">
               <thead>
                 <tr>
@@ -512,9 +577,12 @@ export function ListFrame<T extends Record<string, any>>({
 
           {/* ───── pagination ───── */}
           <div className="erp-pager flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 text-[12.5px]">
-            <span className="text-[color:var(--muted)] erp-num flex items-center gap-2">
-              {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {total ? start + 1 : 0}–{end} of {total}
+            <span className="text-[color:var(--muted)] erp-num flex items-center gap-3 flex-wrap">
+              <span className="inline-flex items-center gap-1.5">
+                {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {total ? start + 1 : 0}–{end} of {total}
+              </span>
+              {footerSummary}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 text-[color:var(--muted)]">

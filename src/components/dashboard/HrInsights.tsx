@@ -8,7 +8,8 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 
 /** HR department charts: headcount, today's attendance, leave requests, payroll trend. */
 export function HrInsights() {
-  const { employees, attendanceRecords, leaveRequests, payrollRecords } = useERP();
+  const { employees, attendanceRecords, leaveRequests, payrollRecords, loadedModules } = useERP();
+  const hrReady = loadedModules.includes('hr');
 
   const d = useMemo(() => {
     const today = todayStr();
@@ -40,9 +41,9 @@ export function HrInsights() {
   return (
     <div className="px-6 pt-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
       <BarPanel title="Headcount by department" data={d.headcount} xKey="name" series={[{ key: 'employees', label: 'Employees' }]} height={220} />
-      <DonutPanel title="Today's attendance" data={d.attendanceToday} height={220} centerLabel="punched" />
-      <DonutPanel title="Leave requests" data={d.leaves} height={220} centerLabel="requests" />
-      <BarPanel title="Payroll trend" subtitle="₹ thousand, last 6 months" data={d.payrollTrend} xKey="month" height={220}
+      <DonutPanel title="Today's attendance" data={d.attendanceToday} height={220} centerLabel="punched" loading={!hrReady} />
+      <DonutPanel title="Leave requests" data={d.leaves} height={220} centerLabel="requests" loading={!hrReady} />
+      <BarPanel title="Payroll trend" subtitle="₹ thousand, last 6 months" data={d.payrollTrend} xKey="month" height={220} loading={!hrReady}
         series={[{ key: 'Net salary (₹ thousand)', label: 'Net', color: CHART_COLORS[1] }, { key: 'Gross (₹ thousand)', label: 'Gross', color: CHART_COLORS[0] }]} />
     </div>
   );

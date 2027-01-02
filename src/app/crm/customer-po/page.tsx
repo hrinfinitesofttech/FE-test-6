@@ -393,12 +393,13 @@ export default function CustomerPOPage() {
             <Link
               href={`/crm/quotations/${po.quotationId}`}
               className="text-[11px] text-amber-800 hover:text-amber-900 hover:underline font-mono inline-flex items-center gap-0.5 mt-0.5"
+              title={`Quotation ${po.quotationNumber || po.quotationId}`}
             >
-              <span>Ref Quotation: {po.quotationNumber || po.quotationId}</span>
-              <ArrowUpRight className="w-3 h-3" />
+              <span>Quote: {po.quotationNumber || po.quotationId}</span>
+              <ArrowUpRight className="w-3 h-3 flex-shrink-0" />
             </Link>
           ) : (
-            <span className="text-[11px] text-slate-500 font-mono block mt-0.5">Ref: Direct Customer PO</span>
+            <span className="text-[11px] text-slate-500 font-mono block mt-0.5">Direct Customer PO</span>
           )}
         </div>
       ),
@@ -428,6 +429,8 @@ export default function CustomerPOPage() {
       cell: (po) => {
         const s = (po.status || 'received').toLowerCase();
         const linked = hasLinkedProject(po);
+        const actionBtnCls =
+          'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-crm-brand-200 bg-crm-brand-50 hover:bg-crm-brand-100 text-crm-brand-800 text-[10.5px] font-semibold transition cursor-pointer whitespace-nowrap';
         return (
           <div className="flex flex-col items-start gap-1">
             {getStatusBadge(linked && s !== 'cancelled' && s !== 'completed' ? 'project_created' : po.status)}
@@ -435,7 +438,7 @@ export default function CustomerPOPage() {
               <button
                 type="button"
                 onClick={() => handleConfirmPO(po)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition cursor-pointer"
+                className={actionBtnCls}
               >
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Confirm &amp; Accept</span>
@@ -444,7 +447,7 @@ export default function CustomerPOPage() {
               <button
                 type="button"
                 onClick={() => handleCreateProject(po)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-crm-brand-700 hover:bg-crm-brand-800 text-white text-[10px] font-semibold transition cursor-pointer"
+                className={actionBtnCls}
               >
                 <Briefcase className="w-3 h-3" />
                 <span>Create Project</span>
@@ -452,7 +455,7 @@ export default function CustomerPOPage() {
             ) : linked && canOpenProjects ? (
               <Link
                 href="/projects/list"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-semibold transition"
+                className={actionBtnCls}
               >
                 <span>Open Projects</span>
                 <ArrowUpRight className="w-3 h-3" />
@@ -521,7 +524,7 @@ export default function CustomerPOPage() {
         title="Customer Purchase Orders (Inward Verification)"
         columns={columns}
         data={customerPOs}
-        searchPlaceholder="Search customer PO #, customer, or quotation ref..."
+        searchPlaceholder="Search PO #, customer, quote…"
         addNewHref="/crm/customer-po/new"
         addNewLabel="Register Customer PO"
         onExport={handleExportCSV}

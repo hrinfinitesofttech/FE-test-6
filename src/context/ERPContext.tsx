@@ -5380,7 +5380,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     const keys: string[] = [];
     if (p === '/' || p === '/dashboard') {
       // The home dashboard summarises every module, so it needs all of them loaded
-      keys.push('crm', 'projects', 'production', 'store', 'purchase', 'integration');
+      keys.push('crm', 'projects', 'production', 'store', 'purchase', 'hr', 'integration');
     } else if (p.startsWith('/users') || p.startsWith('/hr') || p.startsWith('/payroll')) keys.push('hr');
     else if (p.startsWith('/crm') || p === '/sales') keys.push('crm');
     // Each department page also needs the records it is created FROM (e.g. a project is created from a customer PO,

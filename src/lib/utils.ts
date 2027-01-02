@@ -15,6 +15,14 @@ export function formatCurrency(amount: any): string {
   }).format(safeAmount);
 }
 
+export function fmtInrCompact(amount: any): string {
+  const n = Number(amount) || 0;
+  const abs = Math.abs(n);
+  if (abs >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`;
+  if (abs >= 1e5) return `₹${(n / 1e5).toFixed(2)} L`;
+  return formatCurrency(n);
+}
+
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function formatDate(dateString?: string | null): string {

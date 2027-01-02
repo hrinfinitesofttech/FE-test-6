@@ -76,7 +76,7 @@ import {
   CartesianGrid,
   Legend,
 } from 'recharts';
-import { cn } from '../lib/utils';
+import { cn, fmtInrCompact, formatDate } from '../lib/utils';
 import { CustomSelect } from '../components/ui/CustomSelect';
 import { KpiCard, Panel, StatusPill, EmptyState } from '../components/ui/Kpi';
 
@@ -137,6 +137,7 @@ export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<'executive' | 'employee'>('executive');
   const [stageFilter, setStageFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [jobsPage, setJobsPage] = useState(1);
   const [timeRange, setTimeRange] = useState<'today' | 'week' | 'month' | 'fy'>('month');
 
   useEffect(() => {
@@ -393,11 +394,20 @@ export default function DashboardPage() {
       ) {
         stageBadge = 'bg-purple-50 text-purple-700 border-purple-200/80';
         stageDot = 'bg-purple-500';
-      } else if (rawStage.includes('STORE') || rawStage.includes('PURCHASE') || rawStage.includes('DISPATCH')) {
+      } else if (
+        rawStage.includes('STORE') ||
+        rawStage.includes('PURCHASE') ||
+        rawStage.includes('DISPATCH') ||
+        rawStage.includes('COMPLET') ||
+        rawStage.includes('READY') ||
+        rawStage.includes('DELIV') ||
+        rawStage.includes('DONE')
+      ) {
         stageBadge = 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
         stageDot = 'bg-emerald-500';
       }
 
+      const rawDate = job.deliveryDate || (job as any).targetDeliveryDate || (job as any).expectedDeliveryDate || '';
       return {
         id: job.jobNumber || job.projectNumber || job.id,
         customer: job.customerName || 'Direct Customer',
@@ -408,8 +418,8 @@ export default function DashboardPage() {
           : 'Direct Order',
         equipment: job.productName || job.projectName || 'MTO Equipment',
         numericValue: Number(job.orderValue) || 0,
-        value: `₹ ${(Number(job.orderValue) || 0)?.toLocaleString('en-IN')}`,
-        dispatch: job.deliveryDate || (job as any).targetDeliveryDate || 'TBD',
+        value: Number(job.orderValue) > 0 ? `₹ ${(Number(job.orderValue) || 0).toLocaleString('en-IN')}` : '—',
+        dispatch: rawDate ? formatDate(rawDate) : '—',
         progress: Number(job.progressPercent) || 0,
         stage: rawStage,
         stageBadge,
@@ -420,7 +430,7 @@ export default function DashboardPage() {
   }, [projectJobs]);
 
   const filteredJobs = useMemo(() => {
-    return jobsData.filter((job) => {
+    const matched = jobsData.filter((job) => {
       const matchesStage =
         stageFilter === 'All' ||
         job.stage.includes(stageFilter.toUpperCase()) ||
@@ -433,7 +443,20 @@ export default function DashboardPage() {
         job.equipment?.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesStage && matchesSearch;
     });
+    // Show active and valued jobs first so legacy ₹0 completed imports don't hide current work
+    return [...matched].sort((a, b) => {
+      const aActive = a.stage.includes('COMPLET') || a.stage.includes('DELIV') ? 0 : 1;
+      const bActive = b.stage.includes('COMPLET') || b.stage.includes('DELIV') ? 0 : 1;
+      if (aActive !== bActive) return bActive - aActive;
+      if ((a.numericValue > 0) !== (b.numericValue > 0)) return b.numericValue > 0 ? 1 : -1;
+      return b.numericValue - a.numericValue;
+    });
   }, [jobsData, stageFilter, searchQuery]);
+
+  const JOBS_PAGE_SIZE = 50;
+  const totalJobPages = Math.max(1, Math.ceil(filteredJobs.length / JOBS_PAGE_SIZE));
+  const safeJobsPage = Math.min(jobsPage, totalJobPages);
+  const pagedJobs = filteredJobs.slice((safeJobsPage - 1) * JOBS_PAGE_SIZE, safeJobsPage * JOBS_PAGE_SIZE);
 
   // Stage Filter Counts
   const stageCounts = useMemo(() => {
@@ -456,16 +479,17 @@ export default function DashboardPage() {
     const bucket = (dateStr?: string) => months.find((m) => (dateStr || '').slice(0, 7) === m.key);
     (salesOrders || []).forEach((so: any) => {
       if (so.status === 'cancelled' || so.status === 'draft') return;
-      const value = Number(so.orderValue ?? so.grandTotal ?? 0) || 0;
-      const inflow = bucket(so.orderDate);
+      const linkedPo = (customerPOs || []).find((p: any) => p.id === so.customerPoId || p.poNumber === so.customerPoNumber);
+      const value = Number(so.orderValue ?? so.order_value ?? so.grandTotal ?? so.grand_total ?? linkedPo?.poAmount ?? linkedPo?.poValue ?? 0) || 0;
+      const inflow = bucket(so.orderDate || so.order_date || so.createdDate);
       if (inflow) inflow.orders += value;
-      if (so.status === 'completed') {
-        const done = bucket(so.deliveryDate || so.orderDate);
+      if (so.status === 'completed' || so.status === 'delivered') {
+        const done = bucket(so.deliveryDate || so.delivery_date || so.orderDate || so.order_date);
         if (done) done.delivered += value;
       }
     });
     return months;
-  }, [salesOrders]);
+  }, [salesOrders, customerPOs]);
 
   // Stage Distribution Donut Data (real counts only)
   const stageDistributionData = useMemo(() => {
@@ -481,13 +505,6 @@ export default function DashboardPage() {
   const stageTotal = stageDistributionData.reduce((sum, r) => sum + r.value, 0);
   const flowTotals = monthlyPipelineData.reduce((t, m) => ({ orders: t.orders + m.orders, delivered: t.delivered + m.delivered }), { orders: 0, delivered: 0 });
   const hasFlowData = flowTotals.orders > 0 || flowTotals.delivered > 0;
-  const fmtInrCompact = (n: number) => {
-    if (!n) return '₹0';
-    if (n >= 10000000) return '₹' + (n / 10000000).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
-    if (n >= 100000) return '₹' + (n / 100000).toFixed(2).replace(/\.?0+$/, '') + ' L';
-    if (n >= 1000) return '₹' + (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
-    return '₹' + Math.round(n);
-  };
 
   // --- Purchase / store signals (live data; skeleton until those modules have synced) ---
   const crmReady = loadedModules.includes('crm');
@@ -509,7 +526,7 @@ export default function DashboardPage() {
   const stockQtyById = useMemo(() => {
     const usable = new Map<string, number>();
     (stockBalances || []).forEach((b: any) => {
-      if (!usable.has(b.itemId)) usable.set(b.itemId, Number(b.usableQty) || 0);
+      usable.set(b.itemId, (usable.get(b.itemId) || 0) + (Number(b.usableQty) || 0));
     });
     return usable;
   }, [stockBalances]);
@@ -652,9 +669,12 @@ export default function DashboardPage() {
               {!crmReady ? (
                 <div className="erp-skeleton h-[180px] w-full" />
               ) : !hasFlowData ? (
-                <EmptyState icon={BarChart3} title="No sales orders in the last 6 months" hint="Order value will appear here as soon as sales orders are created." />
+                <div className="py-5 flex items-center justify-center gap-3 text-xs text-slate-500">
+                  <BarChart3 className="w-5 h-5 text-slate-400 shrink-0" />
+                  <span>No sales orders in the last 6 months. Order value appears here once sales orders are created.</span>
+                </div>
               ) : (
-                <div className="h-[180px] w-full">
+                <div className="h-[190px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={monthlyPipelineData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                       <defs>
@@ -670,8 +690,9 @@ export default function DashboardPage() {
                         formatter={(v: any, n: any) => [`₹ ${Number(v).toLocaleString('en-IN')}`, n === 'orders' ? 'Booked' : 'Delivered']}
                         contentStyle={{ borderRadius: 10, border: '1px solid #E2E8F0', fontSize: 12 }}
                       />
-                      <Area type="monotone" dataKey="orders" stroke="#0F766E" strokeWidth={2} fill="url(#gOrders)" />
-                      <Area type="monotone" dataKey="delivered" stroke="#D97706" strokeWidth={2} fill="none" />
+                      <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} formatter={(v) => (v === 'orders' ? 'Booked' : 'Delivered')} />
+                      <Area type="monotone" dataKey="orders" name="orders" stroke="#0F766E" strokeWidth={2} fill="url(#gOrders)" />
+                      <Area type="monotone" dataKey="delivered" name="delivered" stroke="#D97706" strokeWidth={2} fill="none" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -698,10 +719,17 @@ export default function DashboardPage() {
                   {attentionJobs.map((j) => (
                     <li key={j.id} className="px-3.5 py-1.5 flex items-center gap-3">
                       <div className="min-w-0 flex-1">
-                        <button onClick={() => handleOpenTraceability(j)} className="text-[13.5px] font-semibold text-slate-900 hover:text-teal-700 cursor-pointer truncate max-w-full text-left">
+                        <button
+                          onClick={() => handleOpenTraceability(j)}
+                          title={`${j.id} · ${j.customer}`}
+                          className="block w-full text-[13.5px] font-semibold text-slate-900 hover:text-teal-700 cursor-pointer truncate text-left"
+                        >
                           {j.id} <span className="font-normal text-slate-500">· {j.customer}</span>
                         </button>
-                        <div className="text-xs text-slate-500 truncate">{j.equipment} · due {j.dispatch}</div>
+                        <div className="text-xs text-slate-500 flex items-center gap-1 min-w-0">
+                          <span className="truncate" title={j.equipment}>{j.equipment}</span>
+                          <span className="flex-shrink-0">· due {j.dispatch}</span>
+                        </div>
                       </div>
                       <StatusPill label={j.delayed ? 'Delayed' : 'High priority'} tone={j.delayed ? 'danger' : 'warn'} />
                     </li>
@@ -726,7 +754,7 @@ export default function DashboardPage() {
                     return (
                       <li key={it.id} className="px-3.5 py-1.5 flex items-center gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13.5px] font-medium text-slate-900 truncate">{it.itemName}</div>
+                          <div className="text-[13.5px] font-medium text-slate-900 truncate" title={it.itemName}>{it.itemName}</div>
                           <div className="text-xs text-slate-500 erp-num">{it.itemCode} · {qty}{/^[A-Za-z]/.test(String(it.uom || '')) ? ` ${it.uom}` : ''} left · reorder at {it.reorderLevel}</div>
                         </div>
                         <StatusPill label={qty <= 0 ? 'Out of stock' : 'Low stock'} tone={qty <= 0 ? 'danger' : 'warn'} />
@@ -747,7 +775,7 @@ export default function DashboardPage() {
                 <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setJobsPage(1); }}
                   placeholder="Search job, customer, equipment"
                   className="h-9 w-56 sm:w-72 pl-8 pr-3 rounded-lg border border-slate-300 bg-white text-[13px] outline-none"
                 />
@@ -764,7 +792,7 @@ export default function DashboardPage() {
               ].map(([key, label, n]) => (
                 <button
                   key={key as string}
-                  onClick={() => setStageFilter(key as string)}
+                  onClick={() => { setStageFilter(key as string); setJobsPage(1); }}
                   className={cn(
                     'px-3 py-1 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
                     stageFilter === key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
@@ -786,7 +814,7 @@ export default function DashboardPage() {
                     <th className="py-2.5 px-4">Dispatch</th>
                     <th className="py-2.5 px-4 min-w-[160px]">Progress</th>
                     <th className="py-2.5 px-4">Stage</th>
-                    <th className="py-2.5 px-5 text-right" />
+                    <th className="py-2.5 px-5 text-right">Trace</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -801,18 +829,18 @@ export default function DashboardPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredJobs.slice(0, 50).map((job) => (
+                    pagedJobs.map((job) => (
                       <tr key={job.id}>
                         <td className="py-3 px-5">
                           <button onClick={() => handleOpenTraceability(job)} className="font-semibold text-teal-700 hover:underline cursor-pointer text-left">
                             {job.id}
                           </button>
                         </td>
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-slate-900">{job.customer}</div>
-                          <div className="text-xs text-slate-500">{job.poRef}</div>
+                        <td className="py-3 px-4 max-w-[220px]">
+                          <div className="font-medium text-slate-900 truncate" title={job.customer}>{job.customer}</div>
+                          <div className="text-xs text-slate-500 truncate" title={job.poRef}>{job.poRef}</div>
                         </td>
-                        <td className="py-3 px-4 text-slate-700">{job.equipment}</td>
+                        <td className="py-3 px-4 max-w-[240px] text-slate-700 truncate" title={job.equipment}>{job.equipment}</td>
                         <td className="py-3 px-4 text-right font-semibold text-slate-900 erp-num">{showAmounts ? job.value : '—'}</td>
                         <td className="py-3 px-4 text-slate-600 erp-num">{job.dispatch}</td>
                         <td className="py-3 px-4">
@@ -845,11 +873,41 @@ export default function DashboardPage() {
             </div>
 
             <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-              <span>
-                Showing <strong className="text-slate-700">{Math.min(filteredJobs.length, 50)}</strong> of <strong className="text-slate-700">{filteredJobs.length}</strong> jobs
-              </span>
+              <div className="flex items-center gap-3 flex-wrap">
+                <span>
+                  Showing <strong className="text-slate-700">{filteredJobs.length === 0 ? 0 : (safeJobsPage - 1) * JOBS_PAGE_SIZE + 1}–{Math.min(safeJobsPage * JOBS_PAGE_SIZE, filteredJobs.length)}</strong> of <strong className="text-slate-700">{filteredJobs.length}</strong> jobs
+                </span>
+                {totalJobPages > 1 && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeJobsPage <= 1}
+                      onClick={() => setJobsPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-100"
+                    >
+                      Prev
+                    </button>
+                    <span className="erp-num text-slate-600">Page {safeJobsPage} / {totalJobPages}</span>
+                    <button
+                      type="button"
+                      disabled={safeJobsPage >= totalJobPages}
+                      onClick={() => setJobsPage((p) => Math.min(totalJobPages, p + 1))}
+                      className="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-slate-100"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="flex items-center gap-4">
-                <span className="erp-num">Filtered value: <strong className="text-slate-800">{showAmounts ? `₹ ${filteredJobs.reduce((sum, j) => sum + j.numericValue, 0).toLocaleString('en-IN')}` : '—'}</strong></span>
+                {(() => {
+                  const totalFilteredVal = filteredJobs.reduce((sum, j) => sum + j.numericValue, 0);
+                  return (
+                    <span className="erp-num" title={`Exact total across all ${filteredJobs.length} filtered jobs: ₹ ${totalFilteredVal.toLocaleString('en-IN')}`}>
+                      Total ({filteredJobs.length} jobs): <strong className="text-slate-800">{showAmounts ? fmtInrCompact(totalFilteredVal) : '—'}</strong>
+                    </span>
+                  );
+                })()}
                 <Link href="/projects/planning" className="text-teal-700 hover:underline font-semibold inline-flex items-center gap-1">
                   Project planning <ChevronRight className="w-3.5 h-3.5" />
                 </Link>

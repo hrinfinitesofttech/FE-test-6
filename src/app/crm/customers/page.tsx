@@ -71,11 +71,14 @@ function CustomerMasterListContent() {
       key: 'contact',
       header: 'Contact',
       cell: (c) => (
-        <div>
-          <span className="text-[#334155] font-semibold block">{c.contactPerson}</span>
-          <span className="text-[11px] text-[#64748B]">
-            {c.mobile ? c.mobile : ''} {c.email ? `• ${c.email}` : ''}
-          </span>
+        <div className="leading-tight min-w-[160px] max-w-[230px]">
+          <span className="text-[#334155] font-semibold block truncate" title={c.contactPerson || ''}>{c.contactPerson || '—'}</span>
+          {c.mobile && (
+            <span className="text-[11px] text-[#475467] font-mono block">{c.mobile}</span>
+          )}
+          {c.email && (
+            <span className="text-[11px] text-[#64748B] block truncate" title={c.email}>{c.email}</span>
+          )}
         </div>
       ),
     },
@@ -93,8 +96,8 @@ function CustomerMasterListContent() {
       header: 'GSTIN / PAN',
       cell: (c) => (
         <div className="space-y-0.5">
-          <span className="font-mono text-[#334155] font-semibold text-xs block">
-            {c.gstin || '-'}
+          <span className={c.gstin ? 'font-mono text-[#334155] font-semibold text-xs block' : 'text-[11px] text-slate-400 italic block'} title={c.gstin || 'GSTIN not provided'}>
+            {c.gstin || 'Not provided'}
           </span>
           {c.pan && (
             <span className="font-mono text-[#64748B] text-[10px] block">
@@ -131,16 +134,19 @@ function CustomerMasterListContent() {
       key: 'creditLimit',
       header: 'Credit terms',
       className: 'hidden 2xl:table-cell',
-      cell: (c) => (
-        <div className="space-y-0.5 text-xs">
-          <span className="font-mono font-semibold text-[#1E293B] block">
-            {formatCurrency(c.creditLimit || 0)}
-          </span>
-          <span className="text-[10px] text-[#64748B] block">
-            {c.paymentTerms || '30 Days Credit'}
-          </span>
-        </div>
-      ),
+      cell: (c) => {
+        const limit = Number(c.creditLimit) || 0;
+        return (
+          <div className="space-y-0.5 text-xs">
+            <span className="font-semibold text-[#1E293B] block">
+              {limit > 0 ? formatCurrency(limit) : 'Advance / Prepaid'}
+            </span>
+            <span className="text-[10px] text-[#64748B] block">
+              {c.paymentTerms || (limit > 0 ? 'Credit terms' : '30% advance, balance against PI')}
+            </span>
+          </div>
+        );
+      },
     },
   ];
 
@@ -164,7 +170,7 @@ function CustomerMasterListContent() {
         breadcrumbs={['DASHBOARD', 'CRM', 'CUSTOMER MASTER']}
         data={customers}
         columns={columns}
-        searchPlaceholder="Search customer code, company, city, contact or GSTIN..."
+        searchPlaceholder="Search customer, city, GSTIN…"
         addNewHref="/crm/customers/add"
         addNewLabel="Add Customer"
         extraHeaderActions={<CustomersExcelImport />}

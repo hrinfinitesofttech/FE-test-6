@@ -1126,9 +1126,12 @@ aside.erp-sidebar button > div { min-width: 0; flex: 1 1 auto; }
 .erp-listframe { display: flex; flex-direction: column; gap: 8px; min-height: 340px; height: calc(100dvh - var(--page-top, 110px) - var(--page-bottom, 16px) - 42px); }
 .glass-content :has(> .erp-listframe) { padding-bottom: 0 !important; }
 
-/* grid: column lines, tinted sticky header, comfortable rows */
+/* grid: column lines, tinted sticky header, comfortable / compact rows */
 table.erp-grid { border-collapse: separate; border-spacing: 0; min-width: 100%; }
 table.erp-grid th, table.erp-grid td { padding: 6px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--ink); }
+.erp-listframe[data-density="compact"] table.erp-grid th,
+.erp-listframe[data-density="compact"] table.erp-grid td { padding: 3px 10px; font-size: 12px; line-height: 1.25; }
+.erp-listframe[data-density="compact"] table.erp-grid thead th { height: 29px; font-size: 10.5px; }
 table.erp-grid thead th { position: sticky; top: 0; z-index: 6; height: 34px; background: var(--head) !important; color: var(--muted) !important; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 table.erp-grid thead th button { font: inherit; letter-spacing: inherit; color: inherit; }
 table.erp-grid tbody tr td { background: var(--panel); }
@@ -1427,9 +1430,10 @@ main ::placeholder { color: var(--muted); opacity: 0.75; }
 }
 
 /* ---------- long text: one line, "...", full text in the tooltip ---------- */
-.glass-content table tbody td [data-clip="inline"], .glass-content table tbody td [data-clip="block"] { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+.glass-content table tbody td [data-clip="inline"], .glass-content table tbody td [data-clip="block"] { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
 .glass-content table tbody td [data-clip="inline"] { display: inline-block; vertical-align: bottom; }
-.glass-content table tbody td[data-clip="cell"] { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+.glass-content table tbody td[data-clip="cell"] { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+.glass-content table tbody td.erp-no-clip, .glass-content table tbody td.erp-no-clip [data-clip] { max-width: none !important; white-space: normal !important; }
 
 /* ---------- every list column: same size and the same light weight ---------- */
 .glass-content.glass-content.glass-content table tbody tr > td,

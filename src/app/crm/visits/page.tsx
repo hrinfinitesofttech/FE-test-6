@@ -71,6 +71,22 @@ export default function VisitsPage() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+    const meaningful = (s: string) => {
+      const t = s.trim();
+      return t.length >= 3 && /[a-zA-Z]{2,}/.test(t) && !/(.)\1{4,}/.test(t);
+    };
+    if (!leadId) {
+      toast.warning('Missing Customer', 'Please select a lead or customer.');
+      return;
+    }
+    if (!meaningful(purpose)) {
+      toast.warning('Invalid Purpose', 'Please enter a meaningful visit purpose (at least 3 letters).');
+      return;
+    }
+    if (discussionNotes.trim() && !meaningful(discussionNotes)) {
+      toast.warning('Invalid Notes', 'Discussion notes must contain readable text.');
+      return;
+    }
     const selectedLead = leads.find((l) => l.id === leadId);
     const emp = employees[0];
 
@@ -196,58 +212,70 @@ export default function VisitsPage() {
       key: 'purpose',
       header: 'PURPOSE & OBSERVATIONS',
       cell: (v) => (
-        <div className="max-w-xs">
-          <span className="font-semibold text-[#334155] block truncate">{v.purpose}</span>
-          <span className="text-[11px] text-[#64748B] block truncate">{v.discussionNotes}</span>
+        <div className="min-w-[190px] max-w-[300px]">
+          <span className="font-semibold text-[#334155] block truncate" title={v.purpose || ''}>{v.purpose || '—'}</span>
+          <span className="text-[11px] text-[#64748B] block truncate" title={v.discussionNotes || ''}>{v.discussionNotes || '—'}</span>
         </div>
       ),
     },
     {
       key: 'engineer',
       header: 'VISITING ENGINEER',
-      cell: (v) => <span className="font-semibold text-[#334155] whitespace-nowrap">{v.employeeName}</span>,
+      cell: (v) => {
+        const fallbackEmp = v.employeeId ? employees.find((e) => e.id === v.employeeId) : null;
+        const name = v.employeeName || (fallbackEmp ? `${fallbackEmp.firstName || ''} ${fallbackEmp.lastName || ''}`.trim() : '');
+        return (
+          <span className={name ? 'font-semibold text-[#334155] whitespace-nowrap' : 'text-slate-400'}>
+            {name || '—'}
+          </span>
+        );
+      },
     },
     {
       key: 'outcome',
-      header: 'STATUS / OUTCOME',
-      cell: (v) => (
-        <div className="flex items-center gap-2 flex-wrap">
-          {getOutcomeBadge(v.outcome, v.status)}
-          {v.status === 'scheduled' && (
-            <button
-              onClick={() => router.push(`/crm/visits/new?id=${encodeURIComponent(v.id)}&step=2`)}
-              className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10.5px] font-bold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
-              title="Fill Slide 2 Visit Report"
-            >
-              <span>Fill Report (Slide 2) →</span>
-            </button>
-          )}
-        </div>
-      ),
+      header: 'STATUS',
+      cell: (v) => getOutcomeBadge(v.outcome, v.status),
     },
     {
       key: 'nextAction',
       header: 'NEXT ACTION',
-      cell: (v) => (
-        <div>
-          <span className="text-[11px] text-[#334155] block">{v.nextAction || 'N/A'}</span>
-          {v.nextFollowUpDate && (
-            <span className="text-[10px] text-[#64748B] font-mono block">
-              Follow-up: {formatDate(v.nextFollowUpDate)}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openFollowUp(v);
-            }}
-            className="mt-1 px-2 py-0.5 rounded border border-[color:var(--crm-brand-600)] text-[color:var(--crm-brand-700)] text-[10.5px] font-bold whitespace-nowrap cursor-pointer"
-          >
-            + Add Follow-up
-          </button>
-        </div>
-      ),
+      cell: (v) => {
+        const shortNext = v.nextFollowUpDate
+          ? `Follow-up · ${formatDate(v.nextFollowUpDate)}`
+          : v.status === 'scheduled'
+          ? `Visit · ${formatDate(v.visitDate)}`
+          : v.nextAction || '—';
+        return (
+          <div className="flex flex-col leading-tight max-w-[210px]">
+            <span className="text-[11px] text-[#334155] truncate" title={v.nextAction || shortNext}>{shortNext}</span>
+            {v.status === 'scheduled' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/crm/visits/new?id=${encodeURIComponent(v.id)}&step=2`);
+                }}
+                className="mt-0.5 text-left text-[10.5px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                title="Fill Slide 2 Visit Report"
+              >
+                Fill Report →
+              </button>
+            )}
+            {v.status !== 'scheduled' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openFollowUp(v);
+                }}
+                className="mt-0.5 text-left text-[10.5px] font-semibold text-crm-brand-700 hover:underline cursor-pointer"
+              >
+                + Follow-up
+              </button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -257,7 +285,7 @@ export default function VisitsPage() {
         breadcrumbs={['DASHBOARD', 'CRM', 'SITE VISITS']}
         data={siteVisits}
         columns={columns}
-        searchPlaceholder="Search visits by customer, location, engineer or notes..."
+        searchPlaceholder="Search customer, location, engineer…"
         onAddNew={() => router.push('/crm/visits/new')}
         addNewLabel="+ Schedule Site Visit"
         onView={(v) => setViewingVisit(v)}

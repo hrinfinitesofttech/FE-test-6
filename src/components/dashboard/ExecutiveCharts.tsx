@@ -17,7 +17,9 @@ export function ExecutiveCharts() {
 
   const d = useMemo(() => {
     const qty = new Map<string, number>();
-    (stockBalances || []).forEach((b: any) => { if (!qty.has(b.itemId)) qty.set(b.itemId, Number(b.usableQty) || 0); });
+    (stockBalances || []).forEach((b: any) => {
+      qty.set(b.itemId, (qty.get(b.itemId) || 0) + (Number(b.usableQty) || 0));
+    });
     const stock = { 'Out of stock': 0, 'Below reorder': 0, Enough: 0 };
     (itemMasters || []).forEach((it: any) => {
       if (String(it.status || 'Active') === 'Inactive') return;
@@ -29,7 +31,7 @@ export function ExecutiveCharts() {
     return {
       leads: slices(leads, (l) => l.status),
       quotations: slices(quotations, (q) => q.status),
-      jobs: slices(projectJobs, (j) => j.currentStatus || j.status).map((s) => ({ name: s.name, jobs: s.value })),
+      jobs: slices(projectJobs, (j) => j.currentStage || (j as any).stage || j.currentStatus || j.status).map((s) => ({ name: s.name, jobs: s.value })),
       orders: slices(purchaseOrders, (p) => p.status).map((s) => ({ name: s.name, orders: s.value })),
       stock: Object.entries(stock).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value })),
     };

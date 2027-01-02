@@ -19,7 +19,7 @@ import {
   normalizeLeadStatus,
 } from '../../lib/leadStatus';
 import { Lead, LeadStatus, LeadSource, PriorityLevel, Employee } from '../../types/crm';
-import { formatCurrency, formatDate } from '../../lib/utils';
+import { cn, formatCurrency, formatDate } from '../../lib/utils';
 import { toast } from '../../context/ToastContext';
 import { LeadsExcelImport } from '../common/EntityImports';
 import {
@@ -38,6 +38,7 @@ import {
   AlertTriangle,
   TrendingUp,
   FileCheck2,
+  FilePlus2,
   Building,
   MapPin,
   Tag,
@@ -376,8 +377,8 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       className: 'min-w-[130px] max-w-[160px]',
       exportValue: (lead) => `${lead.contactPerson || ''} ${lead.mobile || ''}`.trim(),
       cell: (lead) => (
-        <div className="leading-tight">
-          <div className={hasValue(lead.contactPerson) ? 'text-slate-800' : 'text-slate-400'}>
+        <div className="leading-tight min-w-0">
+          <div className={cn('truncate', hasValue(lead.contactPerson) ? 'text-slate-800' : 'text-slate-400')} title={hasValue(lead.contactPerson) ? lead.contactPerson : undefined}>
             {hasValue(lead.contactPerson) ? lead.contactPerson : '—'}
           </div>
           {lead.mobile && lead.mobile !== '9999999999' && (
@@ -461,9 +462,10 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                   router.push(`/crm/enquiries/new?id=${encodeURIComponent(existingEnquiry.id || existingEnquiry.enquiryNo)}`);
                 }}
                 className="h-8 px-2.5 border border-slate-300 hover:border-crm-brand-600 hover:bg-crm-brand-50 text-slate-700 hover:text-crm-brand-800 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-                title={`View enquiry (${existingEnquiry.enquiryNo || existingEnquiry.id})`}
+                title={`Open enquiry (${existingEnquiry.enquiryNo || existingEnquiry.id})`}
+                aria-label={`Open enquiry ${existingEnquiry.enquiryNo || existingEnquiry.id}`}
               >
-                <Eye className="w-3.5 h-3.5" />
+                <FileCheck2 className="w-3.5 h-3.5" />
                 <span>Enquiry</span>
               </button>
             ) : (
@@ -473,9 +475,10 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                   router.push(`/crm/enquiries/new?leadId=${encodeURIComponent(lead.id || lead.leadNo)}`);
                 }}
                 className="h-8 px-2.5 bg-crm-brand-700 hover:bg-crm-brand-800 text-white rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
-                title="Create a technical enquiry for this lead"
+                title="Create technical enquiry for this lead"
+                aria-label="Create technical enquiry"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <FilePlus2 className="w-3.5 h-3.5" />
                 <span>Enquiry</span>
               </button>
             )}
@@ -503,7 +506,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
   ];
 
   return (
-    <div className="w-full space-y-4 text-[13px] pb-10">
+    <div className="w-full space-y-3 text-[13px]">
       {/* SUCCESS NOTIFICATION TOAST */}
       {successMsg && (
         <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between gap-2 animate-in fade-in duration-200 shadow-2xs">
@@ -528,11 +531,11 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
             <LeadsExcelImport />
             <Link
               href="/crm/quotations/new"
-              className="h-10 px-3 flex items-center gap-1.5 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] hover:bg-crm-brand-50 text-[13px] font-semibold"
+              className="h-8 px-3 flex items-center gap-1.5 rounded-[10px] border border-[color:var(--line)] bg-[color:var(--panel)] hover:bg-crm-brand-50 text-[12.5px] font-semibold"
               title="New quotation"
             >
-              <FileText className="w-4 h-4" />
-              <span className="hidden 2xl:inline">New quotation</span>
+              <FileText className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">New quotation</span>
             </Link>
             </>
           }
@@ -548,7 +551,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
           }
           columns={leadColumns}
           data={filteredLeads}
-          searchPlaceholder="Search leads by company, machine, contact..."
+          searchPlaceholder="Search company, contact, lead #..."
           onRowClick={(lead) => router.push(`/crm/leads/${lead.id}`)}
           filterComponent={
             <div className="flex items-center gap-1.5 shrink-0">

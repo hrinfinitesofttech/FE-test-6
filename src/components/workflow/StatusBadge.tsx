@@ -11,21 +11,22 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
   const getStatusConfig = () => {
     switch (status) {
       case 'completed':
-      case 'approved':
       case 'won':
       case 'converted':
       case 'connected':
       case 'po_received':
       case 'order_confirmed':
       case 'project_completed':
-      case 'quotation_sent':
       case 'quotation_generated':
+      case 'accepted':
         return {
           label:
             status === 'won'
               ? 'WON (ORDER BOOKED)'
               : status === 'converted'
               ? 'CONVERTED'
+              : status === 'accepted'
+              ? 'ACCEPTED'
               : status === 'connected'
               ? 'CONNECTED'
               : status === 'po_received'
@@ -34,13 +35,30 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
               ? 'ORDER CONFIRMED'
               : status === 'project_completed'
               ? 'PROJECT COMPLETED'
-              : status === 'quotation_sent'
-              ? 'QUOTATION SENT'
               : status === 'quotation_generated'
               ? 'QUOTATION GENERATED'
-              : 'COMPLETED / APPROVED',
+              : 'COMPLETED',
           bg: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
           dot: 'bg-[#15803D]',
+        };
+      case 'approved':
+        return {
+          label: 'APPROVED',
+          bg: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
+          dot: 'bg-[#15803D]',
+        };
+      case 'sent':
+      case 'quotation_sent':
+        return {
+          label: status === 'quotation_sent' ? 'QUOTATION SENT' : 'SENT',
+          bg: 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]',
+          dot: 'bg-[#0284C7]',
+        };
+      case 'internal_review':
+        return {
+          label: 'INTERNAL REVIEW',
+          bg: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
+          dot: 'bg-[#D97706]',
         };
       case 'enquiry_created':
       case 'requirement_received':

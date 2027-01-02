@@ -157,7 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="erp-print-logo hidden print:block" aria-hidden="true">
             <img src="/login/uma-logo.png" alt="" />
           </div>
-          <div className="erp-crumbrow pb-2">
+          <div className="erp-crumbrow pb-2 lg:hidden">
             <Breadcrumbs />
           </div>
           {allowed ? (

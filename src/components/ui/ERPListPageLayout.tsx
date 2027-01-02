@@ -36,6 +36,8 @@ export interface ERPListPageLayoutProps<T> {
   extraHeaderActions?: React.ReactNode;
   /** Optional slim summary (e.g. <SummaryStrip/>) shown right under the title. */
   summary?: React.ReactNode;
+  /** Optional summary rendered in the table footer (e.g. summed amount). */
+  footerSummary?: React.ReactNode;
   filterDrawerContent?: React.ReactNode;
   defaultPageSize?: number;
   pageSizeOptions?: number[];
@@ -59,6 +61,7 @@ export function ERPListPageLayout<T extends Record<string, any>>({
   isLoading = false,
   extraHeaderActions,
   summary,
+  footerSummary,
   filterDrawerContent,
   defaultPageSize = 50,
   pageSizeOptions = [10, 25, 50, 100],
@@ -141,6 +144,7 @@ export function ERPListPageLayout<T extends Record<string, any>>({
       onRowClick={onRowClick}
       isLoading={isLoading}
       summary={summary}
+      footerSummary={footerSummary}
       filters={filterDrawerContent}
       extra={extraHeaderActions}
       addLabel={addNewLabel}

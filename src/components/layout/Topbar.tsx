@@ -37,6 +37,7 @@ import { canOpenNotificationLink, canSeeNotification } from '../../lib/routeAcce
 import { AppearanceMenu } from './AppearanceMenu';
 import { ApprovalsMenu } from './ApprovalsMenu';
 import { AccountMenu } from './AccountMenu';
+import { Breadcrumbs } from './Breadcrumbs';
 import { GlobalSearch } from '../search/GlobalSearchModal';
 import {
   isSoundEnabled,
@@ -127,7 +128,7 @@ export function Topbar() {
 
   return (
     <header className="erp-appbar glass min-h-[54px] px-2.5 sm:px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-3 flex-wrap lg:flex-nowrap flex-shrink-0 relative z-40 focus-within:z-[70]">
-      {/* Left: menu · search (company name sits beside the logo in the sidebar) */}
+      {/* Left: menu · breadcrumbs (fills desktop left cleanly) · search */}
       <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         <button
           onClick={toggleMenu}
@@ -137,6 +138,9 @@ export function Topbar() {
         >
           <Menu className="w-5 h-5" />
         </button>
+        <div className="hidden lg:flex items-center min-w-0 max-w-[380px] overflow-hidden pr-1">
+          <Breadcrumbs />
+        </div>
         <GlobalSearch />
       </div>
 

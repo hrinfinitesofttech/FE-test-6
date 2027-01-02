@@ -48,7 +48,8 @@ export default function FollowUpsPage() {
   const employees = availableEmployees;
 
   const [viewType, setViewType] = useState<'list' | 'calendar'>('list');
-  const [viewFilter, setViewFilter] = useState<'all' | 'today' | 'upcoming' | 'overdue' | 'completed'>('today');
+  const [viewFilter, setViewFilter] = useState<'all' | 'today' | 'upcoming' | 'overdue' | 'completed'>('overdue');
+  const [autoPickedDefault, setAutoPickedDefault] = useState(false);
   const [entityFilter, setEntityFilter] = useState<'all' | 'lead' | 'enquiry' | 'quotation' | 'customer'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -70,6 +71,15 @@ export default function FollowUpsPage() {
   const upcomingCount = followUps.filter((f) => f.date > todayStr && f.status === 'pending').length;
   const completedCount = followUps.filter((f) => f.status === 'completed').length;
   const allCount = followUps.length;
+
+  React.useEffect(() => {
+    if (autoPickedDefault || followUps.length === 0) return;
+    if (overdueCount > 0) setViewFilter('overdue');
+    else if (todayCount > 0) setViewFilter('today');
+    else if (upcomingCount > 0) setViewFilter('upcoming');
+    else setViewFilter('all');
+    setAutoPickedDefault(true);
+  }, [followUps.length, overdueCount, todayCount, upcomingCount, autoPickedDefault]);
 
   // Add Follow-up form state
   const allStaff = availableEmployees && availableEmployees.length > 0 ? availableEmployees : employees || [];
@@ -590,9 +600,9 @@ export default function FollowUpsPage() {
   ];
 
   return (
-    <div className="space-y-4">
-      {/* Date / Status & Entity Filter Bar */}
-      <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-xs">
+    <div className="space-y-2.5">
+      {/* Unified compact tab + Target filter bar grouped directly together */}
+      <div className="bg-white px-3 py-2 rounded-xl border border-slate-200 flex flex-wrap items-center gap-2.5 shadow-xs">
         {/* Date / Status Views */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
@@ -661,46 +671,59 @@ export default function FollowUpsPage() {
           </button>
         </div>
 
-        {/* View Switcher & Entity Filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Entity Type Filter Bar */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
-            <span className="text-[10px] font-bold text-slate-500 uppercase px-1.5">Target:</span>
-            {(['all', 'lead', 'enquiry', 'quotation', 'customer'] as const).map((ent) => (
-              <button
-                key={ent}
-                type="button"
-                onClick={() => setEntityFilter(ent)}
-                className={`px-2.5 py-1 rounded text-[11px] font-bold capitalize transition cursor-pointer ${
-                  entityFilter === ent ? 'bg-white text-[color:var(--crm-brand-600)] shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {ent === 'all' ? 'All' : ent}
-              </button>
-            ))}
-          </div>
+        {/* Entity Filter right next to the tabs + View Switcher pushed cleanly right */}
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <span className="text-[10px] font-bold text-slate-500 uppercase px-1.5">Target:</span>
+          {(['all', 'lead', 'enquiry', 'quotation', 'customer'] as const).map((ent) => (
+            <button
+              key={ent}
+              type="button"
+              onClick={() => setEntityFilter(ent)}
+              className={`px-2 py-0.5 rounded text-[11px] font-bold capitalize transition cursor-pointer ${
+                entityFilter === ent ? 'bg-white text-[color:var(--crm-brand-600)] shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {ent === 'all' ? 'All' : ent}
+            </button>
+          ))}
+        </div>
 
-          {/* List vs Calendar Toggle */}
-          <div className="flex items-center border border-slate-200 rounded-lg p-0.5 bg-slate-100">
-            <button
-              type="button"
-              onClick={() => setViewType('list')}
-              className={`p-1.5 rounded-md transition cursor-pointer ${viewType === 'list' ? 'bg-white text-[color:var(--crm-brand-600)] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-              title="Table List View"
-            >
-              <List className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewType('calendar')}
-              className={`p-1.5 rounded-md transition cursor-pointer ${viewType === 'calendar' ? 'bg-white text-[color:var(--crm-brand-600)] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-              title="Interactive Calendar View"
-            >
-              <CalendarDays className="w-4 h-4" />
-            </button>
-          </div>
+        {/* List vs Calendar Toggle */}
+        <div className="ml-auto flex items-center border border-slate-200 rounded-lg p-0.5 bg-slate-100">
+          <button
+            type="button"
+            onClick={() => setViewType('list')}
+            className={`p-1.5 rounded-md transition cursor-pointer ${viewType === 'list' ? 'bg-white text-[color:var(--crm-brand-600)] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            title="Table List View"
+          >
+            <List className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewType('calendar')}
+            className={`p-1.5 rounded-md transition cursor-pointer ${viewType === 'calendar' ? 'bg-white text-[color:var(--crm-brand-600)] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+            title="Interactive Calendar View"
+          >
+            <CalendarDays className="w-4 h-4" />
+          </button>
         </div>
       </div>
+
+      {viewType === 'list' && filteredFollowUps.length === 0 && (overdueCount > 0 || allCount > 0) && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-amber-900 font-medium">
+            No follow-ups in <strong className="capitalize">{viewFilter}</strong>.
+            {overdueCount > 0 ? ` You have ${overdueCount} overdue follow-ups waiting.` : ` Total ${allCount} records in All Records.`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setViewFilter(overdueCount > 0 ? 'overdue' : 'all')}
+            className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+          >
+            {overdueCount > 0 ? `View ${overdueCount} overdue` : 'View all records'}
+          </button>
+        </div>
+      )}
 
       {viewType === 'calendar' ? (
         <ERPCalendarView

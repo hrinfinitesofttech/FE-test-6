@@ -271,6 +271,16 @@ function VisitFormContent() {
     }
   }, [paramEditId, paramStep, paramEnquiryId, paramLeadId, paramCustomerId, siteVisits, enquiries, leads, customers]);
 
+  const isMeaningfulText = (s: string) => {
+    const t = s.trim();
+    if (t.length < 3) return false;
+    if (!/[a-zA-Z]{2,}/.test(t)) return false;
+    if (/(.)\1{4,}/.test(t)) return false;
+    const vowels = (t.match(/[aeiouAEIOU]/g) || []).length;
+    if (t.replace(/[^a-zA-Z]/g, '').length >= 8 && vowels === 0) return false;
+    return true;
+  };
+
   // Validation before proceeding to Step 2
   const handleProceedToStep2 = () => {
     setFormError('');
@@ -282,8 +292,12 @@ function VisitFormContent() {
       setFormError('Please select the site visit date.');
       return;
     }
-    if (!location.trim()) {
-      setFormError('Please enter the site location / address.');
+    if (!isMeaningfulText(location)) {
+      setFormError('Please enter a valid site location / city (at least 3 readable letters).');
+      return;
+    }
+    if (purpose.trim() && !isMeaningfulText(purpose)) {
+      setFormError('Visit purpose must contain readable text.');
       return;
     }
     setCurrentStep(2);
@@ -300,8 +314,16 @@ function VisitFormContent() {
       setFormError('Please select the site visit date.');
       return;
     }
-    if (!location.trim()) {
-      setFormError('Please enter the site location / address.');
+    if (!isMeaningfulText(location)) {
+      setFormError('Please enter a valid site location / city (at least 3 readable letters).');
+      return;
+    }
+    if (purpose.trim() && !isMeaningfulText(purpose)) {
+      setFormError('Visit purpose must contain readable text.');
+      return;
+    }
+    if (discussionNotes.trim() && !isMeaningfulText(discussionNotes)) {
+      setFormError('Discussion notes must contain readable text.');
       return;
     }
 
@@ -356,8 +378,12 @@ function VisitFormContent() {
       return;
     }
 
-    if (!purpose.trim()) {
-      setFormError('Visit purpose is required.');
+    if (!isMeaningfulText(purpose)) {
+      setFormError('Please enter a meaningful visit purpose (at least 3 readable letters).');
+      return;
+    }
+    if (discussionNotes.trim() && !isMeaningfulText(discussionNotes)) {
+      setFormError('Discussion notes must contain readable text.');
       return;
     }
 

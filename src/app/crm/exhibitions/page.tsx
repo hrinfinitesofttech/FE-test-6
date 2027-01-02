@@ -357,72 +357,63 @@ function ExhibitionsContent() {
   const columns: ERPColumn<Exhibition>[] = [
     {
       key: 'expoName',
-      header: 'Exhibition / Trade Show',
+      header: 'Exhibition',
       isCodeLink: true,
       onCodeClick: (expo) => openViewModal(expo),
-      cell: (expo) => (
-        <div>
-          <span className="font-bold text-slate-900 block hover:text-[color:var(--crm-brand-600)] cursor-pointer" onClick={() => openViewModal(expo)}>
-            {expo.expoName}
-          </span>
-          <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-            <MapPin className="w-3 h-3 text-[color:var(--crm-brand-600)]" />
-            {expo.location} • Stall: {expo.stallNumber || 'TBD'}
-          </span>
-        </div>
-      ),
+      cell: (expo) => {
+        const cleanStall = expo.stallNumber && expo.stallNumber.toUpperCase() !== 'TBD' ? ` · Stall ${expo.stallNumber}` : '';
+        return (
+          <div className="min-w-[180px] max-w-[260px]">
+            <span className="font-bold text-slate-900 block truncate hover:text-[color:var(--crm-brand-600)] cursor-pointer" onClick={() => openViewModal(expo)} title={expo.expoName}>
+              {expo.expoName}
+            </span>
+            <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 truncate" title={`${expo.location || '—'}${cleanStall}`}>
+              <MapPin className="w-3 h-3 text-[color:var(--crm-brand-600)] flex-shrink-0" />
+              <span className="truncate">{expo.location || '—'}{cleanStall}</span>
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'startDate',
       header: 'Dates',
       cell: (expo) => (
-        <span className="font-mono text-slate-700">
-          {formatDate(expo.startDate)} - {formatDate(expo.endDate)}
+        <span className="font-mono text-xs text-slate-700 whitespace-nowrap">
+          {formatDate(expo.startDate)} – {formatDate(expo.endDate)}
         </span>
       ),
     },
     {
       key: 'budget',
-      header: 'Budget',
+      header: 'Budget / Spent',
       cell: (expo) => (
-        <div className="font-mono">
-          <span className="font-bold text-slate-800 block">{formatCurrency(expo.budget)}</span>
-          <button type="button" onClick={() => openViewModal(expo)} className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer">
-            {expo.actualExpenses ? `Spent ${formatCurrency(expo.actualExpenses)}` : '+ Add expenses'}
-          </button>
+        <div className="font-mono text-xs leading-tight">
+          <span className={expo.budget > 0 ? 'font-bold text-slate-800 block' : 'text-slate-400 block'}>
+            {expo.budget > 0 ? formatCurrency(expo.budget) : 'Not set'}
+          </span>
+          {expo.actualExpenses > 0 && (
+            <span className="text-[11px] text-amber-700 block">Spent {formatCurrency(expo.actualExpenses)}</span>
+          )}
         </div>
       ),
     },
     {
-      key: 'totalContacts',
-      header: 'Total Leads Captured',
+      key: 'results',
+      header: 'Outcomes / Results',
       cell: (expo) => {
         const liveCount = leads.filter((l) => l.exhibitionId === expo.id || l.exhibitionName === expo.expoName).length;
         const count = liveCount > 0 ? liveCount : (expo.totalContacts || 0);
+        const qual = expo.qualifiedLeads || 0;
+        const won = expo.convertedCustomers || 0;
         return (
-          <span className="px-2.5 py-1 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-mono font-bold text-xs">
-            {count} Leads
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-semibold">
+            <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">{count} Leads</span>
+            <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">{qual} Qualified</span>
+            <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">{won} Won</span>
+          </div>
         );
       },
-    },
-    {
-      key: 'qualifiedLeads',
-      header: 'Qualified Capex Deals',
-      cell: (expo) => (
-        <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-xs">
-          {expo.qualifiedLeads || 0} Qualified
-        </span>
-      ),
-    },
-    {
-      key: 'convertedCustomers',
-      header: 'Won Customers',
-      cell: (expo) => (
-        <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs">
-          {expo.convertedCustomers || 0} Orders Won
-        </span>
-      ),
     },
     {
       key: 'actions',

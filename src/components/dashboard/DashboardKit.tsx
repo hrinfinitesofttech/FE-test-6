@@ -75,27 +75,29 @@ function Empty({ text = 'No data yet' }: { text?: string }) {
 }
 
 export function ChartPanel({
-  title, subtitle, height = 180, children, empty, right,
+  title, subtitle, height = 180, children, empty, loading, right,
 }: {
-  title: string; subtitle?: string; height?: number; children: React.ReactNode; empty?: boolean; right?: React.ReactNode;
+  title: string; subtitle?: string; height?: number; children: React.ReactNode; empty?: boolean; loading?: boolean; right?: React.ReactNode;
 }) {
   return (
     <div className={`${panelCls} p-3`}>
       <SectionTitle title={title} subtitle={subtitle} right={right} />
-      <div style={{ height }}>{empty ? <Empty /> : children}</div>
+      <div style={{ height }}>
+        {loading ? <div className="erp-skeleton h-full w-full rounded-lg" /> : empty ? <Empty /> : children}
+      </div>
     </div>
   );
 }
 
 export interface Slice { name: string; value: number; color?: string }
 
-export function DonutPanel({ title, subtitle, data, height = 180, centerLabel }: {
-  title: string; subtitle?: string; data: Slice[]; height?: number; centerLabel?: string;
+export function DonutPanel({ title, subtitle, data, height = 180, centerLabel, loading }: {
+  title: string; subtitle?: string; data: Slice[]; height?: number; centerLabel?: string; loading?: boolean;
 }) {
   const rows = data.filter((d) => d.value > 0);
   const total = rows.reduce((a, d) => a + d.value, 0);
   return (
-    <ChartPanel title={title} subtitle={subtitle} height={height} empty={rows.length === 0}>
+    <ChartPanel title={title} subtitle={subtitle} height={height} empty={rows.length === 0} loading={loading}>
       <div className="relative h-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -117,20 +119,34 @@ export function DonutPanel({ title, subtitle, data, height = 180, centerLabel }:
 
 export interface Series { key: string; label: string; color?: string }
 
-export function BarPanel({ title, subtitle, data, xKey, series, height = 180, stacked = false }: {
-  title: string; subtitle?: string; data: Record<string, any>[]; xKey: string; series: Series[]; height?: number; stacked?: boolean;
+export function BarPanel({ title, subtitle, data, xKey, series, height = 180, stacked = false, loading }: {
+  title: string; subtitle?: string; data: Record<string, any>[]; xKey: string; series: Series[]; height?: number; stacked?: boolean; loading?: boolean;
 }) {
+  const angled = data.length > 4;
+  const shortTick = (v: any) => {
+    const s = String(v ?? '');
+    return s.length > 13 ? `${s.slice(0, 12)}…` : s;
+  };
   return (
-    <ChartPanel title={title} subtitle={subtitle} height={height} empty={data.length === 0}>
+    <ChartPanel title={title} subtitle={subtitle} height={height} empty={data.length === 0} loading={loading}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 4, right: 8, left: -12, bottom: angled ? 24 : 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E2E7EF" vertical={false} />
-          <XAxis dataKey={xKey} tick={{ fontSize: 10 }} interval={0} />
+          <XAxis
+            dataKey={xKey}
+            tick={{ fontSize: 10 }}
+            interval={0}
+            angle={angled ? -28 : 0}
+            textAnchor={angled ? 'end' : 'middle'}
+            height={angled ? 52 : 24}
+            tickFormatter={shortTick}
+          />
           <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
           <Tooltip />
           {series.length > 1 && <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }} />}
           {series.map((s, i) => (
             <Bar key={s.key} dataKey={s.key} name={s.label} stackId={stacked ? 'a' : undefined}
+              maxBarSize={48}
               fill={s.color || CHART_COLORS[i % CHART_COLORS.length]} radius={stacked ? 0 : [4, 4, 0, 0]} />
           ))}
         </BarChart>

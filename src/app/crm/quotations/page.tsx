@@ -7,7 +7,7 @@ import { useERP } from '../../../context/ERPContext';
 import { ERPListPageLayout, ERPColumn } from '../../../components/ui/ERPListPageLayout';
 import { StatusBadge } from '../../../components/workflow/StatusBadge';
 import { Quotation } from '../../../types/crm';
-import { formatCurrency, formatDate } from '../../../lib/utils';
+import { fmtInrCompact, formatCurrency, formatDate } from '../../../lib/utils';
 import { FileCheck2, ArrowUpRight, Filter, Briefcase, Eye, Pencil } from 'lucide-react';
 
 export default function QuotationsListPage() {
@@ -58,14 +58,17 @@ export default function QuotationsListPage() {
     {
       key: 'quotationNumber',
       header: 'Quotation',
-      cell: (q) => (
-        <div className="leading-tight">
-          <div className="font-semibold text-crm-brand-700 erp-num">{q.quotationNumber}</div>
-          <div className="text-xs text-slate-500 erp-num mt-0.5">
-            {q.currentRevision || 'Rev-00'} · {(q.revisions || []).length} revs
+      cell: (q) => {
+        const revCount = (q.revisions || []).length;
+        return (
+          <div className="leading-tight">
+            <div className="font-semibold text-crm-brand-700 erp-num">{q.quotationNumber}</div>
+            <div className="text-xs text-slate-500 erp-num mt-0.5">
+              {q.currentRevision || 'Rev-00'} · {revCount} {revCount === 1 ? 'rev' : 'revs'}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'customerName',
@@ -160,18 +163,31 @@ export default function QuotationsListPage() {
     a.click();
   };
 
+  const totalQuotedAmount = useMemo(
+    () => filteredQuotations.reduce((sum, q) => sum + (Number(getSummary(q).grandTotal) || 0), 0),
+    [filteredQuotations]
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <ERPListPageLayout<Quotation>
         breadcrumbs={['DASHBOARD', 'CRM & SALES', 'QUOTATIONS']}
         title="Quotations"
         columns={columns}
         data={filteredQuotations}
-        searchPlaceholder="Search quotation, customer or equipment…"
+        searchPlaceholder="Search quotation, customer…"
         addNewLabel="New quotation"
         addNewHref="/crm/quotations/new"
         onExport={handleExportCSV}
         onRowClick={(q) => router.push(`/crm/quotations/${q.id}`)}
+        footerSummary={
+          <span
+            className="text-xs text-slate-600 pl-2 border-l border-[color:var(--line)]"
+            title={`Exact total across ${filteredQuotations.length} quotations: ${formatCurrency(totalQuotedAmount)}`}
+          >
+            Total: <strong className="text-slate-900">{fmtInrCompact(totalQuotedAmount)}</strong> ({formatCurrency(totalQuotedAmount)})
+          </span>
+        }
         filterDrawerContent={
           <select
             value={statusFilter}
