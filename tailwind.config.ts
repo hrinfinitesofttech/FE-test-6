@@ -15,6 +15,8 @@ const config: Config = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     // toasts and the confirm dialog: without this their z-[99999] was never made and they sat behind the app bar
     "./src/context/**/*.{js,ts,jsx,tsx,mdx}",
+    // shared status/badge colour helpers (e.g. leadStatus.ts)
+    "./src/lib/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   darkMode: "class",
   theme: {

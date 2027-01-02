@@ -32,7 +32,7 @@ export function LeadStatusSelect({
 
   const wrapperClass =
     variant === 'inline'
-      ? `relative inline-flex items-center rounded-lg border px-2 py-0.5 text-[11.5px] font-semibold shadow-2xs transition ${meta.bg} ${meta.text} ${meta.border} ${disabled || saving ? 'opacity-70' : 'hover:brightness-95'} ${className}`
+      ? `relative inline-flex items-center rounded-lg border px-2 py-0.5 text-[11.5px] font-semibold shadow-sm transition focus-within:ring-2 focus-within:ring-crm-brand-700/20 ${meta.bg} ${meta.text} ${meta.border} ${disabled || saving ? 'opacity-70' : 'hover:brightness-95'} ${className}`
       : `relative flex items-center w-full rounded-xl border bg-[color:var(--crm-bg-app)] border-[color:var(--crm-border-default)] px-3 py-2 text-xs font-semibold text-[color:var(--crm-text-primary)] focus-within:border-[color:var(--crm-brand-700)] focus-within:ring-2 focus-within:ring-crm-brand-700/15 ${className}`;
 
   return (
@@ -66,7 +66,7 @@ export function LeadStatusSelect({
           </optgroup>
         ))}
       </select>
-      <span className="pointer-events-none absolute right-1.5 flex items-center text-current opacity-70">
+      <span className={`pointer-events-none absolute flex items-center text-current opacity-70 ${variant === 'field' ? 'right-2.5' : 'right-1.5'}`}>
         {saving ? (
           <Loader2 className="w-3 h-3 animate-spin" />
         ) : (

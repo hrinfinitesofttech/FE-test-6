@@ -170,11 +170,6 @@ select {
   cursor: pointer !important;
   transition: all 0.15s ease-in-out !important;
 }
-select[data-no-arrow] {
-  background-image: none !important;
-  padding-right: 1.35rem !important;
-  border-radius: 0 !important;
-}
 
 select:hover {
   border-color: var(--crm-brand-500, #14B8A6) !important;
@@ -489,6 +484,24 @@ select:not([multiple]):focus {
   outline: none;
   border-color: var(--crm-brand-700, #0F766E) !important;
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12) !important;
+}
+
+/* Custom-wrapped selects (e.g. LeadStatusSelect) supply their own icon, border & focus ring */
+select[data-no-arrow],
+select[data-no-arrow]:not([multiple]) {
+  background-image: none !important;
+  padding-right: 1.25rem !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+select[data-no-arrow]:hover,
+select[data-no-arrow]:not([multiple]):hover,
+select[data-no-arrow]:focus,
+select[data-no-arrow]:not([multiple]):focus {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 select option {
