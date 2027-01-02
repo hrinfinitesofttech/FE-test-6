@@ -392,8 +392,8 @@ function ExhibitionsContent() {
           <span className={expo.budget > 0 ? 'font-bold text-slate-800 block' : 'text-slate-400 block'}>
             {expo.budget > 0 ? formatCurrency(expo.budget) : 'Not set'}
           </span>
-          {expo.actualExpenses > 0 && (
-            <span className="text-[11px] text-amber-700 block">Spent {formatCurrency(expo.actualExpenses)}</span>
+          {(expo.actualExpenses ?? 0) > 0 && (
+            <span className="text-[11px] text-amber-700 block">Spent {formatCurrency(expo.actualExpenses ?? 0)}</span>
           )}
         </div>
       ),
