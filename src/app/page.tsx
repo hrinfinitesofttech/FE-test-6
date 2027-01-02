@@ -479,7 +479,7 @@ export default function DashboardPage() {
     const bucket = (dateStr?: string) => months.find((m) => (dateStr || '').slice(0, 7) === m.key);
     (salesOrders || []).forEach((so: any) => {
       if (so.status === 'cancelled' || so.status === 'draft') return;
-      const linkedPo = (customerPOs || []).find((p: any) => p.id === so.customerPoId || p.poNumber === so.customerPoNumber);
+      const linkedPo: any = (customerPOs || []).find((p: any) => p.id === so.customerPoId || p.poNumber === so.customerPoNumber);
       const value = Number(so.orderValue ?? so.order_value ?? so.grandTotal ?? so.grand_total ?? linkedPo?.poAmount ?? linkedPo?.poValue ?? 0) || 0;
       const inflow = bucket(so.orderDate || so.order_date || so.createdDate);
       if (inflow) inflow.orders += value;
