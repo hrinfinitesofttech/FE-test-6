@@ -8,6 +8,8 @@ import { useERP } from '../../../../context/ERPContext';
 import { AddContactButton, ExtraContactRows, cleanExtraContacts, validateExtraContacts } from '../../../../components/crm/ExtraContactNumbers';
 import { toast } from '@/context/ToastContext';
 import { StatusBadge } from '../../../../components/workflow/StatusBadge';
+import { LeadStatusSelect } from '../../../../components/crm/LeadStatusSelect';
+import { getLeadStatusMeta, normalizeLeadStatus } from '../../../../lib/leadStatus';
 import { formatCurrency, formatDate } from '../../../../lib/utils';
 import { Lead, LeadSource, LeadStatus } from '../../../../types/crm';
 import {
@@ -112,6 +114,7 @@ export default function LeadDetailPage() {
   const [editFormData, setEditFormData] = useState<Partial<Lead>>({});
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [isEditDirty, setIsEditDirty] = useState(false);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
 
   // Delete Lead Modal State
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -241,20 +244,7 @@ export default function LeadDetailPage() {
       additionalContacts: Array.isArray(lead.additionalContacts) ? [...lead.additionalContacts] : [],
       email: resolvedEmail || lead.email || '',
       address: resolvedAddress || lead.address || '',
-      city: lead.city || '',
-      state: lead.state || '',
-      pincode: lead.pincode || '',
-      productName: lead.productName && lead.productName !== 'Process Equipment' && lead.productName !== 'Industrial Process Equipment' ? lead.productName : (resolvedProductName || ''),
-      machineType: lead.machineType || '',
-      quantity: lead.quantity || resolvedQuantity || 1,
-      budget: lead.budget || 0,
-      expectedDelivery: lead.expectedDelivery || '',
-      status: lead.status || 'new',
-      priority: lead.priority || 'medium',
-      source: lead.source || 'website',
-      assignedSalesPersonId: lead.assignedSalesPersonId || allEmployees[0]?.id || '',
-      assignedSalesPersonName: lead.assignedSalesPersonName || allEmployees[0]?.name || '',
-      requirementDescription: lead.requirementDescription || '',
+      status: normalizeLeadStatus(lead.status) as LeadStatus,
     });
     setEditErrors({});
     setIsEditDirty(false);
@@ -301,36 +291,40 @@ export default function LeadDetailPage() {
       return;
     }
 
-    const assignedEmp = allEmployees.find((emp) => emp.id === editFormData.assignedSalesPersonId);
     const updatePayload: Partial<Lead> = {
       additionalContacts: cleanExtraContacts(editFormData.additionalContacts, (editFormData.mobile || '').trim()),
       companyName: editFormData.companyName?.trim(),
       contactPerson: editFormData.contactPerson?.trim(),
-      mobile: editFormData.mobile?.trim(),
-      email: editFormData.email?.trim(),
+      mobile: editFormData.mobile?.trim() || '',
+      email: editFormData.email?.trim() || '',
       address: editFormData.address?.trim(),
-      city: editFormData.city?.trim() || '',
-      state: editFormData.state?.trim() || '',
-      pincode: editFormData.pincode?.trim() || '',
-      productName: editFormData.productName?.trim() || '',
-      machineType: editFormData.machineType?.trim() || '',
-      quantity: Number(editFormData.quantity) || 1,
-      budget: Number(editFormData.budget) || 0,
-      expectedDelivery: editFormData.expectedDelivery || '',
-      status: (editFormData.status as any) || 'new',
-      priority: (editFormData.priority as any) || 'medium',
-      source: (editFormData.source as any) || 'website',
-      assignedSalesPersonId: editFormData.assignedSalesPersonId || '',
-      assignedSalesPersonName: assignedEmp?.name || (assignedEmp as any)?.employeeName || editFormData.assignedSalesPersonName || lead.assignedSalesPersonName || '',
-      requirementDescription: editFormData.requirementDescription?.trim() || '',
+      status: (editFormData.status as LeadStatus) || 'new',
     };
 
     const targetId = lead.id || lead.leadNo;
-    await updateLead(targetId, updatePayload);
-    setConvertSuccess(`Lead "${lead.leadNo || targetId}" details updated successfully!`);
-    setShowEditModal(false);
-    setIsEditDirty(false);
-    setTimeout(() => setConvertSuccess(''), 4000);
+    try {
+      await updateLead(targetId, updatePayload);
+      setConvertSuccess(`Lead "${lead.leadNo || targetId}" details updated successfully!`);
+      setShowEditModal(false);
+      setIsEditDirty(false);
+      setTimeout(() => setConvertSuccess(''), 4000);
+    } catch (err: any) {
+      toast.error('Save Failed', err?.message || 'Could not update lead on server.');
+    }
+  };
+
+  const handleHeaderStatusChange = async (nextStatus: string) => {
+    const targetId = lead.id || lead.leadNo;
+    if (!targetId || normalizeLeadStatus(lead.status) === nextStatus) return;
+    setIsSavingStatus(true);
+    try {
+      await updateLead(targetId, { status: nextStatus as LeadStatus });
+      toast.success('Status Updated', `${lead.leadNo || targetId} → ${getLeadStatusMeta(nextStatus).label}`);
+    } catch (err: any) {
+      toast.error('Status Save Failed', err?.message || 'Could not save lead status.');
+    } finally {
+      setIsSavingStatus(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -392,7 +386,20 @@ export default function LeadDetailPage() {
               <span className="font-mono font-bold text-sm bg-crm-brand-700 text-white px-2.5 py-0.5 rounded-lg shadow-sm">
                 {lead.leadNo && !safeStr(lead.leadNo).includes('__') && safeStr(lead.leadNo).length <= 25 ? safeStr(lead.leadNo) : (lead.id && !safeStr(lead.id).includes('__') && safeStr(lead.id).length <= 25 ? safeStr(lead.id) : 'LEAD-REF')}
               </span>
-              <StatusBadge status={lead.status as any} />
+              <LeadStatusSelect
+                value={lead.status}
+                saving={isSavingStatus}
+                onChange={handleHeaderStatusChange}
+              />
+              {lead.lifecycleRef && (
+                <Link
+                  href={lead.lifecycleLink || '#'}
+                  className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-mono text-[10px] font-bold hover:bg-blue-100 transition"
+                  title="Open linked downstream record"
+                >
+                  {lead.lifecycleRef}{lead.lifecycleLabel ? ` · ${lead.lifecycleLabel}` : ''}
+                </Link>
+              )}
               <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-[color:var(--crm-bg-app)] font-mono text-[10px] uppercase font-bold text-slate-600 dark:text-[color:var(--crm-text-secondary)]">
                 Source: {safeStr(lead.source).replace(/_/g, ' ') || '—'}
               </span>
@@ -838,7 +845,7 @@ export default function LeadDetailPage() {
                     </span>
                   </h2>
                   <p className="text-[color:var(--crm-text-secondary)] text-[11px] mt-0.5">
-                    Modify lead details, machine specifications, budget, or sales assignment.
+                    Update customer lead details and status.
                   </p>
                 </div>
               </div>
@@ -935,155 +942,20 @@ export default function LeadDetailPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">City</label>
-                    <input
-                      type="text"
-                      value={editFormData.city || ''}
-                      onChange={(e) => handleEditChange('city', e.target.value)}
-                      placeholder="e.g. Vadodara"
-                      className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">State</label>
-                    <input
-                      type="text"
-                      value={editFormData.state || ''}
-                      onChange={(e) => handleEditChange('state', e.target.value)}
-                      placeholder="e.g. Gujarat"
-                      className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Pincode</label>
-                    <input
-                      type="text"
-                      value={editFormData.pincode || ''}
-                      onChange={(e) => handleEditChange('pincode', e.target.value)}
-                      placeholder="e.g. 390010"
-                      className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    />
-                  </div>
-                </div>
-
-                <div className="border-t border-[color:var(--crm-border-default)] pt-3">
-                  <h4 className="text-xs font-bold text-[#47536E] mb-2 uppercase tracking-wide">Product & Requirement Details</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Product Name</label>
-                      <input
-                        type="text"
-                        value={editFormData.productName || ''}
-                        onChange={(e) => handleEditChange('productName', e.target.value)}
-                        placeholder="e.g. Rotary Vacuum Paddle Dryer"
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Machine Type</label>
-                      <input
-                        type="text"
-                        value={editFormData.machineType || ''}
-                        onChange={(e) => handleEditChange('machineType', e.target.value)}
-                        placeholder="e.g. Chemical Process Equipment"
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Quantity</label>
-                      <NumInput
-                        type="number"
-                        min="1"
-                        value={editFormData.quantity !== undefined ? editFormData.quantity : 1}
-                        onChange={(e) => handleEditChange('quantity', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Budget (₹)</label>
-                      <NumInput
-                        type="number"
-                        min="0"
-                        value={editFormData.budget !== undefined ? editFormData.budget : 0}
-                        onChange={(e) => handleEditChange('budget', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Expected Delivery</label>
-                      <DateInput
-                        value={editFormData.expectedDelivery || ''}
-                        onChange={(e) => handleEditChange('expectedDelivery', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Status</label>
-                      <select
-                        value={editFormData.status || 'new'}
-                        onChange={(e) => handleEditChange('status', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      >
-                        <option value="new">New</option>
-                        <option value="contacted">Contacted</option>
-                        <option value="qualified">Qualified</option>
-                        <option value="requirement_received">Requirement Received</option>
-                        <option value="quotation_pending">Quotation Pending</option>
-                        <option value="quotation_sent">Quotation Sent</option>
-                        <option value="negotiation">Negotiation</option>
-                        <option value="won">Won</option>
-                        <option value="lost">Lost</option>
-                        <option value="on_hold">On Hold</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Priority</label>
-                      <select
-                        value={editFormData.priority || 'medium'}
-                        onChange={(e) => handleEditChange('priority', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-semibold text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="urgent">Urgent</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Assigned Sales Engineer</label>
-                      <select
-                        value={editFormData.assignedSalesPersonId || ''}
-                        onChange={(e) => handleEditChange('assignedSalesPersonId', e.target.value)}
-                        className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                      >
-                        <option value="">Select Sales Engineer</option>
-                        {allEmployees.map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.name || (emp as any).employeeName || emp.id}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1">Requirement Description / Notes</label>
-                    <textarea
-                      rows={2}
-                      value={editFormData.requirementDescription || ''}
-                      onChange={(e) => handleEditChange('requirementDescription', e.target.value)}
-                      placeholder="Specifications, client requirements or notes..."
-                      className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl text-xs font-medium text-[color:var(--crm-text-primary)] focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-bold text-[color:var(--crm-text-primary)] mb-1.5">Status</label>
+                  <LeadStatusSelect
+                    variant="field"
+                    value={editFormData.status || 'new'}
+                    onChange={(nextStatus) => handleEditChange('status', nextStatus)}
+                  />
+                  {lead.lifecycleRef && (
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Auto-linked stage:{' '}
+                      <span className="font-mono font-semibold text-slate-700">{lead.lifecycleRef}</span>
+                      {lead.lifecycleLabel ? ` · ${lead.lifecycleLabel}` : ''}
+                    </p>
+                  )}
                 </div>
               </div>
 

@@ -8,6 +8,16 @@ import { DataTable, Column } from '../data/DataTable';
 import { SummaryStrip } from '../ui/Kpi';
 import { CustomSelect } from '../ui/CustomSelect';
 import { StatusBadge } from '../workflow/StatusBadge';
+import { LeadStatusSelect } from './LeadStatusSelect';
+import { AddContactButton, ExtraContactRows, cleanExtraContacts, validateExtraContacts } from './ExtraContactNumbers';
+import {
+  LEAD_STATUS_GROUPS,
+  LEAD_STATUS_OPTIONS,
+  getLeadStatusMeta,
+  isActiveLeadStatus,
+  isWonLeadStatus,
+  normalizeLeadStatus,
+} from '../../lib/leadStatus';
 import { Lead, LeadStatus, LeadSource, PriorityLevel, Employee } from '../../types/crm';
 import { formatCurrency, formatDate } from '../../lib/utils';
 import { toast } from '../../context/ToastContext';
@@ -87,9 +97,10 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
   // LEADS STATE & ACTIONS
   // --------------------------------------------------------------------------
   const [leadStatusFilter, setLeadStatusFilter] = useState<string>('all');
-  const [leadSourceFilter, setLeadSourceFilter] = useState<string>('all');
+  const [savingStatusId, setSavingStatusId] = useState<string | null>(null);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [editLeadData, setEditLeadData] = useState<Partial<Lead>>({});
+  const [editExtraContacts, setEditExtraContacts] = useState<string[]>([]);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingLead, setDeletingLead] = useState<Lead | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -107,10 +118,25 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
     if (!lead) return false;
     // Exclude corrupt ghost leads with empty id and leadNo
     if (!lead.id && !lead.leadNo) return false;
-    if (leadStatusFilter !== 'all' && lead.status !== leadStatusFilter) return false;
-    if (leadSourceFilter !== 'all' && lead.source !== leadSourceFilter) return false;
+    if (leadStatusFilter !== 'all' && normalizeLeadStatus(lead.status) !== leadStatusFilter) return false;
     return true;
   });
+
+  const handleInlineStatusChange = async (lead: Lead, nextStatus: string) => {
+    const targetId = lead.id || lead.leadNo;
+    if (!targetId || normalizeLeadStatus(lead.status) === nextStatus) return;
+    setSavingStatusId(targetId);
+    try {
+      await updateLead(targetId, { status: nextStatus as LeadStatus });
+      const label = getLeadStatusMeta(nextStatus).label;
+      toast.success('Status Updated', `${getCleanRef(lead)} → ${label}`);
+    } catch (err: any) {
+      console.error('Failed to update lead status:', err);
+      toast.error('Status Save Failed', err?.message || 'Could not save lead status to database.');
+    } finally {
+      setSavingStatusId(null);
+    }
+  };
 
   const handleConvertLead = async (leadId: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -204,45 +230,31 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       mobile: resolvedMobile,
       email: resolvedEmail,
       address: resolvedAddress,
-      city: lead.city || '',
-      state: lead.state || '',
-      pincode: lead.pincode || '',
-      productName: resolvedProductName,
-      machineType: lead.machineType || '',
-      quantity: resolvedQuantity,
-      budget: Number(lead.budget) || 0,
-      status: lead.status || 'new',
-      priority: lead.priority || 'medium',
-      source: lead.source || 'website',
-      notes: lead.notes || (lead as any).requirementDescription || '',
+      status: normalizeLeadStatus(lead.status) as LeadStatus,
     });
+    setEditExtraContacts(Array.isArray(lead.additionalContacts) ? [...lead.additionalContacts] : []);
   };
 
   const handleSaveEditLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLead) return;
+    const extraErr = validateExtraContacts(editExtraContacts, editLeadData.mobile || '');
+    if (extraErr) {
+      toast.warning('Check contact numbers', extraErr);
+      return;
+    }
     setIsSavingEdit(true);
 
     try {
+      const cleanMobile = editLeadData.mobile?.trim() || '';
       const payload: Partial<Lead> = {
         companyName: editLeadData.companyName?.trim(),
         contactPerson: editLeadData.contactPerson?.trim(),
-        mobile: editLeadData.mobile?.trim(),
-        email: editLeadData.email?.trim(),
+        mobile: cleanMobile,
+        additionalContacts: cleanExtraContacts(editExtraContacts, cleanMobile),
+        email: editLeadData.email?.trim() || '',
         address: editLeadData.address?.trim(),
-        city: editLeadData.city?.trim(),
-        state: editLeadData.state?.trim(),
-        pincode: editLeadData.pincode?.trim(),
-        productName: editLeadData.productName?.trim(),
-        machineType: editLeadData.machineType !== undefined ? editLeadData.machineType.trim() : editingLead.machineType || '',
-        quantity: Number(editLeadData.quantity) || 1,
-        budget: Number(editLeadData.budget) || 0,
-        status: editLeadData.status || 'new',
-        priority: editLeadData.priority || 'medium',
-        source: editLeadData.source || 'website',
-        notes: editLeadData.notes?.trim(),
-        requirementDescription: editLeadData.notes?.trim(),
-        remarks: editLeadData.notes?.trim(),
+        status: (editLeadData.status || 'new') as LeadStatus,
       };
 
       const targetId = editingLead.id || editingLead.leadNo;
@@ -280,14 +292,8 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
   // --------------------------------------------------------------------------
   const validLeads = leads.filter((l) => l && (l.id || l.leadNo));
   const totalLeads = validLeads.length;
-  const activeLeads = validLeads.filter((l) => {
-    const st = String(l.status || '').toLowerCase();
-    return st !== 'won' && st !== 'lost' && st !== 'converted';
-  }).length;
-  const wonLeads = validLeads.filter((l) => {
-    const st = String(l.status || '').toLowerCase();
-    return st === 'won' || st === 'converted';
-  }).length;
+  const activeLeads = validLeads.filter((l) => isActiveLeadStatus(l.status)).length;
+  const wonLeads = validLeads.filter((l) => isWonLeadStatus(l.status)).length;
 
   // Quotation pipeline calculations from real quotation values
   const quotationPipeline = (quotations || []).reduce((sum, q) => {
@@ -389,22 +395,51 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
       ),
     },
     {
-      header: 'City',
-      className: 'max-w-[100px]',
-      exportValue: (lead) => lead.city || '',
-      cell: (lead) => <span className="text-slate-600">{lead.city || '—'}</span>,
-    },
-    {
-      header: 'Source',
-      accessorKey: 'source',
-      className: 'max-w-[90px]',
-      cell: (lead) => <span className="text-slate-600 capitalize">{lead.source ? lead.source.replace(/_/g, ' ') : '—'}</span>,
-    },
-    {
       header: 'Status',
       accessorKey: 'status',
-      className: 'min-w-[105px]',
-      cell: (lead) => <StatusBadge status={lead.status as any} />,
+      className: 'min-w-[185px]',
+      exportValue: (lead) => {
+        const label = getLeadStatusMeta(lead.status).label;
+        return lead.lifecycleRef ? `${label} (${lead.lifecycleRef})` : label;
+      },
+      cell: (lead) => {
+        const rowId = lead.id || lead.leadNo;
+        const hasLifecycle = Boolean(lead.lifecycleRef && lead.lifecycleLabel);
+        const showLifecycleHint =
+          hasLifecycle &&
+          (normalizeLeadStatus(lead.lifecycleStatus) !== normalizeLeadStatus(lead.status) ||
+            lead.lifecycleProgress !== null && lead.lifecycleProgress !== undefined);
+        return (
+          <div className="flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
+            <LeadStatusSelect
+              value={lead.status}
+              saving={savingStatusId === rowId}
+              onChange={(nextStatus) => handleInlineStatusChange(lead, nextStatus)}
+            />
+            {showLifecycleHint && (
+              <Link
+                href={lead.lifecycleLink || '#'}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600 hover:text-crm-brand-700 hover:underline max-w-[200px] truncate"
+                title={`${lead.lifecycleLabel} • ${lead.lifecycleRef}`}
+              >
+                <span className="font-mono text-slate-500">{lead.lifecycleRef}</span>
+                <span className="truncate">· {lead.lifecycleLabel}</span>
+              </Link>
+            )}
+            {hasLifecycle && !showLifecycleHint && (
+              <Link
+                href={lead.lifecycleLink || '#'}
+                onClick={(e) => e.stopPropagation()}
+                className="text-[10px] font-mono text-slate-500 hover:text-crm-brand-700 hover:underline"
+                title={`Open ${lead.lifecycleRef}`}
+              >
+                {lead.lifecycleRef}
+              </Link>
+            )}
+          </div>
+        );
+      },
     },
     {
       header: '',
@@ -517,7 +552,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
           onRowClick={(lead) => router.push(`/crm/leads/${lead.id}`)}
           filterComponent={
             <div className="flex items-center gap-1.5 shrink-0">
-              <div className="w-36 sm:w-40">
+              <div className="w-44 sm:w-48">
                 <CustomSelect
                   fullWidth={true}
                   size="sm"
@@ -525,29 +560,9 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                   onChange={(val) => setLeadStatusFilter(val)}
                 >
                   <option value="all">All Statuses ({validLeads.length})</option>
-                  <option value="new">New Lead</option>
-                  <option value="contacted">Contacted</option>
-                  <option value="qualified">Qualified</option>
-                  <option value="requirement_received">Requirement</option>
-                  <option value="quotation_sent">Quotation Sent</option>
-                  <option value="won">Won / Converted</option>
-                  <option value="lost">Lost</option>
-                </CustomSelect>
-              </div>
-
-              <div className="w-32 sm:w-36">
-                <CustomSelect
-                  fullWidth={true}
-                  size="sm"
-                  value={leadSourceFilter}
-                  onChange={(val) => setLeadSourceFilter(val)}
-                >
-                  <option value="all">All Sources</option>
-                  <option value="exhibition">Exhibition</option>
-                  <option value="website">Website</option>
-                  <option value="phone">Direct Phone</option>
-                  <option value="whatsapp">WhatsApp</option>
-                  <option value="referral">Referral</option>
+                  {LEAD_STATUS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </CustomSelect>
               </div>
             </div>
@@ -596,7 +611,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
-                    Contact Person <span className="text-rose-500">*</span>
+                    Person Name (Contact Person) <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -608,19 +623,26 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                 </div>
                 <div>
                   <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">
-                    Mobile Number <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
+                    Number (Mobile Contact) <span className="text-[10px] font-normal text-[color:var(--crm-text-tertiary)]">(Optional)</span>
                   </label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    value={editLeadData.mobile || ''}
-                    onChange={(e) => {
-                      const clean = e.target.value.replace(/\D/g, '').slice(0, 10);
-                      setEditLeadData((prev) => ({ ...prev, mobile: clean }));
-                    }}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl font-mono focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="10-digit mobile (optional)"
-                  />
+                  <div className="flex">
+                    <span className="inline-flex items-center px-2.5 rounded-l-xl border border-r-0 border-[color:var(--crm-border-default)] bg-[#E5E9F1] text-[color:var(--crm-text-secondary)] font-mono font-bold text-xs">
+                      +91
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={editLeadData.mobile || ''}
+                      onChange={(e) => {
+                        const clean = e.target.value.replace(/\D/g, '').slice(0, 10);
+                        setEditLeadData((prev) => ({ ...prev, mobile: clean }));
+                      }}
+                      className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-r-xl font-mono focus:outline-none focus:border-[color:var(--crm-brand-700)]"
+                      placeholder="10-digit mobile (optional)"
+                    />
+                    <AddContactButton count={editExtraContacts.length} onAdd={() => setEditExtraContacts((l) => [...l, ''])} />
+                  </div>
+                  <ExtraContactRows value={editExtraContacts} onChange={setEditExtraContacts} primary={editLeadData.mobile || ''} />
                 </div>
               </div>
 
@@ -642,7 +664,7 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                   Address <span className="text-rose-500">*</span>
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   required
                   value={editLeadData.address || ''}
                   onChange={(e) => setEditLeadData((prev) => ({ ...prev, address: e.target.value }))}
@@ -651,112 +673,20 @@ export function CRMMasterHub({ defaultTab }: CRMMasterHubProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">City</label>
-                  <input
-                    type="text"
-                    value={editLeadData.city || ''}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, city: e.target.value }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="City"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">State</label>
-                  <input
-                    type="text"
-                    value={editLeadData.state || ''}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, state: e.target.value }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="State"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Pincode</label>
-                  <input
-                    type="text"
-                    value={editLeadData.pincode || ''}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, pincode: e.target.value }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="Pincode"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Product / Machine</label>
-                  <input
-                    type="text"
-                    value={editLeadData.productName || ''}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, productName: e.target.value }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                    placeholder="e.g. Storage Tank"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Quantity</label>
-                  <NumInput
-                    type="number"
-                    min={1}
-                    value={editLeadData.quantity ?? 1}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, quantity: Number(e.target.value) || 1 }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Budget (₹)</label>
-                  <NumInput
-                    type="number"
-                    min={0}
-                    value={editLeadData.budget ?? 0}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, budget: Number(e.target.value) || 0 }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Status</label>
-                  <select
-                    value={editLeadData.status || 'new'}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, status: e.target.value as any }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  >
-                    <option value="new">New</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="qualified">Qualified</option>
-                    <option value="proposal">Proposal</option>
-                    <option value="negotiation">Negotiation</option>
-                    <option value="won">Won</option>
-                    <option value="lost">Lost</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Priority</label>
-                  <select
-                    value={editLeadData.priority || 'medium'}
-                    onChange={(e) => setEditLeadData((prev) => ({ ...prev, priority: e.target.value as any }))}
-                    className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                  </select>
-                </div>
-              </div>
-
               <div>
-                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Notes / Requirement</label>
-                <textarea
-                  rows={2}
-                  value={editLeadData.notes || ''}
-                  onChange={(e) => setEditLeadData((prev) => ({ ...prev, notes: e.target.value }))}
-                  className="w-full px-3 py-2 bg-[color:var(--crm-bg-app)] border border-[color:var(--crm-border-default)] rounded-xl focus:outline-none focus:border-[color:var(--crm-brand-700)]"
-                  placeholder="Notes or special requirements..."
+                <label className="block text-[color:var(--crm-text-secondary)] font-semibold mb-1">Status</label>
+                <LeadStatusSelect
+                  variant="field"
+                  value={editLeadData.status || 'new'}
+                  onChange={(nextStatus) => setEditLeadData((prev) => ({ ...prev, status: nextStatus as LeadStatus }))}
                 />
+                {editingLead.lifecycleRef && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Auto-linked stage:{' '}
+                    <span className="font-mono font-semibold text-slate-700">{editingLead.lifecycleRef}</span>
+                    {editingLead.lifecycleLabel ? ` · ${editingLead.lifecycleLabel}` : ''}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[color:var(--crm-border-default)]">

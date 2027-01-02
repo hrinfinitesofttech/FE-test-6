@@ -14,12 +14,72 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
       case 'approved':
       case 'won':
       case 'converted':
+      case 'connected':
+      case 'po_received':
+      case 'order_confirmed':
+      case 'project_completed':
       case 'quotation_sent':
       case 'quotation_generated':
         return {
-          label: status === 'won' ? 'WON (ORDER BOOKED)' : status === 'converted' ? 'CONVERTED' : (status === 'quotation_sent' || status === 'quotation_generated') ? 'QUOTATION GENERATED' : 'COMPLETED / APPROVED',
+          label:
+            status === 'won'
+              ? 'WON (ORDER BOOKED)'
+              : status === 'converted'
+              ? 'CONVERTED'
+              : status === 'connected'
+              ? 'CONNECTED'
+              : status === 'po_received'
+              ? 'PO RECEIVED'
+              : status === 'order_confirmed'
+              ? 'ORDER CONFIRMED'
+              : status === 'project_completed'
+              ? 'PROJECT COMPLETED'
+              : status === 'quotation_sent'
+              ? 'QUOTATION SENT'
+              : status === 'quotation_generated'
+              ? 'QUOTATION GENERATED'
+              : 'COMPLETED / APPROVED',
           bg: 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]',
           dot: 'bg-[#15803D]',
+        };
+      case 'enquiry_created':
+      case 'requirement_received':
+      case 'project_created':
+      case 'project_in_design':
+      case 'project_in_progress':
+      case 'project_dispatched':
+        return {
+          label:
+            status === 'project_created'
+              ? 'PROJECT CREATED'
+              : status === 'project_in_design'
+              ? 'IN DESIGN'
+              : status === 'project_in_progress'
+              ? 'IN PRODUCTION'
+              : status === 'project_dispatched'
+              ? 'DISPATCHED'
+              : 'ENQUIRY CREATED',
+          bg: 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]',
+          dot: 'bg-[#0284C7]',
+        };
+      case 'not_connected':
+      case 'on_hold':
+      case 'follow_up':
+        return {
+          label:
+            status === 'not_connected'
+              ? 'NOT CONNECTED'
+              : status === 'on_hold'
+              ? 'ON HOLD'
+              : 'FOLLOW-UP',
+          bg: 'bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]',
+          dot: 'bg-[#D97706]',
+        };
+      case 'quotation_rejected':
+        return {
+          label: 'QUOTATION REJECTED',
+          bg: 'bg-[#FEE2E2] text-[#B91C1C] border-[#FECACA]',
+          dot: 'bg-[#DC2626]',
         };
       case 'technical_review':
         return {

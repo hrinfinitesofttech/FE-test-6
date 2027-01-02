@@ -6689,6 +6689,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // Locate the matching lead in existing state
     const existing = leads.find((l) => l.id === rawId || l.leadNo === rawId || l.id?.toLowerCase() === rawId.toLowerCase() || l.leadNo?.toLowerCase() === rawId.toLowerCase());
     const targetId = existing?.id || existing?.leadNo || rawId;
+    const prevSnapshot = leads;
 
     setLeads((prev) => {
       const updated = deduplicateLeads(prev.map((l) => (l.id === targetId || l.leadNo === targetId || l.id === rawId || l.leadNo === rawId ? { ...l, ...leadData } : l)));
@@ -6711,8 +6712,15 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           return updated;
         });
       }
+      return res;
     } catch (err) {
+      // Revert optimistic update so UI never claims an unsaved status/change is stored in DB
+      setLeads(prevSnapshot);
+      if (typeof window !== 'undefined') {
+        try { localStorage.setItem('UMA_ERP_leads', JSON.stringify(prevSnapshot)); } catch (_) {}
+      }
       console.warn('Failed to update lead on backend:', err);
+      throw err;
     }
   };
 

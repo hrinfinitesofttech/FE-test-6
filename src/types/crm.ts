@@ -1,13 +1,27 @@
 export type LeadStatus =
   | 'new'
+  | 'connected'
   | 'contacted'
+  | 'not_connected'
+  | 'follow_up'
   | 'qualified'
+  | 'enquiry_created'
   | 'requirement_received'
   | 'quotation_pending'
+  | 'quotation_generated'
   | 'quotation_sent'
+  | 'quotation_rejected'
   | 'negotiation'
+  | 'po_received'
+  | 'order_confirmed'
   | 'won'
+  | 'project_created'
+  | 'project_in_design'
+  | 'project_in_progress'
+  | 'project_dispatched'
+  | 'project_completed'
   | 'lost'
+  | 'rejected'
   | 'on_hold';
 
 export type LeadSource =
@@ -214,6 +228,11 @@ export interface Lead {
   convertedCustomerId?: string;
   convertedEnquiryId?: string;
   convertedOpportunityId?: string;
+  lifecycleStatus?: string;
+  lifecycleLabel?: string;
+  lifecycleRef?: string;
+  lifecycleLink?: string;
+  lifecycleProgress?: number | null;
   attachments?: { name: string; size: string; date: string }[];
 }
 
